@@ -131,6 +131,40 @@
       min-width: 0;
     }
 
+    #emoji-toggle {
+      box-sizing: border-box;
+      width: 48px;
+      min-width: 48px;
+      max-width: 48px;
+      height: 48px;
+      flex: 0 0 48px;
+      padding: 0;
+      align-self: center;
+      margin-right: 8px;
+    }
+
+    .emoji-modal-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(0,0,0,.55); }
+    .emoji-modal-overlay[hidden] { display: none !important; }
+    .emoji-modal-window { display: flex; flex-direction: column; box-sizing: border-box; width: 94%; max-width: 620px; height: 92%; max-height: 680px; border: 3px solid #000; background: #fff; box-shadow: 5px 5px 0 #000; }
+    .emoji-modal-titlebar { position: relative; display: flex; align-items: center; justify-content: center; min-height: 40px; border-bottom: 2px solid #000; background: repeating-linear-gradient(to bottom, #000 0, #000 2px, #fff 2px, #fff 4px); }
+    .emoji-modal-title { padding: 2px 12px; background: #fff; font-weight: bold; }
+    .emoji-modal-close { position: absolute; right: 6px; min-height: 30px; padding: 2px 7px; }
+    .emoji-modal-body { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 8px; }
+    .emoji-help { margin: 0 0 6px; font-size: 12px; }
+    .emoji-picker-filters { display: flex; margin-bottom: 6px; }
+    .emoji-picker-filters input, .emoji-picker-filters select { box-sizing: border-box; flex: 1; width: 50%; min-width: 0; min-height: 38px; padding: 5px; border: 2px solid #000; border-radius: 0; background: #fff; color: #000; font: 14px 'Geneva', 'Verdana', sans-serif; }
+    .emoji-picker-filters input { margin-right: 6px; }
+    #emoji-picker-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-content: start; flex: 1; gap: 4px; min-height: 0; overflow-y: auto; padding: 4px; border: 1px solid #888; }
+    .emoji-choice { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 42px; padding: 3px; }
+    .emoji-choice img.emoji { width: 26px; height: 26px; }
+    .emoji-picker-paging { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+    .emoji-picker-paging button:first-child { margin-right: 6px; }
+    .emoji-picker-paging button:last-child { margin-left: 6px; }
+    .emoji-picker-paging button { min-height: 36px; }
+    #emoji-page-label { text-align: center; font-size: 12px; }
+    @media (max-width: 480px) { #emoji-picker-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+    .message-text img.emoji { width: 1em; height: 1em; vertical-align: -0.12em; }
+
     #discord-reply-context {
       order: -1;
       flex: 0 0 100%;
@@ -574,11 +608,34 @@
         <div id='input-bar-container'>
           <div id='discord-reply-context' hidden><span id='discord-reply-context-text'></span> <button class='paper-btn' type='button' onclick='clearDiscordReplyTarget()'>CANCEL</button></div>
           <div id='discord-mention-list' hidden></div>
+          <button id='emoji-toggle' class='paper-btn shadow' type='button' aria-expanded='false'
+            aria-controls='emoji-modal' onclick='toggleEmojiPicker()'>EMOJI</button>
           <textarea class='paper-input shadow' id='content' placeholder="Type message here... (@user to ping)" autocomplete='off'
             autofocus></textarea>
           <button id='send' class='paper-btn shadow'>SEND</button>
         </div>
       </div>
+    </div>
+
+    <div id='emoji-modal' class='emoji-modal-overlay' hidden onclick='closeEmojiPicker()'>
+      <section class='emoji-modal-window' role='dialog' aria-modal='true' aria-label='Emoji picker' onclick='event.stopPropagation()'>
+        <header class='emoji-modal-titlebar'><span class='emoji-modal-title'>EMOJI PICKER</span>
+          <button class='paper-btn emoji-modal-close' type='button' aria-label='Close emoji picker' onclick='closeEmojiPicker()'>X</button>
+        </header>
+        <div class='emoji-modal-body'>
+          <p class='emoji-help'>Choose an emoji, or type a shortcut such as :sob: in chat.</p>
+          <div class='emoji-picker-filters'>
+            <input id='emoji-search' type='search' placeholder='Search emoji names' aria-label='Search emoji names' oninput='emojiPickerPage=0;renderEmojiPicker()'>
+            <select id='emoji-category' aria-label='Emoji category' onchange='emojiPickerPage=0;renderEmojiPicker()'><option value=''>All categories</option></select>
+          </div>
+          <div id='emoji-picker-grid' aria-live='polite'></div>
+          <div class='emoji-picker-paging'>
+            <button id='emoji-previous' class='paper-btn' type='button' onclick='changeEmojiPickerPage(-1)'>PREVIOUS</button>
+            <span id='emoji-page-label'>Loading emoji…</span>
+            <button id='emoji-next' class='paper-btn' type='button' onclick='changeEmojiPickerPage(1)'>NEXT</button>
+          </div>
+        </div>
+      </section>
     </div>
 
     <script type='text/javascript'>
@@ -926,6 +983,7 @@
         var txtBody = document.createElement("div");
         txtBody.className = "message-text";
         txtBody.innerHTML = censor(parseMarkup(data.content));
+        renderTwemoji(txtBody);
         msgDiv.appendChild(meta);
         if (data.reply_to) {
           var quote = document.createElement('div');

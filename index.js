@@ -210,6 +210,8 @@ async function getUserRoles(username) {
     res.roles = [];
   }
   const roleList = Array.isArray(res.roles) ? res.roles : [];
+  const timeoutUntil = Number(res.timeout_until);
+  res.timeout_until = Number.isFinite(timeoutUntil) ? timeoutUntil : 0;
   res.is_admin = !!res.is_admin || roleList.includes('admin');
   res.is_moderator = !!res.is_moderator || roleList.includes('moderator');
   res.role = {
@@ -4548,7 +4550,7 @@ wss.on('connection', (ws, req) => {
             ws.send(
               JSON.stringify({
                 type: 'terminated',
-                reason: `You are timed out until ${new Date(userRoles.timeout_until).toLocaleString()}`,
+                reason: `You are timed out until ${new Date(Number(userRoles.timeout_until)).toLocaleString()}`,
               }),
             );
             ws.close();
@@ -5076,6 +5078,12 @@ wss.on('connection', (ws, req) => {
       if (hasAdminPrivileges(userRoles) || hasModeratorPrivileges(userRoles)) {
         if (data.type === 'mod_timeout') {
           const target = sanitizeUsername(data.target);
+          const requestedDuration = Number(data.duration);
+          if (!target || !Number.isFinite(requestedDuration) || requestedDuration <= 0)
+            return ws.send(JSON.stringify({
+              type: 'error_alert',
+              message: 'Timeout duration must be a positive number of minutes.',
+            }));
           const targetRoles = await getUserRoles(target);
           if (hasAdminPrivileges(targetRoles))
             return ws.send(
@@ -5084,10 +5092,13 @@ wss.on('connection', (ws, req) => {
                 message: 'System operator immunity detected.',
               }),
             );
-          const duration = Math.min(
-            Math.max(1, parseInt(data.duration, 10)),
-            43200,
-          );
+          const duration = Math.min(Math.max(1, Math.trunc(requestedDuration)), 43200);
+          const timeoutUntil = Date.now() + duration * 60 * 1000;
+          if (!Number.isSafeInteger(timeoutUntil))
+            return ws.send(JSON.stringify({
+              type: 'error_alert',
+              message: 'Timeout duration is outside the supported range.',
+            }));
           const reason =
             sanitize(data.reason || '') ||
             (hasAdminPrivileges(userRoles)
@@ -5098,8 +5109,9 @@ wss.on('connection', (ws, req) => {
           );
           await db.query(
             'UPDATE users SET timeout_until = $1 WHERE username = $2;',
-            [Date.now() + duration * 60 * 1000, target],
+            [timeoutUntil, target],
           );
+          invalidateUserRoleCache(target);
           await db.query(
             'INSERT INTO mod_logs (mod_username, action_type, target_username, reason, timestamp) VALUES ($1, $2, $3, $4, $5);',
             [authUser, 'timeout', target, reason, Date.now()],

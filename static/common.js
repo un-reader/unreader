@@ -1049,6 +1049,205 @@ function parseMarkup(text) {
   return DOMPurify.sanitize(marked.parse(escaped)).trim();
 }
 
+var UNREADER_EMOJI_SHORTCODES = {
+  smile: '😄', smiley: '😃', grin: '😁', joy: '😂', rofl: '🤣',
+  sob: '😭', cry: '😢', disappointed: '😞', wink: '😉', blush: '😊',
+  heart: '❤️', broken_heart: '💔', heart_eyes: '😍', thinking: '🤔',
+  thinking_face: '🤔', sunglasses: '😎', neutral_face: '😐', shrug: '🤷',
+  wave: '👋', clap: '👏', pray: '🙏', fire: '🔥', eyes: '👀', skull: '💀',
+  tada: '🎉', rocket: '🚀', star: '⭐', thumbsup: '👍', '+1': '👍',
+  thumbsdown: '👎', '-1': '👎', ok_hand: '👌', '100': '💯'
+};
+
+var twemojiLoadPromise = null;
+var emojiPickerItems = null;
+var emojiPickerPage = 0;
+var emojiPickerPageSize = 60;
+var emojiPickerRequest = null;
+function renderTwemoji(root) {
+  if (!root || !root.querySelectorAll) return;
+
+  var walker = document.createTreeWalker(root, 4);
+  var textNodes = [];
+  var node;
+  while ((node = walker.nextNode())) {
+    if (!/^(CODE|PRE|SCRIPT|STYLE|TEXTAREA)$/i.test(node.parentNode.tagName)) textNodes.push(node);
+  }
+  var shortcodePattern = /:([a-z0-9_+-]+):/gi;
+  for (var i = 0; i < textNodes.length; i++) {
+    var textNode = textNodes[i];
+    var text = textNode.nodeValue;
+    if (!shortcodePattern.test(text)) { shortcodePattern.lastIndex = 0; continue; }
+    shortcodePattern.lastIndex = 0;
+    var fragment = document.createDocumentFragment();
+    var lastIndex = 0;
+    var match;
+    while ((match = shortcodePattern.exec(text))) {
+      var code = match[1].toLowerCase();
+      var emoji = Object.prototype.hasOwnProperty.call(UNREADER_EMOJI_SHORTCODES, code)
+        ? UNREADER_EMOJI_SHORTCODES[code]
+        : '';
+      if (!emoji) continue;
+      fragment.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      fragment.appendChild(document.createTextNode(emoji));
+      lastIndex = match.index + match[0].length;
+    }
+    if (lastIndex) {
+      fragment.appendChild(document.createTextNode(text.slice(lastIndex)));
+      textNode.parentNode.replaceChild(fragment, textNode);
+    }
+    shortcodePattern.lastIndex = 0;
+  }
+
+  function parse() {
+    if (!window.twemoji) return;
+    window.twemoji.parse(root, {
+      base: 'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/',
+      folder: '72x72',
+      ext: '.png'
+    });
+  }
+  if (window.twemoji) return parse();
+  if (!twemojiLoadPromise) {
+    twemojiLoadPromise = new Promise(function (resolve, reject) {
+      var script = document.createElement('script');
+      script.src = 'twemoji.min.js';
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.appendChild(script);
+    });
+  }
+  twemojiLoadPromise.then(parse).catch(function () {});
+}
+
+function insertEmojiShortcode(input, shortcode) {
+  if (!input) return;
+  var start = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length;
+  var end = typeof input.selectionEnd === 'number' ? input.selectionEnd : start;
+  var insertion = ':' + shortcode + ':';
+  input.value = input.value.slice(0, start) + insertion + input.value.slice(end);
+  var caret = start + insertion.length;
+  if (input.setSelectionRange) input.setSelectionRange(caret, caret);
+  input.focus();
+}
+
+function toggleEmojiPicker() {
+  var picker = document.getElementById('emoji-modal');
+  var toggle = document.getElementById('emoji-toggle');
+  if (!picker) return;
+  picker.hidden = false;
+  if (toggle) toggle.setAttribute('aria-expanded', 'true');
+  loadEmojiPickerData();
+}
+
+function closeEmojiPicker() {
+  var picker = document.getElementById('emoji-modal');
+  if (picker) picker.hidden = true;
+  var toggle = document.getElementById('emoji-toggle');
+  if (toggle) toggle.setAttribute('aria-expanded', 'false');
+  var input = document.getElementById('content');
+  if (input) input.focus();
+}
+
+function loadEmojiPickerData() {
+  if (emojiPickerItems) return renderEmojiPicker();
+  if (emojiPickerRequest) return;
+  emojiPickerRequest = new XMLHttpRequest();
+  emojiPickerRequest.open('GET', 'emoji-picker-data.json', true);
+  emojiPickerRequest.onreadystatechange = function () {
+    if (emojiPickerRequest.readyState !== 4) return;
+    var grid = document.getElementById('emoji-picker-grid');
+    if (emojiPickerRequest.status < 200 || emojiPickerRequest.status >= 300) {
+      if (grid) grid.textContent = 'Could not load the emoji list.';
+      emojiPickerRequest = null;
+      return;
+    }
+    try {
+      emojiPickerItems = JSON.parse(emojiPickerRequest.responseText);
+      populateEmojiCategories();
+      renderEmojiPicker();
+    } catch (error) {
+      if (grid) grid.textContent = 'Could not read the emoji list.';
+      emojiPickerRequest = null;
+    }
+  };
+  emojiPickerRequest.send();
+}
+
+function populateEmojiCategories() {
+  var select = document.getElementById('emoji-category');
+  if (!select || select.options.length > 1) return;
+  var groups = [];
+  for (var i = 0; i < emojiPickerItems.length; i++) {
+    if (groups.indexOf(emojiPickerItems[i].g) === -1) groups.push(emojiPickerItems[i].g);
+  }
+  for (var j = 0; j < groups.length; j++) {
+    var option = document.createElement('option');
+    option.value = groups[j];
+    option.textContent = groups[j];
+    select.appendChild(option);
+  }
+}
+
+function renderEmojiPicker() {
+  var grid = document.getElementById('emoji-picker-grid');
+  var search = document.getElementById('emoji-search');
+  var category = document.getElementById('emoji-category');
+  var pageLabel = document.getElementById('emoji-page-label');
+  if (!grid || !emojiPickerItems) return;
+  var query = search ? search.value.toLowerCase().trim() : '';
+  var group = category ? category.value : '';
+  var filtered = [];
+  for (var i = 0; i < emojiPickerItems.length; i++) {
+    var item = emojiPickerItems[i];
+    if ((!group || item.g === group) && (!query || item.n.indexOf(query) !== -1)) filtered.push(item);
+  }
+  var pages = Math.max(1, Math.ceil(filtered.length / emojiPickerPageSize));
+  emojiPickerPage = Math.max(0, Math.min(emojiPickerPage, pages - 1));
+  var start = emojiPickerPage * emojiPickerPageSize;
+  grid.innerHTML = '';
+  for (var j = start; j < Math.min(start + emojiPickerPageSize, filtered.length); j++) {
+    var item = filtered[j];
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'paper-btn emoji-choice';
+    button.setAttribute('aria-label', item.n);
+    button.title = item.n;
+    button.textContent = item.e;
+    button.onclick = (function (emoji) {
+      return function () {
+        insertEmojiUnicode(document.getElementById('content'), emoji);
+        closeEmojiPicker();
+      };
+    })(item.e);
+    grid.appendChild(button);
+  }
+  if (!filtered.length) grid.textContent = 'No matching emoji.';
+  renderTwemoji(grid);
+  var previous = document.getElementById('emoji-previous');
+  var next = document.getElementById('emoji-next');
+  if (previous) previous.disabled = emojiPickerPage === 0;
+  if (next) next.disabled = emojiPickerPage >= pages - 1;
+  if (pageLabel) pageLabel.textContent = filtered.length
+    ? (emojiPickerPage + 1) + ' / ' + pages + ' · ' + filtered.length + ' emoji'
+    : '0 emoji';
+}
+
+function changeEmojiPickerPage(amount) {
+  emojiPickerPage += amount;
+  renderEmojiPicker();
+}
+
+function insertEmojiUnicode(input, emoji) {
+  if (!input) return;
+  var start = typeof input.selectionStart === 'number' ? input.selectionStart : input.value.length;
+  var end = typeof input.selectionEnd === 'number' ? input.selectionEnd : start;
+  input.value = input.value.slice(0, start) + emoji + input.value.slice(end);
+  var caret = start + emoji.length;
+  if (input.setSelectionRange) input.setSelectionRange(caret, caret);
+  input.focus();
+}
+
 function censor(text) {
   const curses = [
     'fuck',

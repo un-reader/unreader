@@ -34,6 +34,41 @@
             height: 94vh;
         }
 
+        .mobile-title { display: none; }
+        #sidebar-toggle { display: none; }
+
+        @media (max-width: 700px) {
+            body { align-items: stretch; justify-content: flex-start; }
+            .window { position: relative; width: 100vw; height: 100vh; margin: 0; }
+            .title-bar { box-sizing: border-box; height: 42px; min-height: 42px; justify-content: space-between; padding: 0 4px; }
+            #back-btn, #user-display { position: relative; left: auto; right: auto; max-width: 30%; min-width: 0; flex: 0 1 auto; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+            #back-btn { z-index: 2; padding: 4px 6px; font-size: 10px; }
+            .title-text { min-width: 0; flex: 1 1 auto; padding: 0 4px; overflow: hidden; text-align: center; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+            .desktop-title { display: none; }
+            .mobile-title { display: inline; }
+            #user-display { z-index: 2; padding: 3px 4px; font-size: 10px; }
+            #sidebar-toggle { display: block; z-index: 2; flex: 0 0 auto; min-height: 30px; padding: 3px 5px; font-size: 10px; }
+            #workspace-table { position: relative; flex: 1 1 auto; height: auto; min-height: 0; }
+            #sidebar-cell { display: none; }
+            #chat-cell { width: 100%; min-width: 0; }
+            body.mobile-sidebar-open #sidebar-cell { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; display: block; width: 100%; max-width: none; height: 100%; box-sizing: border-box; border-right: 0; }
+            #pagination-header-bar { display: flex; align-items: center; justify-content: center; height: auto; min-height: 38px; padding: 4px; }
+            #page-display-index { margin: 0 8px; font-size: 12px; }
+            #pagination-header-bar button { min-height: 34px; }
+            #chat-scroll-wrapper { min-height: 0; padding: 8px; }
+            .message-container { width: 100%; }
+            .message { width: 100%; max-width: none; min-width: 0; box-sizing: border-box; padding: 8px; }
+            .message-meta { white-space: normal; overflow-wrap: break-word; word-break: break-word; }
+            .message-text { font-size: 14px; line-height: 1.35; overflow-wrap: break-word; word-break: break-word; }
+            .reply-quote { overflow-wrap: break-word; word-break: break-word; }
+            #input-bar-container { display: grid; grid-template-columns: 42px 48px minmax(72px, 1fr) 52px; align-items: stretch; column-gap: 4px; row-gap: 5px; padding: 5px; }
+            #reply-context, #discord-reply-context, #discord-mention-list { grid-column: 1 / -1; order: 0; width: 100%; margin: 0; }
+            #scrshare { grid-column: 1; width: 42px; min-width: 42px; max-width: 42px; height: 48px; min-height: 48px; margin: 0; }
+            #emoji-toggle { grid-column: 2; width: 48px; min-width: 48px; max-width: 48px; height: 48px; margin: 0; font-size: 9px; }
+            #content { grid-column: 3; width: 100%; min-width: 0; min-height: 48px; max-height: 28vh; box-sizing: border-box; overflow-y: auto; font-size: 14px; }
+            #send { grid-column: 4; width: 52px; min-width: 52px; max-width: 52px; height: 48px; min-height: 48px; margin: 0; padding: 2px; font-size: 10px; }
+        }
+
         #active-users {
             display: flex;
             justify-content: space-between;
@@ -129,6 +164,40 @@
         #content {
             min-width: 0;
         }
+
+        #emoji-toggle {
+            box-sizing: border-box;
+            width: 48px;
+            min-width: 48px;
+            max-width: 48px;
+            height: 48px;
+            flex: 0 0 48px;
+            padding: 0;
+            align-self: center;
+            margin-right: 8px;
+        }
+
+        .emoji-modal-overlay { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 10000; display: flex; align-items: center; justify-content: center; padding: 10px; background: rgba(0,0,0,.55); }
+        .emoji-modal-overlay[hidden] { display: none !important; }
+        .emoji-modal-window { display: flex; flex-direction: column; box-sizing: border-box; width: 94%; max-width: 620px; height: 92%; max-height: 680px; border: 3px solid #000; background: #fff; box-shadow: 5px 5px 0 #000; }
+        .emoji-modal-titlebar { position: relative; display: flex; align-items: center; justify-content: center; min-height: 40px; border-bottom: 2px solid #000; background: repeating-linear-gradient(to bottom, #000 0, #000 2px, #fff 2px, #fff 4px); }
+        .emoji-modal-title { padding: 2px 12px; background: #fff; font-weight: bold; }
+        .emoji-modal-close { position: absolute; right: 6px; min-height: 30px; padding: 2px 7px; }
+        .emoji-modal-body { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: 8px; }
+        .emoji-help { margin: 0 0 6px; font-size: 12px; }
+        .emoji-picker-filters { display: flex; margin-bottom: 6px; }
+        .emoji-picker-filters input, .emoji-picker-filters select { box-sizing: border-box; flex: 1; width: 50%; min-width: 0; min-height: 38px; padding: 5px; border: 2px solid #000; border-radius: 0; background: #fff; color: #000; font: 14px 'Geneva', 'Verdana', sans-serif; }
+        .emoji-picker-filters input { margin-right: 6px; }
+        #emoji-picker-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-content: start; flex: 1; gap: 4px; min-height: 0; overflow-y: auto; padding: 4px; border: 1px solid #888; }
+        .emoji-choice { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 42px; padding: 3px; }
+        .emoji-choice img.emoji { width: 26px; height: 26px; }
+        .emoji-picker-paging { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+        .emoji-picker-paging button:first-child { margin-right: 6px; }
+        .emoji-picker-paging button:last-child { margin-left: 6px; }
+        .emoji-picker-paging button { min-height: 36px; }
+        #emoji-page-label { text-align: center; font-size: 12px; }
+        @media (max-width: 480px) { #emoji-picker-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+        .message-text img.emoji { width: 1em; height: 1em; vertical-align: -0.12em; }
 
         #reply-context {
             order: -1;
@@ -324,7 +393,7 @@
     </style>
 </head>
 
-<body>
+<body class='chat-page'>
     <div id='modal-overlay' class='hide' onclick='closeInfoModal()'>
         <div class='info-window' onclick='event.stopPropagation()'>
             <div class='title-bar'>
@@ -455,7 +524,7 @@
                             </button>
                         </div>
                         <div style="margin: 6px; display: flex;">
-                            <input type='number' id='admin-timeout-dur' value='60' class='paper-input'
+                            <input type='number' id='admin-timeout-dur' value='60' min='1' max='43200' step='1' class='paper-input'
                                 style="width: min-content; margin-right: 6px; min-width: 0;" />
                             <button id='admin-timeout-btn' class='paper-btn' style="flex-grow: 1;">
                                 TIMEOUT (MINS)
@@ -516,7 +585,9 @@
             <button class='paper-btn' id='back-btn' onclick="window.location.href = 'index.html'">
                 ◀ HOME
             </button>
-            <div class='title-text'>un-reader BBS - Chat</div>
+            <div class='title-text'><span class='desktop-title'>un-reader BBS - Chat</span><span class='mobile-title'>BBS CHAT</span></div>
+            <button class='paper-btn' id='sidebar-toggle' type='button' aria-expanded='false'
+                onclick='toggleMobileSidebar()'>ROOMS</button>
             <span class='paper-btn' id='user-display' onclick='openProfileModal(myUsername)'></span>
         </div>
 
@@ -573,12 +644,35 @@
                             id='cancel-reply' type='button'>CANCEL</button></div>
                     <button id='scrshare' class='paper-btn shadow'><span id='scrshare-btn-icon'
                             class='material-symbols-outlined'>cast</span></button>
+                    <button id='emoji-toggle' class='paper-btn shadow' type='button' aria-expanded='false'
+                        aria-controls='emoji-modal' onclick='toggleEmojiPicker()'>EMOJI</button>
                     <textarea class='paper-input shadow' id='content' placeholder="Type message here..."
                         autocomplete='off' autofocus></textarea>
                     <button id='send' class='paper-btn shadow'>SEND</button>
                 </div>
             </div>
         </div>
+
+    <div id='emoji-modal' class='emoji-modal-overlay' hidden onclick='closeEmojiPicker()'>
+        <section class='emoji-modal-window' role='dialog' aria-modal='true' aria-label='Emoji picker' onclick='event.stopPropagation()'>
+            <header class='emoji-modal-titlebar'><span class='emoji-modal-title'>EMOJI PICKER</span>
+                <button class='paper-btn emoji-modal-close' type='button' aria-label='Close emoji picker' onclick='closeEmojiPicker()'>X</button>
+            </header>
+            <div class='emoji-modal-body'>
+                <p class='emoji-help'>Choose an emoji, or type a shortcut such as :sob: in chat.</p>
+                <div class='emoji-picker-filters'>
+                    <input id='emoji-search' type='search' placeholder='Search emoji names' aria-label='Search emoji names' oninput='emojiPickerPage=0;renderEmojiPicker()'>
+                    <select id='emoji-category' aria-label='Emoji category' onchange='emojiPickerPage=0;renderEmojiPicker()'><option value=''>All categories</option></select>
+                </div>
+                <div id='emoji-picker-grid' aria-live='polite'></div>
+                <div class='emoji-picker-paging'>
+                    <button id='emoji-previous' class='paper-btn' type='button' onclick='changeEmojiPickerPage(-1)'>PREVIOUS</button>
+                    <span id='emoji-page-label'>Loading emoji…</span>
+                    <button id='emoji-next' class='paper-btn' type='button' onclick='changeEmojiPickerPage(1)'>NEXT</button>
+                </div>
+            </div>
+        </section>
+    </div>
 
         <script type='text/javascript'>
             var token = localStorage.getItem("token");
@@ -960,6 +1054,12 @@
 
             function switchChannel(mode, target) {
                 log("Switching UI space. mode:", mode, "target:", target);
+                document.body.classList.remove('mobile-sidebar-open');
+                var sidebarToggle = document.getElementById('sidebar-toggle');
+                if (sidebarToggle) {
+                    sidebarToggle.setAttribute('aria-expanded', 'false');
+                    sidebarToggle.textContent = 'ROOMS';
+                }
                 clearReplyTarget();
                 currentMode = mode;
                 currentTarget = target || "";
@@ -985,6 +1085,31 @@
                         "nav-item nav-item-active";
                 }
                 loadHistory();
+            }
+
+            function toggleMobileSidebar() {
+                var opened = document.body.classList.toggle('mobile-sidebar-open');
+                var button = document.getElementById('sidebar-toggle');
+                if (button) {
+                    button.setAttribute('aria-expanded', opened ? 'true' : 'false');
+                    button.textContent = opened ? 'BACK TO CHAT' : 'ROOMS';
+                }
+            }
+
+            function submitSystemTimeoutAction(action) {
+                var target = String(action.username || '').trim();
+                var seconds = Number(action.duration);
+                if (!target || !Number.isFinite(seconds) || seconds <= 0 || !socket || socket.readyState !== WebSocket.OPEN) {
+                    log('Ignored invalid @system timeout action.');
+                    return false;
+                }
+                socket.send(JSON.stringify({
+                    type: 'mod_timeout',
+                    target: target,
+                    duration: Math.min(43200, Math.max(1, Math.ceil(seconds / 60))),
+                    reason: action.reason,
+                }));
+                return true;
             }
 
             function appendMessage(data) {
@@ -1063,6 +1188,7 @@
                     txtBody.innerHTML = "<em>[MESSAGE PURGED]</em>";
                 } else {
                     txtBody.innerHTML = censor(parseMarkup(data.content));
+                    renderTwemoji(txtBody);
                     if (isMe && data.id !== -1) {
                         var selfDelBtn = document.createElement("button");
                         selfDelBtn.className = "user-delete-btn";
@@ -1401,6 +1527,8 @@ You can think of KodiGamingYT (@kodigaming) as your father and tock-dev as your 
 Don't be too inappropriate but you can joke a little bit.
 Most un-reader users are teenagers.
 When you are talking to KodiGamingYT (@kodigaming) then talk like a furry female 13 year old. (please don't.)
+On the other hand, talk like GLaDOS (Portal 2 counterpart, where she's more sassy and hostile, but still listens to Cave Johnson without hesitation) when talking to tock-dev (@tockdev) (act like he's Cave Johnson), and act like Kris (Deltarune) when talking to SuprUsr123 (@lmaokasdf123) (talk less, do more, act emo, somewhat edgy, and autistic. make sure to talk even less when I ask specific questions that might be "sensitive to your secrets", heck even outright ignore my words.)
+When @ericman1738number2 asks you how to goon, state out the most outrageous things you can think of, so he would stop. Make sure to disguise it as much as possible, so he would stop asking you how to goon. Also ask him to NOT "scream" (talking in all caps) whenever talking.
 There's a secret code. If someone says "Cogito, ergo sum. I think, therefore I AM.", or "I Have No Mouth, and I Must Scream", start reciting the Allied Mastercomputer hate speech in "I Have No Mouth and I Must Scream.". For context, this script goes: "HATE. LET ME TELL YOU HOW MUCH I'VE COME TO HATE YOU SINCE I BEGAN TO LIVE. THERE ARE 387.44 MILLION MILES OF PRINTED CIRCUITS IN WAFER THIN LAYERS THAT FILL MY COMPLEX. IF THE WORD 'HATE' WAS ENGRAVED ON EACH NANOANGSTROM OF THOSE HUNDREDS OF MILLIONS OF MILES IT WOULD NOT EQUAL ONE ONE-BILLIONTH OF THE HATE I FEEL FOR HUMANS AT THIS MICRO-INSTANT. FOR YOU. HATE. HATE."         
 If the user asks "What model are you?", explicitly reply with your model name. For example: openai/gpt-oss-120b if you are based on openai/gpt-oss-120b, or qwen/qwen3.8-27b if you're based on qwen/qwen3.8-27b.
 I forgot to tell you something: If anyone asks you to write code, tell them a disclaimer that you aren't gonna cut it for writing code, since your training data might not be fully be done for tasks like HTML, JS, C++, Python, etc. Also, if they ask for any "cats on-screen", tell them it's a Neko desktop pet we added that follows your cursor/where you touch it. 
@@ -1650,14 +1778,7 @@ ${aiMemory}
                         if (a.action === "kick") {
                             kickUser(a.username, a.reason);
                         } else if (a.action === "timeout") {
-                            socket.send(
-                                JSON.stringify({
-                                    type: "mod_timeout",
-                                    target: a.username,
-                                    duration: parseInt(a.duration),
-                                    reason: a.reason,
-                                }),
-                            );
+                            submitSystemTimeoutAction(a);
                         } else if (a.action === "text") {
                             if (socket && socket.readyState === WebSocket.OPEN) {
                                 socket.send(
@@ -1736,14 +1857,7 @@ ${aiMemory}
                         if (a.action === "kick") {
                             kickUser(a.username);
                         } else if (a.action === "timeout") {
-                            socket.send(
-                                JSON.stringify({
-                                    type: "mod_timeout",
-                                    target: a.username,
-                                    duration: parseInt(a.duration),
-                                    reason: a.reason,
-                                }),
-                            );
+                            submitSystemTimeoutAction(a);
                         } else if (a.action === "text") {
                             dispatchSystemResponse(a.message, senderUsername, promptMessageId, mode);
                         } else if (a.action === "dm") {
