@@ -148,9 +148,10 @@ function canCreateBodies(count) {
 
 function createObject(type, x, y) {
   if (!canCreateBodies(1)) return null;
-  const groundExtent = type === "ball" ? 25 : type === "triangle" ? 37 : Math.sqrt(25 * 25 * 2);
-  x = Math.max(groundExtent, Math.min(WIDTH - groundExtent, x));
-  y = Math.max(groundExtent, Math.min(GROUND_TOP - groundExtent, y));
+  const spawnExtent = type === "ball" ? 25 : type === "triangle" ? 24 : Math.sqrt(25 * 25 * 2);
+  const horizontalExtent = type === "ball" ? 25 : type === "triangle" ? 28 : Math.sqrt(25 * 25 * 2);
+  x = Math.max(horizontalExtent, Math.min(WIDTH - horizontalExtent, x));
+  y = Math.max(spawnExtent, Math.min(GROUND_TOP - spawnExtent, y));
   const body = world.createDynamicBody(planck.Vec2(x / SCALE, y / SCALE));
   body.setLinearDamping(0.25);
   body.setAngularDamping(1);
@@ -182,7 +183,7 @@ function createObject(type, x, y) {
   body.userData = type === "ball"
     ? { type: type, groundRadius: 25 }
     : type === "triangle"
-      ? { type: type, groundRadius: 37 }
+      ? { type: type }
       : { type: type, width: 50, height: 50 };
   objects.push(body);
   setStatus();
@@ -373,9 +374,11 @@ function enforceGroundBoundary() {
     const body = objects[i];
     const data = body.userData || {};
     const angle = body.getAngle();
-    const extent = data.groundRadius !== null && data.groundRadius !== undefined
-      ? data.groundRadius / SCALE
-      : (Math.abs(Math.sin(angle)) * (data.width || 0) / 2 + Math.abs(Math.cos(angle)) * (data.height || 0) / 2) / SCALE;
+    const extent = data.type === "triangle"
+      ? Math.max(-28 * Math.cos(angle), 28 * Math.sin(angle) + 24 * Math.cos(angle), -28 * Math.sin(angle) + 24 * Math.cos(angle)) / SCALE
+      : data.groundRadius !== null && data.groundRadius !== undefined
+        ? data.groundRadius / SCALE
+        : (Math.abs(Math.sin(angle)) * (data.width || 0) / 2 + Math.abs(Math.cos(angle)) * (data.height || 0) / 2) / SCALE;
     const position = body.getPosition();
     const maxY = GROUND_TOP / SCALE - extent;
     if (position.y <= maxY) continue;
