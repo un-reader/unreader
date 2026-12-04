@@ -1,12 +1,15 @@
 const SCALE = 30;
 const WIDTH = 800;
 const HEIGHT = 600;
+const GROUND_TOP = 560;
 const MAX_THROW_SPEED = 16;
 const THROW_STRENGTH = 1.8;
-const SIMULATION_SPEED = 0.5;
 const PHYSICS_STEP = 1 / 60;
+const SPEED_OPTIONS = [0.25, 0.5, 1, 2];
 const MAX_DYNAMIC_BODIES = 120;
 const MAX_DRAG_SAMPLES = 8;
+const ROPE_LINK_COUNT = 8;
+const ROPE_LINK_WIDTH = 8;
 const RAGDOLL_SHADES = {
   torso: "#aaa",
   "upper-arm": "#ccc",
@@ -20,21 +23,50 @@ const context = canvas.getContext("2d", { alpha: false }) || canvas.getContext("
 const world = planck.World(planck.Vec2(0, 18));
 const controls = document.getElementById("physics-controls");
 const status = document.getElementById("physics-status");
-const typeNames = ["ball", "box", "triangle", "ragdoll"];
+const typeNames = ["ball", "box", "triangle", "ragdoll", "rope"];
 let selectedType = "ball";
 let deleteMode = false;
+let paused = false;
+let ropeStart = null;
+let simulationSpeedIndex = 1;
+let simulationSpeed = SPEED_OPTIONS[simulationSpeedIndex];
 let objects = [];
 let dragJoint = null;
 let draggedBody = null;
 let dragSamples = [];
 let joints = [];
-let nextRagdollId = 1;
+let nextGroupId = 1;
 let animationFrame = null;
 let previousFrameTime = null;
 let physicsAccumulator = 0;
 
 function setStatus(message) {
-  status.textContent = message || (objects.length + " / " + MAX_DYNAMIC_BODIES + " bodies · Simulation at 50% speed");
+  status.textContent = message || (objects.length + " / " + MAX_DYNAMIC_BODIES + " bodies · " + (paused ? "Paused" : "Speed " + simulationSpeed + "x"));
+}
+
+function cycleSpeed() {
+  simulationSpeedIndex = (simulationSpeedIndex + 1) % SPEED_OPTIONS.length;
+  simulationSpeed = SPEED_OPTIONS[simulationSpeedIndex];
+  speedButton.textContent = "SPEED " + simulationSpeed + "X";
+  setStatus();
+}
+
+function togglePause() {
+  paused = !paused;
+  pauseButton.textContent = paused ? "RESUME" : "PAUSE";
+  pauseButton.className = paused ? "active" : "";
+  pauseButton.setAttribute("aria-pressed", paused ? "true" : "false");
+  if (paused) {
+    if (animationFrame !== null) cancelAnimationFrame(animationFrame);
+    animationFrame = null;
+    previousFrameTime = null;
+    physicsAccumulator = 0;
+    stopDragging();
+  } else {
+    draw();
+    startAnimation();
+  }
+  setStatus();
 }
 
 function makeControl(label, pressed, action) {
@@ -60,24 +92,30 @@ for (let i = 0; i < typeNames.length; i++) {
       button.setAttribute("aria-pressed", active ? "true" : "false");
     }
     deleteMode = false;
+    ropeStart = null;
     deleteButton.className = "";
     deleteButton.setAttribute("aria-pressed", "false");
+    setStatus(type === "rope" ? "ROPE mode: tap two different objects." : "");
   });
 }
+typeButtons.rope.title = "Select two objects to join with a rope";
 
 const deleteButton = makeControl("DELETE", false, function () {
   deleteMode = !deleteMode;
+  ropeStart = null;
   deleteButton.className = deleteMode ? "active" : "";
   deleteButton.setAttribute("aria-pressed", deleteMode ? "true" : "false");
   setStatus(deleteMode ? "Delete mode: tap an object to remove it." : "");
 });
 
+const speedButton = makeControl("SPEED 0.5X", false, cycleSpeed);
+const pauseButton = makeControl("PAUSE", false, togglePause);
 makeControl("RESET", false, resetObjects);
 
 function createGround() {
   const body = world.createBody({
     type: "static",
-    position: planck.Vec2(WIDTH / 2 / SCALE, 580 / SCALE)
+    position: planck.Vec2(WIDTH / 2 / SCALE, (GROUND_TOP + 20) / SCALE)
   });
   body.createFixture(planck.Box(WIDTH / 2 / SCALE, 20 / SCALE), {
     friction: 0.8,
@@ -110,6 +148,9 @@ function canCreateBodies(count) {
 
 function createObject(type, x, y) {
   if (!canCreateBodies(1)) return null;
+  const groundExtent = type === "ball" ? 25 : type === "triangle" ? 37 : Math.sqrt(25 * 25 * 2);
+  x = Math.max(groundExtent, Math.min(WIDTH - groundExtent, x));
+  y = Math.max(groundExtent, Math.min(GROUND_TOP - groundExtent, y));
   const body = world.createDynamicBody(planck.Vec2(x / SCALE, y / SCALE));
   body.setLinearDamping(0.25);
   body.setAngularDamping(1);
@@ -138,7 +179,11 @@ function createObject(type, x, y) {
     });
   }
 
-  body.userData = { type: type };
+  body.userData = type === "ball"
+    ? { type: type, groundRadius: 25 }
+    : type === "triangle"
+      ? { type: type, groundRadius: 37 }
+      : { type: type, width: 50, height: 50 };
   objects.push(body);
   setStatus();
   return body;
@@ -146,8 +191,10 @@ function createObject(type, x, y) {
 
 function createRagdoll(x, y) {
   if (!canCreateBodies(11)) return null;
+  x = Math.max(52, Math.min(WIDTH - 52, x));
+  y = Math.max(72, Math.min(GROUND_TOP - 132, y));
   const pieces = [];
-  const ragdollId = nextRagdollId++;
+  const groupId = nextGroupId++;
   const part = (type, px, py, size) => {
     const body = world.createDynamicBody(planck.Vec2(px / SCALE, py / SCALE));
     body.setLinearDamping(0.3);
@@ -168,9 +215,10 @@ function createRagdoll(x, y) {
     body.userData = {
       type: "ragdoll",
       part: type,
-      ragdollId: ragdollId,
+      groupId: groupId,
       width: size[0],
-      height: size[1]
+      height: size[1],
+      groundRadius: type === "head" ? 18 : null
     };
     objects.push(body);
     pieces.push(body);
@@ -210,6 +258,79 @@ function createRagdoll(x, y) {
   return pieces;
 }
 
+function createRope(startBody, startLocalPoint, endBody, endLocalPoint) {
+  if (!startBody || !endBody || startBody === endBody) {
+    setStatus("Choose two different objects for the rope endpoints.");
+    return false;
+  }
+  const startGroup = startBody.userData && startBody.userData.groupId;
+  const endGroup = endBody.userData && endBody.userData.groupId;
+  if (startGroup && startGroup === endGroup) {
+    setStatus("Choose objects from different groups for the rope endpoints.");
+    return false;
+  }
+  const startWorld = startBody.getWorldPoint(startLocalPoint);
+  const endWorld = endBody.getWorldPoint(endLocalPoint);
+  const startPoint = { x: startWorld.x * SCALE, y: startWorld.y * SCALE };
+  const endPoint = { x: endWorld.x * SCALE, y: endWorld.y * SCALE };
+  const dx = endPoint.x - startPoint.x;
+  const dy = endPoint.y - startPoint.y;
+  const distance = Math.sqrt(dx * dx + dy * dy);
+  if (distance < 32) {
+    setStatus("Choose objects at least 32 pixels apart.");
+    return false;
+  }
+
+  const linkCount = Math.max(2, Math.min(ROPE_LINK_COUNT, Math.ceil(distance / 40)));
+  if (!canCreateBodies(linkCount)) return null;
+  const groupId = nextGroupId++;
+  let previousBody = startBody;
+  const direction = Math.atan2(dy, dx);
+  const linkLength = distance / linkCount;
+
+  for (let i = 0; i < linkCount; i++) {
+    const t = (i + 0.5) / linkCount;
+    const centerX = startPoint.x + dx * t;
+    const centerY = startPoint.y + dy * t;
+    const body = world.createDynamicBody(planck.Vec2(centerX / SCALE, centerY / SCALE));
+    body.setAngle(direction - Math.PI / 2);
+    body.setLinearDamping(0.15);
+    body.setAngularDamping(0.25);
+    body.createFixture(planck.Box(ROPE_LINK_WIDTH / 2 / SCALE, linkLength / 2 / SCALE), {
+      density: 0.45,
+      friction: 0.5,
+      restitution: 0.05
+    });
+    body.userData = {
+      type: "rope",
+      groupId: groupId,
+      width: ROPE_LINK_WIDTH,
+      height: linkLength,
+      groundRadius: null
+    };
+    objects.push(body);
+
+    const anchorT = i / linkCount;
+    const anchorX = startPoint.x + dx * anchorT;
+    const anchorY = startPoint.y + dy * anchorT;
+    joints.push(world.createJoint(planck.RevoluteJoint({
+      lowerAngle: -0.45,
+      upperAngle: 0.45,
+      enableLimit: true
+    }, previousBody, body, planck.Vec2(anchorX / SCALE, anchorY / SCALE))));
+    previousBody = body;
+  }
+
+  joints.push(world.createJoint(planck.RevoluteJoint({
+    lowerAngle: -0.45,
+    upperAngle: 0.45,
+    enableLimit: true
+  }, previousBody, endBody, planck.Vec2(endPoint.x / SCALE, endPoint.y / SCALE))));
+
+  setStatus();
+  return true;
+}
+
 function stopDragging() {
   if (dragJoint) world.destroyJoint(dragJoint);
   dragJoint = null;
@@ -219,15 +340,18 @@ function stopDragging() {
 
 function removeBody(body) {
   if (!body) return;
-  const ragdollId = body.userData && body.userData.ragdollId;
-  if (draggedBody && (draggedBody === body || (ragdollId && draggedBody.userData.ragdollId === ragdollId))) stopDragging();
+  const groupId = body.userData && body.userData.groupId;
+  if (ropeStart && (ropeStart.body === body || (groupId && ropeStart.body.userData.groupId === groupId))) {
+    ropeStart = null;
+  }
+  if (draggedBody && (draggedBody === body || (groupId && draggedBody.userData.groupId === groupId))) stopDragging();
 
   for (let i = joints.length - 1; i >= 0; i--) {
     const joint = joints[i];
     const bodyA = joint.getBodyA();
     const bodyB = joint.getBodyB();
-    const matchA = bodyA === body || (ragdollId && bodyA.userData && bodyA.userData.ragdollId === ragdollId);
-    const matchB = bodyB === body || (ragdollId && bodyB.userData && bodyB.userData.ragdollId === ragdollId);
+    const matchA = bodyA === body || (groupId && bodyA.userData && bodyA.userData.groupId === groupId);
+    const matchB = bodyB === body || (groupId && bodyB.userData && bodyB.userData.groupId === groupId);
     if (matchA || matchB) {
       world.destroyJoint(joint);
       joints.splice(i, 1);
@@ -236,7 +360,7 @@ function removeBody(body) {
 
   for (let i = objects.length - 1; i >= 0; i--) {
     const item = objects[i];
-    if (item === body || (ragdollId && item.userData && item.userData.ragdollId === ragdollId)) {
+    if (item === body || (groupId && item.userData && item.userData.groupId === groupId)) {
       world.destroyBody(item);
       objects.splice(i, 1);
     }
@@ -244,13 +368,31 @@ function removeBody(body) {
   setStatus();
 }
 
+function enforceGroundBoundary() {
+  for (let i = 0; i < objects.length; i++) {
+    const body = objects[i];
+    const data = body.userData || {};
+    const angle = body.getAngle();
+    const extent = data.groundRadius !== null && data.groundRadius !== undefined
+      ? data.groundRadius / SCALE
+      : (Math.abs(Math.sin(angle)) * (data.width || 0) / 2 + Math.abs(Math.cos(angle)) * (data.height || 0) / 2) / SCALE;
+    const position = body.getPosition();
+    const maxY = GROUND_TOP / SCALE - extent;
+    if (position.y <= maxY) continue;
+    body.setPosition(planck.Vec2(position.x, maxY));
+    const velocity = body.getLinearVelocity();
+    if (velocity.y > 0) body.setLinearVelocity(planck.Vec2(velocity.x, 0));
+  }
+}
+
 function resetObjects() {
   stopDragging();
+  ropeStart = null;
   for (let i = joints.length - 1; i >= 0; i--) world.destroyJoint(joints[i]);
   joints.length = 0;
   for (let i = objects.length - 1; i >= 0; i--) world.destroyBody(objects[i]);
   objects.length = 0;
-  nextRagdollId = 1;
+  nextGroupId = 1;
   createObject("ball", 400, 100);
   createObject("box", 300, 100);
   createObject("triangle", 500, 100);
@@ -287,7 +429,32 @@ canvas.addEventListener("pointerdown", function (event) {
     return;
   }
 
+  if (selectedType === "rope") {
+    if (!hit) {
+      setStatus(ropeStart ? "Tap a second object to finish the rope." : "Tap the first object endpoint.");
+      return;
+    }
+    if (!ropeStart) {
+      ropeStart = {
+        body: hit,
+        localPoint: hit.getLocalPoint(planck.Vec2(point.x / SCALE, point.y / SCALE))
+      };
+      setStatus("First endpoint selected. Tap a different object to connect the rope.");
+      return;
+    }
+    const localPoint = hit.getLocalPoint(planck.Vec2(point.x / SCALE, point.y / SCALE));
+    if (createRope(ropeStart.body, ropeStart.localPoint, hit, localPoint)) {
+      ropeStart = null;
+      startAnimation();
+    }
+    return;
+  }
+
   if (hit) {
+    if (paused) {
+      setStatus("Resume the simulation to move objects.");
+      return;
+    }
     draggedBody = hit;
     dragSamples.length = 0;
     dragSamples.push({ point: point, time: event.timeStamp });
@@ -362,7 +529,7 @@ function draw() {
   context.fillStyle = "#222";
   context.fillRect(0, 0, WIDTH, HEIGHT);
   context.fillStyle = "#777";
-  context.fillRect(0, 560, WIDTH, 40);
+  context.fillRect(0, GROUND_TOP, WIDTH, HEIGHT - GROUND_TOP);
 
   for (let i = 0; i < objects.length; i++) {
     const body = objects[i];
@@ -406,6 +573,12 @@ function draw() {
       context.strokeStyle = "#111";
       context.lineWidth = 2;
       context.strokeRect(-25, -25, 50, 50);
+    } else if (data.type === "rope") {
+      context.fillStyle = "#bbb";
+      context.fillRect(-data.width / 2, -data.height / 2, data.width, data.height);
+      context.strokeStyle = "#111";
+      context.lineWidth = 1;
+      context.strokeRect(-data.width / 2, -data.height / 2, data.width, data.height);
     } else {
       context.beginPath();
       context.moveTo(0, -28);
@@ -431,7 +604,7 @@ function hasAwakeBodies() {
 }
 
 function startAnimation() {
-  if (!document.hidden && animationFrame === null) animationFrame = requestAnimationFrame(animate);
+  if (!paused && !document.hidden && animationFrame === null) animationFrame = requestAnimationFrame(animate);
 }
 
 function animate(timestamp) {
@@ -440,11 +613,15 @@ function animate(timestamp) {
   if (previousFrameTime === null) previousFrameTime = timestamp;
   const elapsed = Math.min((timestamp - previousFrameTime) / 1000, 0.1);
   previousFrameTime = timestamp;
-  physicsAccumulator += elapsed * SIMULATION_SPEED;
-  while (physicsAccumulator >= PHYSICS_STEP) {
+  physicsAccumulator += elapsed * simulationSpeed;
+  let steps = 0;
+  while (physicsAccumulator >= PHYSICS_STEP && steps < 8) {
     world.step(PHYSICS_STEP);
+    enforceGroundBoundary();
     physicsAccumulator -= PHYSICS_STEP;
+    steps++;
   }
+  if (steps === 8 && physicsAccumulator >= PHYSICS_STEP) physicsAccumulator = 0;
   draw();
   if (hasAwakeBodies()) {
     animationFrame = requestAnimationFrame(animate);
