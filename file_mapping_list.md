@@ -146,7 +146,7 @@ The root WebSocket (`/`) handles chat authentication, public/topic/DM/forum mess
 | [`.gitattributes`](.gitattributes) | Git text/binary and line-ending handling. |
 | [`CNAME`](CNAME) | Custom domain metadata for static-site hosting. |
 | [`site.webmanifest`](site.webmanifest) | Installable-site name, icons, and browser theme metadata. |
-| [`kindle-browser-quirk-system.skill`](kindle-browser-quirk-system.skill) | Skill for reference, if working with Claude/Codex |
+| [`kindle-browser-quirk-system.zip`](kindle-browser-quirk-system.zip) | Reference skill, extract for docs if you prefer to work by hand, importable to ChatGPT Web, Claude Web, Kimi Web, etc |
 
 ## Hosting and data flow at a glance
 
