@@ -1,5 +1,5 @@
 import express from 'express';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
@@ -17,7 +17,9 @@ import PostalMime from 'postal-mime';
 import { log } from './shared.js'
 import { initDiscord } from './uncord.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'brutalist_secret_key_123';
+const JWT_SECRET = process.env.JWT_SECRET || randomBytes(32).toString('hex');
+if (!process.env.JWT_SECRET)
+  log('JWT_SECRET is not set; using a random per-process secret, so every login ends when the server restarts. Set JWT_SECRET to a long random value (for example `openssl rand -hex 32`) to keep sessions valid across restarts.');
 
 function sanitize(str, options = {}) {
   if (typeof str !== 'string') return str;
@@ -156,7 +158,15 @@ async function blockBannedIPs(req, res, next) {
 }
 app.use(blockBannedIPs);
 
-const INITIAL_ADMIN_USERNAMES = new Set(['admin', 'lmao']);
+// Bootstrap admins are opt-in: a name listed in INITIAL_ADMIN_USERNAMES gets
+// admin only while the database still has no admin at all. Empty by default so
+// nobody can claim admin on a fresh instance just by registering `admin`.
+const INITIAL_ADMIN_USERNAMES = new Set(
+  (process.env.INITIAL_ADMIN_USERNAMES || '')
+    .split(',')
+    .map((name) => name.trim().toLowerCase())
+    .filter(Boolean),
+);
 
 const adminUserSql = (alias) =>
   `(${alias}.is_admin OR ${alias}.roles::jsonb @> '["admin"]')`;
@@ -288,7 +298,7 @@ app.use((req, res, next) => {
 });
 
 app.get('/portal-2d-editor.html', (req, res) => {
-  res.sendFile('portal-2d-editor.html', { root: './static' });
+  res.sendFile('portal-2d-editor.html', { root: './static/portal' });
 });
 
 app.use(express.static('./static/'));
@@ -668,6 +678,76 @@ app.post('/api/ai/cloudflare', authenticateToken, async (req, res) => {
   }
 });
 
+// Groq proxy for the system AI assistant and What Beats Rock. The API key used
+// to be shipped in the page source; it lives in the server environment now.
+const GROQ_API_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const GROQ_MODELS = new Set(['qwen/qwen3.8-27b']);
+const groqAiUsage = new Map();
+app.post('/api/ai/groq', authenticateToken, async (req, res) => {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey)
+    return res.status(503).json({ error: 'Groq AI server configuration is missing: GROQ_API_KEY.' });
+  const messages = req.body?.messages;
+  const model = req.body?.model;
+  if (typeof model !== 'string' || !GROQ_MODELS.has(model))
+    return res.status(400).json({ error: 'Choose a supported Groq model.' });
+  if (!Array.isArray(messages) || !messages.length || messages.length > 42 || messages.some((message) =>
+    !message || !['system', 'user', 'assistant'].includes(message.role) ||
+    typeof message.content !== 'string' || message.content.length > 20000
+  )) return res.status(400).json({ error: 'Invalid AI messages.' });
+  const maxTokens = req.body?.max_completion_tokens ?? req.body?.max_tokens ?? 2048;
+  if (!Number.isInteger(maxTokens) || maxTokens < 1 || maxTokens > 4096)
+    return res.status(400).json({ error: 'Invalid token limit.' });
+  const temperature = req.body?.temperature ?? 1;
+  if (typeof temperature !== 'number' || !(temperature >= 0 && temperature <= 2))
+    return res.status(400).json({ error: 'Invalid temperature.' });
+
+  const now = Date.now();
+  const usage = groqAiUsage.get(req.user.username);
+  if (usage && now - usage.startedAt < 60000 && usage.count >= 10)
+    return res.status(429).json({ error: 'Groq AI limit reached. Try again in a minute.' });
+  if (!usage || now - usage.startedAt >= 60000)
+    groqAiUsage.set(req.user.username, { startedAt: now, count: 1 });
+  else usage.count++;
+  if (groqAiUsage.size > 1000) {
+    for (const [username, entry] of groqAiUsage) {
+      if (now - entry.startedAt >= 60000) groqAiUsage.delete(username);
+      if (groqAiUsage.size <= 800) break;
+    }
+  }
+
+  try {
+    const response = await fetch(GROQ_API_URL, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        max_completion_tokens: maxTokens,
+        temperature,
+        stream: false,
+      }),
+      signal: AbortSignal.timeout(60000),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      const detail = data?.error?.message || data?.error;
+      const message = String(detail || `HTTP ${response.status}`).replace(/[\r\n\u0000-\u001f]/g, ' ').slice(0, 500);
+      log('Groq AI request failed with status:', response.status, message);
+      if (response.status === 429)
+        return res.status(429).json({ error: 'Groq AI limit reached. Try again in a minute.' });
+      return res.status(502).json({ error: `Groq AI request failed: ${message}` });
+    }
+    res.json(data);
+  } catch (err) {
+    log('Groq AI request failed:', err.name || 'request error');
+    res.status(502).json({ error: 'Groq AI is temporarily unavailable.' });
+  }
+});
+
 const whatBeatsMemoryWrites = new Map();
 async function recordWhatBeatsAnswer(previousKey, canonicalKey, username) {
   await db.query(
@@ -749,6 +829,85 @@ app.post('/api/whatbeatsrock/memory', authenticateToken, async (req, res) => {
   } catch (error) {
     log('What Beats Rock memory write failed:', error.code || error.message);
     return res.status(503).json({ error: 'Saved game memory could not be stored.' });
+  }
+});
+
+// Search across the public surfaces only: no DMs, no vaults. Timestamps in the
+// message tables are epoch-millisecond strings; suggestions use a DATE.
+const searchUsage = new Map();
+app.get('/api/search', authenticateToken, async (req, res) => {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  if (query.length < 2 || query.length > 80)
+    return res.status(400).json({ error: 'Search for between 2 and 80 characters.' });
+
+  const now = Date.now();
+  const usage = searchUsage.get(req.user.username);
+  if (usage && now - usage.startedAt < 60000 && usage.count >= 20)
+    return res.status(429).json({ error: 'Search limit reached. Try again in a minute.' });
+  if (!usage || now - usage.startedAt >= 60000)
+    searchUsage.set(req.user.username, { startedAt: now, count: 1 });
+  else usage.count++;
+
+  const pattern = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
+  const perKind = 8;
+  try {
+    const [messages, topicMessages, posts, suggestions] = await Promise.all([
+      db.query(
+        `SELECT id, username, timestamp, content FROM messages
+         WHERE is_deleted = false AND content ILIKE $1
+         ORDER BY id DESC LIMIT $2;`,
+        [pattern, perKind],
+      ),
+      db.query(
+        `SELECT id, topic_slug, username, timestamp, content FROM topic_messages
+         WHERE is_deleted = false AND content ILIKE $1
+         ORDER BY id DESC LIMIT $2;`,
+        [pattern, perKind],
+      ),
+      db.query(
+        `SELECT id, username, title, timestamp, content FROM neighborhood_posts
+         WHERE is_deleted = false AND (title ILIKE $1 OR content ILIKE $1)
+         ORDER BY id DESC LIMIT $2;`,
+        [pattern, perKind],
+      ),
+      db.query(
+        `SELECT id, username, suggestions, date::text AS date FROM suggestions
+         WHERE suggestions ILIKE $1
+         ORDER BY id DESC LIMIT $2;`,
+        [pattern, perKind],
+      ),
+    ]);
+
+    const toMillis = (value) => {
+      if (typeof value === 'number') return value;
+      const numeric = Number(value);
+      if (Number.isFinite(numeric) && numeric > 0) return numeric;
+      const parsed = Date.parse(String(value || ''));
+      return Number.isFinite(parsed) ? parsed : 0;
+    };
+    const preview = (text) => String(text || '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
+    const results = [];
+    for (const row of messages.rows) results.push({
+      kind: 'chat', id: row.id, username: row.username, created: toMillis(row.timestamp),
+      body: preview(row.content), context: 'Public chat', href: '/chat.html',
+    });
+    for (const row of topicMessages.rows) results.push({
+      kind: 'topic', id: row.id, username: row.username, created: toMillis(row.timestamp),
+      body: preview(row.content), context: row.topic_slug ? `#${row.topic_slug}` : 'Topic', href: '/topics/topics.html',
+    });
+    for (const row of posts.rows) results.push({
+      kind: 'forum', id: row.id, username: row.username, created: toMillis(row.timestamp),
+      body: preview(row.content), context: row.title, href: '/roles/neighbourhood.html',
+    });
+    for (const row of suggestions.rows) results.push({
+      kind: 'suggestion', id: row.id, username: row.username, created: toMillis(row.date),
+      body: preview(row.suggestions), context: 'Suggestion', href: '/suggestions/suggestions.html',
+    });
+    results.sort((a, b) => b.created - a.created);
+    res.json({ query, results: results.slice(0, 30) });
+  } catch (error) {
+    log('Search failed:', error.code || error.message);
+    res.status(503).json({ error: 'Search is unavailable right now.' });
   }
 });
 
@@ -2243,7 +2402,11 @@ app.post('/api/register', async (req, res) => {
   log(`Registration request: ${username} from ${ip}`);
   try {
     const hash = await bcrypt.hash(password, 10);
-    const isInitialAdmin = INITIAL_ADMIN_USERNAMES.has(username.toLowerCase());
+    let isInitialAdmin = false;
+    if (INITIAL_ADMIN_USERNAMES.has(username.toLowerCase())) {
+      const existingAdmin = await db.query('SELECT 1 FROM users WHERE is_admin LIMIT 1;');
+      isInitialAdmin = !existingAdmin.rowCount;
+    }
     await db.query(
       'INSERT INTO users (username, password_hash, last_ip, is_admin) VALUES ($1, $2, $3, $4);',
       [username, hash, ip, isInitialAdmin],
@@ -2602,19 +2765,16 @@ app.get(
     const userInfo = r.rows[0];
     userInfo.roles = JSON.parse(userInfo.roles);
 
-    userInfo.roles.sort(async (a, b) => {
-      const aRole = await db.query(
-        'SELECT priority FROM roles WHERE role = $1;',
-        [a],
+    if (userInfo.roles.length) {
+      const priorityResult = await db.query(
+        'SELECT role, priority FROM roles WHERE role = ANY($1::text[]);',
+        [userInfo.roles],
       );
-      const bRole = await db.query(
-        'SELECT priority FROM roles WHERE role = $1;',
-        [b],
+      const priorities = new Map(
+        priorityResult.rows.map((row) => [row.role, Number(row.priority) || 0]),
       );
-      const aPriority = aRole.rows[0]?.priority || 0;
-      const bPriority = bRole.rows[0]?.priority || 0;
-      return bPriority - aPriority;
-    });
+      userInfo.roles.sort((a, b) => (priorities.get(b) || 0) - (priorities.get(a) || 0));
+    }
 
     let alts = [];
     if (userInfo.last_ip) {
@@ -4274,11 +4434,10 @@ app.delete('/api/portal2d/official', authenticateToken, async (req, res) => {
 // imported by the Netlify Function, the app is exported instead and the
 // WebSocket server stays detached.
 
-// const isMainModule =
-//   !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
-
-// lmao, correction: if im not wrong you can just do this lol
-const isMainModule = import.meta.main
+// `import.meta.main` only exists on very recent Node releases, so use the
+// portable check: on older runtimes it is undefined and the server never binds.
+const isMainModule =
+  !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 const server = isMainModule
   ? app.listen(process.env.PORT || 10000, '0.0.0.0', () =>
     log(`Node strictly bound to port: ${process.env.PORT || 10000}`),
@@ -4551,6 +4710,7 @@ wss.on('connection', (ws, req) => {
               JSON.stringify({
                 type: 'terminated',
                 reason: `You are timed out until ${new Date(Number(userRoles.timeout_until)).toLocaleString()}`,
+                timeout_until: Number(userRoles.timeout_until),
               }),
             );
             ws.close();
@@ -5121,6 +5281,7 @@ wss.on('connection', (ws, req) => {
               JSON.stringify({
                 type: 'terminated',
                 reason: 'You were timed out by a moderator.',
+                timeout_until: timeoutUntil,
               }),
             );
             activeClients.get(target).ws.close();

@@ -13,7 +13,7 @@
   });
 
   var script = document.createElement('script');
-  script.src = 'eruda.js';
+  script.src = '/eruda/eruda.js';
   script.onload = function () {
     var initialize = function () {
       if (!window.eruda) return;

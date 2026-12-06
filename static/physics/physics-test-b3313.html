@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="description" content="A small, touch-friendly 2D physics playground.">
+    <title>Physics Test B3313</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body { min-height: 100%; margin: 0; }
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 8px;
+        background: #101827;
+        color: #fff;
+        font: 14px Arial, sans-serif;
+      }
+      .app { display: flex; flex-direction: column; width: 100%; max-width: 820px; }
+      .title-bar {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 42px;
+        margin-bottom: 8px;
+        padding: 4px;
+        border: 2px solid #fff;
+      }
+      .title-bar h1 { margin: 0 8px; font-size: 16px; text-align: center; }
+      button, .home-link {
+        min-height: 40px;
+        padding: 7px 10px;
+        border: 2px solid #fff;
+        border-radius: 0;
+        background: #101827;
+        color: #fff;
+        font: bold 13px Arial, sans-serif;
+        text-decoration: none;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      .home-link { position: absolute; top: 4px; left: 4px; z-index: 1; min-height: 30px; padding: 5px 8px; }
+      button.active, button[aria-pressed="true"] { background: #facc15; color: #111827; }
+      button:disabled { opacity: .5; }
+      .controls { display: flex; flex-wrap: wrap; margin-bottom: 8px; }
+.controls > * { margin: 0 6px 6px 0; }
+      .instructions, .status { margin: 0 0 8px; line-height: 1.35; }
+      .status { min-height: 18px; color: #fde68a; }
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 2px solid #fff;
+        background: #222;
+        touch-action: none;
+      }
+      @media (max-width: 420px) {
+        body { padding: 5px; }
+        .title-bar h1 { font-size: 13px; }
+        button, .home-link { min-height: 42px; padding: 6px 8px; font-size: 12px; }
+        .home-link { min-height: 30px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <header class="title-bar">
+        <a class="home-link" href="/index/index.html">&lt; HOME</a>
+        <h1>PHYSICS TEST B3313</h1>
+      </header>
+      <div id="physics-controls" class="controls" aria-label="Physics test controls"></div>
+      <p class="instructions">Tap empty space to add the selected shape. Select ROPE, then tap two different objects to connect them with a chain. Drag and release objects to throw them. Use SPEED to cycle simulation rates and PAUSE to freeze it. Choose DELETE or right-click to remove an object or its whole group.</p>
+      <p id="physics-status" class="status" role="status" aria-live="polite"></p>
+      <canvas id="physics-canvas" width="800" height="600" aria-label="Physics playground. Drag objects or tap empty space to add one."></canvas>
+    </main>
+    <script src="planck.min.js"></script>
+    <script src="/physics-test.js"></script>
+  </body>
+</html>

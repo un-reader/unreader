@@ -27,7 +27,7 @@ For starters, here's a reference from our run.sh script (creds stripped, nice tr
 #!/usr/bin/env bash
 # This script runs the node server
 
-export JWT_SECRET='eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiIsImtpZCI6IjE4MWMzOGZkOWI1NDQ2NmYwNzFkYzI5OGIwMDM1YjNmIn0' # whatever fits your JWT needs, unsure how tock whipped this up, but ok.
+export JWT_SECRET='<run `openssl rand -hex 32` and paste the result here>' # a long random value; if it is unset the server makes an ephemeral one and every login ends on restart.
 export NEON_DB_URL='postgresql://username:password@neon-host:5432/database_name?sslmode=require'
 export LB_DB_URL='postgresql://username:password@layerbase-host:5432/database_name?sslmode=require'
 export DB_REPLICA_DIR="$PWD/.database-replica"
@@ -43,6 +43,19 @@ Cloudflare Workers AI `Read` permission. Set them in Render's service environmen
 Netlify's site environment variables, or your local `run.sh`, then restart/redeploy
 the server. A browser-side key or a key saved in Dashboard Settings is not used by
 the server Cloudflare provider.
+
+Two deployment notes. A fresh database has **no admin**: set
+`INITIAL_ADMIN_USERNAMES` (comma-separated, for example `admin`) and register one
+of those names while no admin exists yet; the name stops being special as soon as
+an admin exists. And every rate limit (mail, Cloudflare AI, Groq AI, What Beats
+Rock writes, IRC) is a per-process `Map`: it resets on restart and each instance
+counts separately, so run one writer instance if you need strict limits.
+
+To enable the server-side Groq provider (the `qwen` assistant in Chat and the
+What Beats Rock judge), set `GROQ_API_KEY` in the server environment. The browser
+calls `/api/ai/groq`, which requires a signed-in user and allows 10 requests per
+minute. A key saved in Dashboard Settings still uses Groq directly, from the
+browser, for the personal provider. The key is never shipped to the client.
 
 To enable Outlook OAuth mail, register a Microsoft Entra public-client application,
 enable public client flows, and add delegated `IMAP.AccessAsUser.All` permission for

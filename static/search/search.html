@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Search - Un-Reader</title>
+  <meta name="description" content="Search public chat, topics, the neighbourhood forum and suggestions." />
+  <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <script src="/shared/common.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-color, #ffffff);
+      color: var(--text-color, #000000);
+      font-family: var(--body-font, "Courier New", Courier, monospace);
+    }
+
+    body {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    header > * + * {
+      margin-left: 12px;
+    }
+
+    h1 {
+      font-size: 20px;
+      letter-spacing: 2px;
+      margin: 0;
+    }
+
+    a.paper-btn,
+    button.paper-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+      padding: 8px 14px;
+      border: 2px solid var(--text-color, #000000);
+      background: var(--bg-color, #ffffff);
+      color: var(--text-color, #000000);
+      font: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    a.paper-btn:active,
+    button.paper-btn:active {
+      background: var(--text-color, #000000);
+      color: var(--bg-color, #ffffff);
+    }
+
+    form {
+      display: flex;
+      margin-bottom: 12px;
+    }
+
+    form > * + * {
+      margin-left: 8px;
+    }
+
+    #search-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 48px;
+      padding: 10px 12px;
+      font: inherit;
+      font-size: 15px;
+      background: var(--bg-color, #ffffff);
+      color: var(--text-color, #000000);
+      border: 2px solid var(--text-color, #000000);
+      outline: none;
+    }
+
+    #search-status {
+      min-height: 20px;
+      margin: 0 0 12px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .search-result {
+      border: 2px solid var(--text-color, #000000);
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .search-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      font-size: 11px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .search-meta > * {
+      margin: 0 8px 4px 0;
+    }
+
+    .search-kind {
+      border: 1px solid var(--text-color, #000000);
+      padding: 1px 5px;
+      font-weight: bold;
+    }
+
+    .search-who {
+      font-weight: bold;
+    }
+
+    .search-body {
+      margin: 0 0 10px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+
+    .search-context {
+      font-size: 11px;
+      opacity: 0.8;
+      text-transform: none;
+    }
+
+    .search-open {
+      font-size: 11px;
+      padding: 4px 8px;
+    }
+
+    body.dark-mode {
+      --bg-color: #000000;
+      --text-color: #ffffff;
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <a class="paper-btn" href="/index/index.html">&lt; HOME</a>
+    <h1>SEARCH</h1>
+  </header>
+
+  <form id="search-form" role="search">
+    <input id="search-input" type="search" name="q" maxlength="80" autocomplete="off" autofocus
+      placeholder="Search chat, topics, forum, suggestions" aria-label="Search public posts" />
+    <button class="paper-btn" type="submit">FIND</button>
+  </form>
+
+  <p id="search-status" role="status" aria-live="polite"></p>
+  <section id="search-results"></section>
+
+  <script>
+    (function () {
+      var token = localStorage.getItem('token') || localStorage.getItem('unreader-token') || '';
+      var form = document.getElementById('search-form');
+      var input = document.getElementById('search-input');
+      var status = document.getElementById('search-status');
+      var results = document.getElementById('search-results');
+      var LABELS = { chat: 'CHAT', topic: 'TOPIC', forum: 'FORUM', suggestion: 'SUGGESTION' };
+
+      function setStatus(text) {
+        status.textContent = text || '';
+      }
+
+      // Manual formatting: Kindle's browser often ignores timezone/Intl settings.
+      function pad2(value) {
+        return (value < 10 ? '0' : '') + value;
+      }
+
+      function formatTime(ms) {
+        if (!ms) return '';
+        var date = new Date(ms);
+        var hours = date.getHours();
+        var suffix = hours >= 12 ? 'PM' : 'AM';
+        hours = hours % 12 || 12;
+        return date.getFullYear() + '-' + pad2(date.getMonth() + 1) + '-' + pad2(date.getDate()) +
+          ' ' + hours + ':' + pad2(date.getMinutes()) + ' ' + suffix;
+      }
+
+      function make(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      function render(payload) {
+        results.textContent = '';
+        var found = payload && Array.isArray(payload.results) ? payload.results : [];
+        if (!found.length) {
+          setStatus('No matches for "' + (payload.query || '') + '".');
+          return;
+        }
+        setStatus(found.length + (found.length === 1 ? ' result' : ' results') + ' for "' + payload.query + '".');
+        found.forEach(function (item) {
+          var card = make('article', 'search-result');
+          var meta = make('div', 'search-meta');
+          meta.appendChild(make('span', 'search-kind', LABELS[item.kind] || item.kind));
+          meta.appendChild(make('span', 'search-who', '@' + item.username));
+          var when = formatTime(item.created);
+          if (when) meta.appendChild(make('span', '', when));
+          if (item.context) meta.appendChild(make('span', 'search-context', item.context));
+          card.appendChild(meta);
+          card.appendChild(make('p', 'search-body', item.body));
+          var link = make('a', 'paper-btn search-open', 'OPEN');
+          link.href = item.href;
+          card.appendChild(link);
+          results.appendChild(card);
+        });
+      }
+
+      function search(query) {
+        if (!token) {
+          setStatus('Sign in from the dashboard to search.');
+          return;
+        }
+        if (query.trim().length < 2) {
+          setStatus('Type at least 2 characters.');
+          return;
+        }
+        setStatus('Searching...');
+        fetch(BACKEND_URL + '/api/search?q=' + encodeURIComponent(query), {
+          headers: { Authorization: 'Bearer ' + token }
+        }).then(function (response) {
+          return response.json().then(function (data) {
+            return { ok: response.ok, data: data };
+          }).catch(function () {
+            return { ok: false, data: null };
+          });
+        }).then(function (result) {
+          if (!result.ok) {
+            setStatus(result.data && result.data.error ? result.data.error : 'Search failed.');
+            return;
+          }
+          render(result.data);
+        }).catch(function () {
+          setStatus('Search is unavailable right now.');
+        });
+      }
+
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        var query = input.value.trim();
+        try {
+          history.replaceState(null, '', query ? '?q=' + encodeURIComponent(query) : location.pathname);
+        } catch (error) { }
+        search(query);
+      });
+
+      var initial = '';
+      try {
+        initial = new URLSearchParams(location.search).get('q') || '';
+      } catch (error) { }
+      if (initial) {
+        input.value = initial;
+        search(initial);
+      }
+    }());
+  </script>
+</body>
+
+</html>

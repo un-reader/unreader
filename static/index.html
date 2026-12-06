@@ -1,760 +1,90 @@
-<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://w3.org">
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
-  <script src="neko-loader.js"></script>
-  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="google-site-verification" content="w8xH7X5MJ05Wt7haHm86RqiZP3m-6x8YdKRLcyPL6f4" />
-  <meta name="google-site-verification" content="UjsDkrVnnAV3puBKIVDaxlMkGOPKHyB_wN9wiM1U9z0" />
-  <meta name="description" content="Un-Reader - a social network for e-readers">
-  <meta name="robots" content="index, follow">
-  <title>Un-Reader Dashboard</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.2/purify.min.js"></script>
-  <style type="text/css">
-    :root {
-      --bg-color: #ffffff;
-      --text-color: #000000;
-      --border-color: #000000;
-      --border-width: 2px;
-      --body-font: "Courier New", Courier, monospace;
-    }
-
-    body.dark-mode {
-      --bg-color: #000000;
-      --text-color: #ffffff;
-      --border-color: #ffffff;
-    }
-
-    body.dyslexic-font {
-      --body-font: "OpenDyslexic", sans-serif;
-    }
-
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Un-Reader</title>
+  <meta name="description" content="Un-Reader - a social network for e-readers" />
+  <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <meta http-equiv="refresh" content="0; url=/index/index.html" />
+  <style>
     html,
     body {
-      width: 100%;
-      height: 100%;
       margin: 0;
-      padding: 0;
-      background-color: var(--bg-color);
-      color: var(--text-color);
-      font-family: var(--body-font);
-      overflow-x: hidden;
-    }
-
-    .window {
-      display: flex;
-      flex-direction: column;
-      width: 100%;
       height: 100%;
-      box-sizing: border-box;
-      background-color: var(--bg-color);
+      background: #ffffff;
+      color: #000000;
+      font-family: "Courier New", Courier, monospace;
     }
 
-    .header-container {
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      box-sizing: border-box;
+    }
+
+    main {
+      border: 2px solid #000000;
+      padding: 24px;
+      max-width: 420px;
       text-align: center;
-      padding: 20px;
-      border-bottom: var(--border-width) solid var(--border-color);
-      position: relative;
-      width: 100%;
-      box-sizing: border-box;
     }
 
-    .title {
+    h1 {
+      margin: 0 0 8px;
       font-size: 24px;
-      font-weight: 900;
-      margin: 0;
-      letter-spacing: 1px;
+      letter-spacing: 2px;
     }
 
-    .subtitle {
-      font-size: 13px;
-      margin-top: 5px;
-      font-weight: bold;
-    }
-
-    .header-actions {
-      position: absolute;
-      top: 15px;
-      right: 20px;
-      display: flex;
-      flex-direction: column;
-      align-items: flex-end;
-      gap: 6px;
-    }
-
-    .settings-btn,
-    .discord-btn {
-      cursor: pointer;
-      font-weight: 900;
-      font-size: 13px;
-      text-decoration: underline;
-      color: inherit;
-      background: none;
-      border: none;
-      padding: 0;
-    }
-
-    .featured-box {
-      margin: 15px;
-      border: var(--border-width) solid var(--border-color);
-      padding: 15px;
-      background: var(--bg-color);
-      max-width: calc(100% - 30px);
-    }
-
-    .featured-title {
-      font-weight: 900;
+    p {
+      margin: 0 0 20px;
       font-size: 14px;
-      border-bottom: var(--border-width) solid var(--border-color);
-      padding-bottom: 5px;
-      margin-bottom: 15px;
-      letter-spacing: 1px;
     }
 
-    .apps-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 10px;
-      width: 100%;
-    }
-
-    .app-item {
-      padding: 12px 8px;
-      border: var(--border-width) solid var(--border-color);
-      cursor: pointer;
-      text-align: left;
-      background: var(--bg-color);
-      position: relative;
-      word-wrap: break-word;
-      overflow: hidden;
-    }
-
-    .app-item:active {
-      background: var(--text-color);
-      color: var(--bg-color);
-    }
-
-    .app-name {
-      font-weight: 900;
-      font-size: 13px;
-      word-break: break-word;
-    }
-
-    .app-desc {
-      font-size: 10px;
-      font-style: italic;
-      margin-top: 5px;
-      opacity: 0.8;
-      line-height: 1.2;
-    }
-
-    .app-requirement {
-      margin-top: 6px;
-      font-size: 9px;
+    a.paper-btn {
+      display: inline-block;
+      padding: 12px 20px;
+      border: 2px solid #000000;
+      color: #000000;
+      background: #ffffff;
       font-weight: bold;
+      text-decoration: none;
       text-transform: uppercase;
     }
 
-    .fullscreen-view {
-      box-sizing: border-box;
-      display: none;
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: var(--bg-color);
-      z-index: 2000;
-      padding: 12px;
-      border: 3px solid var(--border-color);
-      overflow-y: auto;
-    }
+    @media (prefers-color-scheme: dark) {
+      html,
+      body {
+        background: #000000;
+        color: #ffffff;
+      }
 
-    .control-header {
-      border: 3px solid var(--border-color);
-      padding: 6px;
-      font-weight: 900;
-      text-align: center;
-      margin-bottom: 15px;
-      letter-spacing: 1px;
-      text-transform: uppercase;
-    }
+      main {
+        border-color: #ffffff;
+      }
 
-    .setting-group {
-      margin-bottom: 20px;
-    }
-
-    .setting-title {
-      font-weight: 900;
-      text-transform: uppercase;
-      border-bottom: 2px solid var(--border-color);
-      margin-bottom: 8px;
-      padding-bottom: 4px;
-      font-size: 13px;
-      letter-spacing: 0.5px;
-    }
-
-    .setting-item {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--border-color);
-    }
-
-    .setting-item>div:first-child {
-      flex: 1 1 150px;
-      min-width: 0;
-      margin-right: 8px;
-    }
-
-    .setting-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    .setting-actions button {
-      margin: 3px;
-    }
-
-    .setting-desc {
-      overflow-wrap: break-word;
-    }
-
-    .setting-label {
-      font-size: 14px;
-      font-weight: 900;
-    }
-
-    .setting-desc {
-      font-size: 11px;
-      opacity: 0.8;
-      margin-top: 2px;
-    }
-
-    button {
-      border: var(--border-width) solid var(--text-color);
-      background: var(--bg-color);
-      color: var(--text-color);
-      font-weight: 900;
-      padding: 6px 12px;
-      cursor: pointer;
-      font-family: inherit;
-    }
-
-    button:active {
-      background: var(--text-color);
-      color: var(--bg-color);
-    }
-
-    .modal-btn {
-      box-sizing: border-box;
-      width: 100%;
-      padding: 12px;
-      font-weight: 900;
-      font-size: 14px;
-      margin-top: 15px;
-    }
-
-    .flash-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 9999;
-      pointer-events: none;
-      background: var(--text-color);
-    }
-
-    .kindle-auth-box {
-      border: 3px solid var(--border-color);
-      padding: 15px;
-      margin-top: 15%;
-      background: var(--bg-color);
-    }
-
-    .kindle-input {
-      width: 100%;
-      box-sizing: border-box;
-      border: 2px solid var(--border-color);
-      background: var(--bg-color);
-      color: var(--text-color);
-      padding: 8px;
-      font-family: inherit;
-      font-size: 14px;
-      margin-bottom: 10px;
-    }
-
-    .error-msg {
-      color: var(--text-color);
-      font-weight: bold;
-      font-size: 12px;
-      margin-bottom: 10px;
-      border: 1px dashed var(--border-color);
-      padding: 5px;
-      display: none;
+      a.paper-btn {
+        border-color: #ffffff;
+        color: #ffffff;
+        background: #000000;
+      }
     }
   </style>
-  <script src="common.js"></script>
 </head>
 
 <body>
-  <div class="window">
-    <div class="header-container">
-      <div class="title">UN-READER</div>
-      <div class="subtitle" id="user-status">Guest Mode</div>
-      <div class="header-actions">
-        <div class="settings-btn" id="settings-trigger">[SETTINGS]</div>
-        <a class="discord-btn" href="https://discord.gg/wGpdg3ND7T" target="_blank"
-          rel="noopener noreferrer">[DISCORD]</a>
-      </div>
-    </div>
-
-    <div class="featured-box">
-      <div class="featured-title">FEATURED</div>
-      <div class="apps-grid" id="apps-container"></div>
-    </div>
-
-    <div class="featured-box" style="margin-top: 0;">
-      <div class="featured-title">APPLICATIONS</div>
-      <div class="apps-grid" id="platform-apps-container"></div>
-    </div>
-
-    <div class="featured-box" style="margin-top: 0;">
-      <div class="featured-title">GAMES</div>
-      <div class="apps-grid" id="games-apps-container"></div>
-    </div>
-  </div>
-
-  <div class="fullscreen-view" id="settings-view">
-    <div class="control-header">Control Panel</div>
-
-    <div class="setting-group">
-      <div class="setting-title">Identity Management</div>
-      <div class="setting-item">
-        <div>
-          <div class="setting-label">Session</div>
-          <div class="setting-desc" id="auth-status">Not logged in</div>
-        </div>
-        <button id="auth-btn" class="retro-btn">Log In</button>
-      </div>
-    </div>
-
-    <div class="setting-group">
-      <div class="setting-title">Appearance</div>
-      <div class="setting-item">
-        <div>
-          <div class="setting-label">Theme</div>
-          <div class="setting-desc">Toggle between Light and Dark interface.</div>
-        </div>
-        <button id="theme-toggle" class="retro-btn">Toggle</button>
-      </div>
-      <div class="setting-item">
-        <div>
-          <div class="setting-label">Neko Pet</div>
-          <div class="setting-desc">Show the Neko cat on Un-Reader pages.</div>
-        </div>
-        <div class="setting-actions">
-          <button id="neko-toggle" class="retro-btn" aria-pressed="true">Enabled</button>
-          <button id="pet-creator-btn" class="retro-btn">Create Pet</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="setting-group">
-      <div class="setting-title">Chat AI</div>
-      <div class="setting-item">
-        <div>
-          <div class="setting-label">@system provider</div>
-          <div class="setting-desc">Choose Qwen, a server-managed model, or use your own provider key from this browser.
-          </div>
-        </div>
-        <select id="system-ai-provider" class="kindle-input" style="width:auto; min-width:190px;">
-          <option value="qwen">Qwen (managed)</option>
-          <option value="cloudflare">Cloudflare Workers AI</option>
-          <option value="groq">My Groq key</option>
-          <option value="openai">My OpenAI key</option>
-          <option value="openrouter">My OpenRouter key</option>
-          <option value="custom">My OpenAI-compatible key</option>
-        </select>
-      </div>
-      <div id="system-ai-key-settings" style="display:none; padding:8px 0;">
-        <label for="system-ai-key" class="setting-label">Personal API key</label>
-        <input id="system-ai-key" class="kindle-input" type="password" autocomplete="off"
-          placeholder="Paste your provider key" />
-        <div id="system-ai-account-wrap" style="display:none;">
-          <label for="system-ai-account" class="setting-label">Cloudflare Account ID</label>
-          <input id="system-ai-account" class="kindle-input" type="text" autocomplete="off"
-            placeholder="32-character account ID" />
-        </div>
-        <label for="system-ai-model" class="setting-label">Model ID</label>
-        <input id="system-ai-model" class="kindle-input" type="text" autocomplete="off"
-          placeholder="Provider model ID" />
-        <div id="system-ai-endpoint-wrap" style="display:none;">
-          <label for="system-ai-endpoint" class="setting-label">OpenAI-compatible endpoint</label>
-          <input id="system-ai-endpoint" class="kindle-input" type="url" autocomplete="off"
-            placeholder="https://provider.example/v1/chat/completions" />
-        </div>
-        <button id="system-ai-save" class="retro-btn">SAVE AI SETTINGS</button>
-        <button id="system-ai-clear" class="retro-btn">CLEAR PERSONAL KEY</button>
-        <div class="setting-desc">Your personal key is saved in this browser only and sent directly to its provider.
-        </div>
-      </div>
-      <div id="system-ai-status" class="setting-desc" aria-live="polite"></div>
-    </div>
-
-    <div class="setting-group">
-      <div class="setting-title">Accessibility</div>
-      <div class="setting-item">
-        <div>
-          <div class="setting-label">OpenDyslexic Font</div>
-          <div class="setting-desc">Use OpenDyslexic font for better readability.</div>
-        </div>
-        <button id="font-toggle" class="retro-btn">Toggle</button>
-      </div>
-    </div>
-
-    <div class="setting-group">
-      <div class="setting-title">System</div>
-      <div class="setting-item">
-        <div>
-          <div class="setting-label">Flush Screen</div>
-          <div class="setting-desc">Force a complete layout inversion clear.</div>
-        </div>
-        <button id="flush-btn" class="retro-btn">Flush</button>
-      </div>
-    </div>
-
-    <button class="modal-btn" onclick="document.getElementById('settings-view').style.display='none'">[CLOSE
-      WINDOW]</button>
-  </div>
-
-  <div class="fullscreen-view" id="login-modal-view">
-    <div class="kindle-auth-box">
-      <div class="control-header" id="modal-auth-title">LOGIN</div>
-      <div id="modal-error-log" class="error-msg"></div>
-
-      <div style="font-weight: 900; margin-bottom: 4px; font-size: 12px;">USERNAME:</div>
-      <input type="text" id="modal-auth-user" class="kindle-input" autocomplete="off" />
-
-      <div style="font-weight: 900; margin-bottom: 4px; font-size: 12px;">PASSWORD:</div>
-      <input type="password" id="modal-auth-pass" class="kindle-input" />
-
-      <button id="modal-auth-submit" class="retro-btn"
-        style="width: 100%; padding: 10px; margin-top: 5px;">SUBMIT</button>
-
-      <div id="modal-auth-toggle"
-        style="font-size: 11px; margin-top: 15px; cursor: pointer; text-decoration: underline; text-align: center; font-weight: bold;">
-        Need an account? Register
-      </div>
-
-      <button class="modal-btn" style="margin-top: 15px;"
-        onclick="document.getElementById('login-modal-view').style.display='none'">[CANCEL]</button>
-    </div>
-  </div>
-
-  <script type="text/javascript">
-    function setStorageItem(key, value) {
-      localStorage.setItem(key, value);
-      document.cookie = key + "=" + encodeURIComponent(value) + "; path=/; max-age=31536000;";
-    }
-
-    function getStorageItem(key) {
-      let val = localStorage.getItem(key);
-      if (!val) {
-        const pairs = document.cookie.split('; ');
-        for (let i = 0; i < pairs.length; i++) {
-          const parts = pairs[i].split('=');
-          if (parts[0] === key) return decodeURIComponent(parts[1]);
-        }
-      }
-      return val;
-    }
-
-    if (getStorageItem('dark-mode') === 'true') document.body.classList.add('dark-mode');
-    if (getStorageItem('dyslexic-font') === 'true') document.body.classList.add('dyslexic-font');
-
-    var token = getStorageItem("token");
-    var myUsername = getStorageItem("username");
-    var isRegisterMode = false;
-
-    document.getElementById('user-status').textContent = myUsername ? "@" + myUsername : 'Guest Mode';
-
-    const FEATURED_DATABASE = [
-      { name: 'CHAT', desc: 'Now with... less pixels?', url: 'chat.html' },
-      { name: 'TOPICS', desc: 'Discuss anything!', url: 'topics.html' },
-      { name: 'NEIGHBOURHOOD', desc: 'Posts! Share your thoughts!', url: 'neighbourhood.html' },
-      { name: 'UN-CORD', desc: 'un-reader Discord server on un-reader web!', url: 'discord.html' },
-      { name: 'Un-Cloud', desc: 'Run virtual machines online! (BETA)', url: 'https://undroid-server.onrender.com/' },
-      { name: 'AI ASSISTANT', desc: 'AI Assistant (Beta)', url: 'chatai.html' },
-      { name: 'GITHUB', desc: 'Manage and edit GitHub repos on e-ink.', url: 'github.htm' }
-    ];
-
-    const PLATFORM_DATABASE = [
-      { name: 'LYRICS', desc: 'Search song lyrics with LRCLIB.', url: 'lyrics.html' },
-      { name: 'SUGGESTIONS', desc: "Suggestions! Just please don't suggest stupid things...", url: 'suggestions.html' },
-      { name: 'MODERATION', desc: 'Moderation Dashboard.', url: 'modmenu.html', req: 'mod' },
-      { name: 'PROFILE MODERATION', desc: 'Profile Picture Manager & Moderation.', url: 'mod-pfps.html', req: 'mod' },
-      { name: 'PROFILE PICTURE EDITOR', desc: 'Draw or import your profile picture.', url: 'profile-picture.html' },
-      { name: 'IRC', desc: 'Connect to IRC networks through a WebSocket gateway.', url: 'irc.html' },
-      { name: 'MAIL', desc: 'Read mail over secure IMAP or POP3.', url: 'mail.html' },
-      { name: 'REKINDLE', desc: 'Shortcut to what made this all possible!', url: 'rekindle.html' },
-      { name: 'READIUM', desc: "Free advertising spot! I don't expect her to pay me back, just... it's a cool project.", url: 'readium.html' },
-      { name: 'CHANGELOG', desc: 'A changelog for the site. What more do you want? Also expect the site to lag behind the commits, because deployment time may depend.', url: 'changelog.html' },
-      { name: 'UNREADER DESKTOP', desc: '(BETA) Desktop client for unreader!', url: 'https://github.com/SuprUsr123/UnReader.NET/releases/', external: true },
-      { name: 'CALCULATOR', desc: 'A simple calculator, what did you expect?', url: 'calc.html' },
-      { name: 'POKEDEX', desc: "Gotta catch 'em all!", url: 'pokedex.html' },
-      { name: 'FANDOM', desc: 'The Fandom Wiki, now at your fingertips! (again!)', url: 'fandom.html' }
-    ];
-
-    const GAMES_DATABASE = [
-      { name: 'OREGON TRAIL', desc: "Play the original 1970 teletext version!", url: 'oregon_trail.html' },
-      { name: 'REVERSI', desc: 'A remake of Reversi.', url: 'reversi.html' },
-      { name: 'PORTAL: THE KINDLE VERSION', desc: "Why don't we think with portals for a bit?", url: 'portal-2d.html' },
-      { name: 'SLEDGEHAMMER EDITOR', desc: "GLaDOS' lair (Admin only).", url: 'portal-2d-editor.html', req: 'admin' },
-      { name: 'GAME OF LIFE', desc: 'Easiest thing ever, wow!', url: 'cwol.html' },
-      { name: 'CLAUDE JUMP', desc: 'A Doodle Jump clone! Featuring a character that may or may not be copyrighted.', url: 'doodle.html' },
-      { name: 'WHAT BEATS ROCK?', desc: 'I finally remembered that this game exists!', url: 'whatbeatsrock.html' },
-      { name: 'PHYSICS TEST BUILD 3313', desc: 'A lightweight 2D physics sandbox. BETA RIGHT NOW! (got bored, don\'t expect it to be finished.)', url: 'physics-test-b3313.html' },
-      { name: 'RHYTHM RUNNER REIMAGINED', desc: 'A fully working clone of Geometry Dash! Currently in beta. (With 2.1 compatibility, and partial 2.2 compatibility! Also when you want to exit just press go to previous page, there\'s no home button yet for this beta.)', url: 'https://suprusr123.github.io/rhythm-runner-reimagined-beta/' },
-      { name: 'RACEPEDIA', desc: 'Race in Wikipedia navigation! WIP: only singleplayer mode available', url: 'racepedia.html' }
-    ];
-
-    const ROLE_LEVEL = { guest: 0, user: 1, mod: 2, moderator: 2, admin: 3 };
-
-    function meetsRoleRequirement(currentRole, requirement) {
-      if (!requirement) return true;
-      const roleLevel = ROLE_LEVEL[String(currentRole || 'guest').toLowerCase()];
-      const requiredRoles = Array.isArray(requirement) ? requirement : [requirement];
-      return requiredRoles.some(function (requiredRole) {
-        const requiredLevel = ROLE_LEVEL[String(requiredRole).toLowerCase()];
-        return requiredLevel !== undefined && roleLevel !== undefined && roleLevel >= requiredLevel;
-      });
-    }
-
-    function renderAppList(container, appsList, currentRank) {
-      container.innerHTML = '';
-      appsList.forEach(app => {
-        if (!meetsRoleRequirement(currentRank, app.req)) return;
-
-        const div = document.createElement('div');
-        div.className = 'app-item';
-        div.innerHTML = '<div class="app-name">' + app.name + '</div><div class="app-desc">' + app.desc + '</div>';
-        div.onclick = () => {
-          if (app.external) {
-            window.open(app.url, '_blank');
-          } else {
-            window.location.href = app.url;
-          }
-        };
-        container.appendChild(div);
-      });
-    }
-
-    function buildDashboardGrid(currentRank) {
-      const featuredContainer = document.getElementById('apps-container');
-      const platformContainer = document.getElementById('platform-apps-container');
-      const gamesContainer = document.getElementById('games-apps-container');
-      currentRank = currentRank || 'guest';
-
-      renderAppList(featuredContainer, FEATURED_DATABASE, currentRank);
-      renderAppList(platformContainer, PLATFORM_DATABASE, currentRank);
-      renderAppList(gamesContainer, GAMES_DATABASE, currentRank);
-    }
-
-    function loadDashboardRole() {
-      if (!token || !myUsername) {
-        buildDashboardGrid('guest');
-        return;
-      }
-      buildDashboardGrid('user');
-      const xhr = new XMLHttpRequest();
-      xhr.open('GET', (typeof BACKEND_URL !== 'undefined' ? BACKEND_URL : '') + '/api/profile/' + encodeURIComponent(myUsername), true);
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-      xhr.onreadystatechange = function () {
-        if (xhr.readyState !== 4) return;
-        let role = 'user';
-        if (xhr.status === 200) {
-          try {
-            const profile = JSON.parse(xhr.responseText);
-            role = profile.is_admin ? 'admin' : profile.is_moderator ? 'mod' : 'user';
-          } catch (err) { }
-        }
-        setStorageItem('unreader-rank', role);
-        buildDashboardGrid(role);
-      };
-      xhr.send();
-    }
-
-    document.getElementById('settings-trigger').onclick = () => document.getElementById('settings-view').style.display = 'block';
-
-    document.getElementById('theme-toggle').onclick = () => {
-      const enabled = !document.body.classList.contains('dark-mode');
-      document.body.classList.toggle('dark-mode', enabled);
-      setStorageItem('dark-mode', enabled);
-      localStorage.setItem('unreader-darkmode', enabled ? 'enabled' : 'disabled');
-    };
-
-    const nekoToggle = document.getElementById('neko-toggle');
-    const updateNekoToggle = () => {
-      const enabled = localStorage.getItem('unreader-neko-enabled') !== 'false';
-      nekoToggle.textContent = enabled ? 'Enabled' : 'Disabled';
-      nekoToggle.setAttribute('aria-pressed', String(enabled));
-    };
-    updateNekoToggle();
-    document.getElementById('pet-creator-btn').onclick = () => {
-      window.location.href = 'pet-creator.html';
-    };
-    nekoToggle.onclick = () => {
-      const enabled = localStorage.getItem('unreader-neko-enabled') === 'false';
-      setNekoEnabled(enabled);
-      updateNekoToggle();
-    };
-
-    const aiProvider = document.getElementById('system-ai-provider');
-    const aiKeySettings = document.getElementById('system-ai-key-settings');
-    const aiModel = document.getElementById('system-ai-model');
-    const aiEndpointWrap = document.getElementById('system-ai-endpoint-wrap');
-    const aiAccountWrap = document.getElementById('system-ai-account-wrap');
-    const aiConfigKey = 'unreader-system-ai-config';
-    const aiDefaults = {
-      cloudflare: { model: '@cf/qwen/qwen3.8-27b' },
-      groq: { model: 'qwen/qwen3.8-27b' },
-      openai: { model: 'gpt-4o-mini' },
-      openrouter: { model: 'openai/gpt-oss-120b' },
-      custom: { model: '' }
-    };
-    let aiConfig = {};
-    try { aiConfig = JSON.parse(localStorage.getItem(aiConfigKey) || '{}'); } catch (e) { }
-    if (!aiConfig || typeof aiConfig !== 'object') aiConfig = {};
-    if (['qwen', 'cloudflare', 'groq', 'openai', 'openrouter', 'custom'].includes(aiConfig.provider)) aiProvider.value = aiConfig.provider;
-    document.getElementById('system-ai-key').value = aiConfig.key || '';
-    document.getElementById('system-ai-account').value = aiConfig.accountId || '';
-    aiModel.value = aiConfig.model || (aiDefaults[aiProvider.value] || {}).model || '';
-    document.getElementById('system-ai-endpoint').value = aiConfig.endpoint || '';
-    let lastAIProvider = aiProvider.value;
-    function updateAIProviderFields() {
-      const personal = ['cloudflare', 'groq', 'openai', 'openrouter', 'custom'].includes(aiProvider.value);
-      aiKeySettings.style.display = personal ? 'block' : 'none';
-      aiEndpointWrap.style.display = aiProvider.value === 'custom' ? 'block' : 'none';
-      aiAccountWrap.style.display = aiProvider.value === 'cloudflare' ? 'block' : 'none';
-      if (personal && aiProvider.value !== lastAIProvider) aiModel.value = (aiDefaults[aiProvider.value] || {}).model || '';
-      lastAIProvider = aiProvider.value;
-      if (!personal) {
-        aiConfig.provider = aiProvider.value;
-        localStorage.setItem(aiConfigKey, JSON.stringify(aiConfig));
-      }
-      document.getElementById('system-ai-status').textContent = aiConfig.key && personal ? 'Personal provider is enabled on this browser.' : '';
-    }
-    aiProvider.onchange = updateAIProviderFields;
-    document.getElementById('system-ai-save').onclick = function () {
-      const model = aiModel.value.trim();
-      const key = document.getElementById('system-ai-key').value.trim();
-      const accountId = document.getElementById('system-ai-account').value.trim();
-      const endpoint = document.getElementById('system-ai-endpoint').value.trim();
-      if (!key || !model || (aiProvider.value === 'cloudflare' && !/^[a-f0-9]{32}$/i.test(accountId)) || (aiProvider.value === 'custom' && !/^https:\/\//i.test(endpoint))) {
-        document.getElementById('system-ai-status').textContent = 'Enter a key and model; Cloudflare also needs a valid Account ID, and custom endpoints must use HTTPS.';
-        return;
-      }
-      aiConfig = { provider: aiProvider.value, key: key, model: model, endpoint: endpoint, accountId: accountId };
-      localStorage.setItem(aiConfigKey, JSON.stringify(aiConfig));
-      document.getElementById('system-ai-status').textContent = 'Personal provider settings saved in this browser.';
-    };
-    document.getElementById('system-ai-clear').onclick = function () {
-      localStorage.removeItem(aiConfigKey);
-      document.getElementById('system-ai-key').value = '';
-      document.getElementById('system-ai-account').value = '';
-      aiConfig = {};
-      aiProvider.value = 'qwen';
-      aiModel.value = '';
-      document.getElementById('system-ai-endpoint').value = '';
-      document.getElementById('system-ai-status').textContent = 'Personal key removed from this browser.';
-      updateAIProviderFields();
-    };
-    updateAIProviderFields();
-
-    document.getElementById('font-toggle').onclick = () => {
-      document.body.classList.toggle('dyslexic-font');
-      setStorageItem('dyslexic-font', document.body.classList.contains('dyslexic-font'));
-    };
-
-    document.getElementById('flush-btn').onclick = () => {
-      const overlay = document.createElement('div');
-      overlay.className = 'flash-overlay';
-      document.body.appendChild(overlay);
-      setTimeout(() => overlay.remove(), 150);
-    };
-
-    document.getElementById("modal-auth-toggle").onclick = function () {
-      isRegisterMode = !isRegisterMode;
-      document.getElementById("modal-auth-title").textContent = isRegisterMode ? "REGISTER" : "LOGIN";
-      this.textContent = isRegisterMode ? "Already have an account? Login" : "Need an account? Register";
-    };
-
-    document.getElementById("modal-auth-submit").onclick = function () {
-      var usernameInput = document.getElementById("modal-auth-user").value.trim();
-      var passwordInput = document.getElementById("modal-auth-pass").value;
-      var errorDisplay = document.getElementById("modal-error-log");
-
-      if (!usernameInput || !passwordInput) {
-        errorDisplay.textContent = "Please fill in all login credentials.";
-        errorDisplay.style.display = "block";
-        return;
-      }
-
-      var url = isRegisterMode ? "/api/register" : "/api/login";
-      var xhr = new XMLHttpRequest();
-      xhr.open("POST", (typeof BACKEND_URL !== 'undefined' ? BACKEND_URL : '') + url, true);
-      xhr.setRequestHeader("Content-Type", "application/json");
-
-      xhr.onreadystatechange = function () {
-        if (xhr.readyState === 4) {
-          if (xhr.status === 200) {
-            try {
-              var data = JSON.parse(xhr.responseText);
-              setStorageItem("token", data.token);
-              setStorageItem("username", data.username);
-              location.reload();
-            } catch (e) {
-              errorDisplay.textContent = "Server returned an unexpected response.";
-              errorDisplay.style.display = "block";
-            }
-          } else {
-            try {
-              var errData = JSON.parse(xhr.responseText);
-              errorDisplay.textContent = "Error: " + (errData.error || "Access Denied");
-            } catch (e) {
-              errorDisplay.textContent = "Connection Failed.";
-            }
-            errorDisplay.style.display = "block";
-          }
-        }
-      };
-      xhr.send(JSON.stringify({ username: usernameInput, password: passwordInput }));
-    };
-
-    if (token && myUsername) {
-      document.getElementById('auth-status').textContent = 'User: ' + myUsername;
-      document.getElementById('auth-btn').textContent = 'Log Out';
-      document.getElementById('auth-btn').onclick = function () {
-        localStorage.clear();
-        document.cookie = "token=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0;";
-        document.cookie = "username=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0;";
-        document.cookie = "unreader-rank=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT; max-age=0;";
-        location.reload();
-      };
-    } else {
-      document.getElementById('auth-btn').onclick = function () {
-        document.getElementById('settings-view').style.display = 'none';
-        document.getElementById('login-modal-view').style.display = 'block';
-      };
-    }
-
-    loadDashboardRole();
+  <main>
+    <h1>UN-READER</h1>
+    <p>A social network for e-readers.</p>
+    <a class="paper-btn" href="/index/index.html">Open the dashboard</a>
+  </main>
+  <script>
+    window.location.replace('/index/index.html');
   </script>
 </body>
 
