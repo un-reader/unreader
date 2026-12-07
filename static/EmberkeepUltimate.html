@@ -12,7 +12,8 @@ body{background:var(--bg);color:var(--fg);font-family:var(--body-font);font-size
 #immersiveRoot input,#immersiveRoot textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 #immersiveHeader{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;border-bottom:var(--thin);padding:8px 12px;background:var(--card);min-height:48px}
 #immersiveContent{padding:10px 12px;max-width:900px;margin:0 auto}
-#toastRoot{position:fixed;left:0;right:0;bottom:10px;display:flex;flex-direction:column;align-items:center;gap:6px;z-index:200000;pointer-events:none}
+#toastRoot{position:fixed;left:0;right:0;bottom:10px;display:flex;flex-direction:column;align-items:center;z-index:200000;pointer-events:none}
+#toastRoot > * + * { margin-top: 6px; }
 #toastRoot .toast{background:var(--accent);color:var(--accent-inv);padding:9px 14px;border-radius:12px;font-size:12px;max-width:92vw;box-shadow:var(--shadow-md);pointer-events:auto;text-align:center;line-height:1.4}
 .btn{padding:0 16px;border:var(--border);background:var(--card);color:var(--fg);font-family:var(--ui-font);font-weight:700;cursor:pointer;border-radius:var(--radius-xs);font-size:12px;line-height:1;min-height:var(--touch-min);letter-spacing:.1px;box-shadow:var(--btn-shadow);transition:opacity .12s}
 .btn:active{opacity:.6}
@@ -20,17 +21,21 @@ body{background:var(--bg);color:var(--fg);font-family:var(--body-font);font-size
 .btn.primary{background:var(--accent);color:var(--accent-inv);border-color:var(--accent);box-shadow:var(--btn-shadow);letter-spacing:.3px}
 .btn.primary:active{opacity:.72}
 .btn.danger{border-color:var(--danger);color:var(--danger);box-shadow:none}
-#menu{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;gap:18px;padding:24px 20px;text-align:center}
+#menu{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;min-height:100vh;padding:24px 20px;text-align:center}
+#menu > * + * { margin-top: 18px; }
 #menu h1{font-family:var(--title-font);font-size:28px;letter-spacing:.5px}
 #menu p{color:var(--muted);max-width:520px;line-height:1.55;font-size:13px}
-#authCard{width:100%;max-width:400px;background:var(--card);border:var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow-md);text-align:left;display:flex;flex-direction:column;gap:10px}
+#authCard{width:100%;max-width:400px;background:var(--card);border:var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow-md);text-align:left;display:flex;flex-direction:column;}
+#authCard > * + * { margin-top: 10px; }
 #authCard label{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;display:block}
 #authCard input{width:100%;font-size:15px}
-#authCard .tabs{display:flex;gap:6px}
+#authCard .tabs{display:flex;}
+#authCard .tabs > * + * { margin-left: 6px; }
 #authCard .tabs button{flex:1}
 #authCard .err{font-size:12px;color:var(--danger);min-height:18px;margin:0}
 #authCard .ok{font-size:12px;color:var(--success);min-height:18px;margin:0}
-#menu .auth-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;width:100%;max-width:520px}
+#menu .auth-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;width:100%;max-width:520px}
+#menu .auth-row > * { margin: 0 6px 6px 0; }
 #menu .auth-row input{flex:1;min-width:200px;font-size:11px;font-family:monospace;padding:6px 8px}
 .st{font-size:10px;color:var(--muted);line-height:1.4}
 
@@ -297,7 +302,7 @@ async function _khFetchScores(game,limit){
 }
 async function _gameScores(){
   const old=document.getElementById("emberkeepLeaderboard");if(old)old.remove();
-  const overlay=el("div",{id:"emberkeepLeaderboard",style:{position:"fixed",inset:"0",zIndex:"1000000",background:"rgba(0,0,0,.72)",display:"flex",alignItems:"center",justifyContent:"center",padding:"14px",boxSizing:"border-box"}});
+  const overlay=el("div",{id:"emberkeepLeaderboard",style:{position:"fixed",top:"0",right:"0",bottom:"0",left:"0",zIndex:"1000000",background:"rgba(0,0,0,.72)",display:"flex",alignItems:"center",justifyContent:"center",padding:"14px",boxSizing:"border-box"}});
   const card=el("div",{style:{width:"min(440px,100%)",maxHeight:"80vh",overflow:"auto",background:"var(--card)",color:"var(--fg)",border:"var(--border)",borderRadius:"14px",padding:"16px",boxSizing:"border-box"}});
   card.appendChild(txt("h2","Emberkeep leaderboard"));card.appendChild(txt("p","Loading scores from KindleHub…"));
   const close=txt("button","Close",{className:"btn",style:{width:"100%",marginTop:"10px"}});close.onclick=function(){overlay.remove();};

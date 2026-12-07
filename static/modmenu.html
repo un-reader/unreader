@@ -2,15 +2,15 @@
 <html lang="en">
 
 <head>
-  <script src="neko-loader.js"></script>
+  <script src="shared/neko-loader.js"></script>
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>un-reader BBS - Moderation Console</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.2/purify.min.js"></script>
   <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
   <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="bbs.css" />
-  <script src="common.js"></script>
+  <link rel="stylesheet" href="/css/bbs.css" />
+  <script src="shared/common.js"></script>
   <style type="text/css">
     /* --- Base Variables Framework --- */
     :root {
@@ -177,9 +177,9 @@
       display: flex;
       justify-content: space-between;
       align-items: stretch;
-      gap: 10px;
       margin-bottom: 14px;
     }
+.action-header-row > * + * { margin-left: 10px; }
 
     .action-header-row input {
       flex: 1;
@@ -241,7 +241,7 @@
   <div class="window">
     <div class="title-bar">
       <div class="title-stripes"></div>
-      <button id="back-btn" onclick="window.location.href = 'index.html'">
+      <button id="back-btn" onclick="window.location.href = '/index/index.html'">
         ◀ HOME
       </button>
       <div class="title-text">un-reader BBS - Moderation Console</div>
@@ -254,16 +254,16 @@
         <div class="nav-item" onclick="window.location.href = 'chat.html'">
           💬 Go to Chat
         </div>
-        <div class="nav-item" onclick="window.location.href = 'topics.html'">
+        <div class="nav-item" onclick="window.location.href = '/topics/topics.html'">
           # Topic Rooms
         </div>
-        <div class="nav-item" onclick="window.location.href = 'neighbourhood.html'">
+        <div class="nav-item" onclick="window.location.href = '/roles/neighbourhood.html'">
           🏡 Neighbourhood
         </div>
-        <div class="nav-item" onclick="window.location.href = 'mod-pfps.html'">
+        <div class="nav-item" onclick="window.location.href = '/moderation/mod-pfps.html'">
           Profile Picture Manager
         </div>
-        <div class="nav-item" onclick="window.location.href = 'roles.html'">
+        <div class="nav-item" onclick="window.location.href = '/roles/roles.html'">
           Role Manager
         </div>
 
@@ -346,9 +346,9 @@
         socket.onmessage = async function (event) {
           var data = JSON.parse(event.data);
           if (data.type === 'terminated') {
-            await unAlert(data.reason || 'Session terminated.');
-            window.location.href = 'index.html';
-            return;
+              if (showTimeoutCountdown(data.timeout_until, data.reason)) return
+              await unAlert(data.reason || "Session expired.")
+              return
           }
           if (data.type === 'error_alert') {
             await unAlert(data.message);
@@ -363,7 +363,7 @@
                 await unAlert(
                   'Access Denied: HALT! You, citizen, come with me.',
                 );
-                window.location.href = 'index.html';
+                window.location.href = '/index/index.html';
                 return;
               }
 
@@ -555,8 +555,8 @@
               var u = JSON.parse(xhr.responseText);
               var status = u.is_banned
                 ? 'BANNED'
-                : BigInt(u.timeout_until) > BigInt(Date.now())
-                  ? 'TIMED OUT'
+                : Number(u.timeout_until) > Date.now()
+                  ? 'TIMED OUT (' + formatTimeoutRemaining(Number(u.timeout_until) - Date.now()) + ' left)'
                   : 'ACTIVE';
 
               var safeUsername = DOMPurify.sanitize(u.username);
@@ -712,7 +712,7 @@
           initApp();
         } else {
           await unAlert('Please log in on the homepage first.');
-          window.location.href = 'index.html';
+          window.location.href = '/index/index.html';
         }
       })();
     </script>

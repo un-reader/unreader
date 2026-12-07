@@ -2,16 +2,16 @@
 <html lang="en">
 
 <head>
-  <script src="neko-loader.js"></script>
+  <script src="shared/neko-loader.js"></script>
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>un-reader BBS - Chat</title>
   <link rel="stylesheet" href="styles.css" />
-  <link rel="stylesheet" href="bbs.css" />
+  <link rel="stylesheet" href="/css/bbs.css" />
   <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
   <script src="https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.2/purify.min.js"></script>
-  <script src="common.js"></script>
+  <script src="shared/common.js"></script>
   <style type="text/css">
     #active-users {
       display: flex;
@@ -261,7 +261,7 @@
               <button id="edit-picture-clear" type="button" class="paper-btn">CLEAR PICTURE</button>
               <div class="profile-picture-grid"><canvas id="edit-picture-canvas" width="16" height="16" aria-label="Draw your profile picture"></canvas></div>
               <p>Choose a size, pick an RGB color, draw pixels, or import an image (scaled to fit).</p>
-              <a href="profile-picture.html" class="paper-btn">OPEN PICTURE EDITOR</a>
+              <a href="/profile/profile-picture.html" class="paper-btn">OPEN PICTURE EDITOR</a>
             </fieldset>
             <button onclick="saveProfileChanges()" class='paper-btn' style="margin-top: 6px;">
               SAVE PROFILE
@@ -357,7 +357,7 @@
   <div class="window">
     <div class="title-bar">
       <div class="title-stripes"></div>
-      <button id="back-btn" onclick="window.location.href = 'index.html'">
+      <button id="back-btn" onclick="window.location.href = '/index/index.html'">
         ◀ HOME
       </button>
       <div class="title-text">un-reader BBS - Chat</div>
@@ -515,10 +515,9 @@
           var data = JSON.parse(event.data);
           log("Incoming packet:", data.type);
           if (data.type === "terminated") {
-            await unAlert(data.reason || "Session expired.");
-            localStorage.clear();
-            window.location.reload();
-            return;
+              if (showTimeoutCountdown(data.timeout_until, data.reason)) return
+              await unAlert(data.reason || "Session expired.")
+              return
           }
           if (data.type === "auth_success") {
             if (data.userRoles.is_admin) {

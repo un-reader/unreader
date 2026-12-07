@@ -30,14 +30,14 @@ body {
 }
 
 .window {
-  --window-margin-size: min(3vw, 3vh);
+  --window-margin-size: 3vw;
   background: white;
   border: var(--border);
   box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
-  height: calc(100vh - var(--window-margin-size) * 2);
-  width: calc(100vw - var(--window-margin-size) * 2);
+  height: calc(100vh - var(--window-margin-size) - var(--window-margin-size));
+  width: calc(100vw - var(--window-margin-size) - var(--window-margin-size));
   /* min-width: fit-content; */
 }
 
@@ -128,8 +128,8 @@ body {
   margin-top: 20px;
   display: flex;
   justify-content: center;
-  gap: 10px;
 }
+.modal-buttons > * + * { margin-left: 10px; }
 
 .modal-btn {
   padding: 8px 16px;

@@ -1,4 +1,5 @@
 import { Client, Events, GatewayIntentBits } from 'discord.js';
+import { pathToFileURL } from 'node:url';
 import { log } from './shared.js';
 
 let callback = msg => log('Discord bot received a message:', msg)
@@ -220,8 +221,8 @@ export async function initDiscord(inboundCallback) {
   }
 }
 
-// Standalone test
-if (import.meta.main) {
+// Standalone test (portable main-module check; `import.meta.main` needs Node 24+)
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const bot = await initDiscord(message => log(message.content))
   // bot.send('un-cord is up and running!')
 }

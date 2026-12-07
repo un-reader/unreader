@@ -1,0 +1,7 @@
+      html, body { width: 100%; min-height: 100%; margin: 0; }
+      body { display: grid; place-items: center; padding: 16px; }
+      .launch-panel { width: 100%; max-width: 560px; box-sizing: border-box; padding: 20px; border: var(--border); background: var(--bg-color); box-shadow: 4px 4px 0 var(--text-color); }
+      .launch-panel h1 { margin-top: 0; }
+      .launch-panel p { line-height: 1.5; }
+      .open-rekindle { display: inline-block; text-decoration: none; color: var(--text-color); }
+      .back-btn { position: fixed; top: 8px; left: 8px; text-decoration: none; color: var(--text-color); }
