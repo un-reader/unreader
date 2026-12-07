@@ -853,9 +853,11 @@ app.get('/api/search', authenticateToken, async (req, res) => {
   try {
     const [messages, topicMessages, posts, suggestions] = await Promise.all([
       db.query(
-        `SELECT id, username, timestamp, content FROM messages
-         WHERE is_deleted = false AND content ILIKE $1
-         ORDER BY id DESC LIMIT $2;`,
+        `SELECT m.id, m.username, m.timestamp, m.content,
+                (SELECT COUNT(*)::int FROM messages newer WHERE newer.id > m.id) AS newer_count
+         FROM messages m
+         WHERE m.is_deleted = false AND m.content ILIKE $1
+         ORDER BY m.id DESC LIMIT $2;`,
         [pattern, perKind],
       ),
       db.query(
@@ -889,7 +891,8 @@ app.get('/api/search', authenticateToken, async (req, res) => {
     const results = [];
     for (const row of messages.rows) results.push({
       kind: 'chat', id: row.id, username: row.username, created: toMillis(row.timestamp),
-      body: preview(row.content), context: 'Public chat', href: '/chat.html',
+      body: preview(row.content), context: 'Public chat',
+      href: `/chat.html?page=${Math.floor(Number(row.newer_count || 0) / 10)}&message=${row.id}`,
     });
     for (const row of topicMessages.rows) results.push({
       kind: 'topic', id: row.id, username: row.username, created: toMillis(row.timestamp),
