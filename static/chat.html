@@ -85,7 +85,8 @@
             html:not(.kindle-device) #sidebar-cell { display: none; }
             html:not(.kindle-device) #chat-cell { width: 100%; min-width: 0; }
             html:not(.kindle-device) body.mobile-sidebar-open #sidebar-cell { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 30; display: block; width: 100%; max-width: none; height: 100%; box-sizing: border-box; border-right: 0; }
-            html:not(.kindle-device) #pagination-header-bar { display: flex; align-items: center; justify-content: center; height: auto; min-height: 38px; padding: 4px; }
+            html:not(.kindle-device) #pagination-header-bar { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; height: auto; min-height: 38px; padding: 4px; }
+            html:not(.kindle-device) #message-search-input { width: 112px; min-width: 70px; margin: 2px; }
             html:not(.kindle-device) #page-display-index { margin: 0 8px; font-size: 12px; }
             html:not(.kindle-device) #pagination-header-bar button { min-height: 34px; }
             html:not(.kindle-device) #chat-scroll-wrapper { min-height: 0; padding: 8px; }
@@ -102,6 +103,12 @@
             html:not(.kindle-device) #send { grid-column: 4; width: 52px; min-width: 52px; max-width: 52px; height: 48px; min-height: 48px; margin: 0; padding: 2px; font-size: 10px; }
         }
 
+        #message-search-input { width: 150px; min-width: 90px; box-sizing: border-box; padding: 5px; margin: 2px; font-size: 12px; }
+        #message-search-results { display: none; max-height: 34vh; overflow-y: auto; padding: 6px; border-bottom: 1px solid #777; background: #fff; color: #111; }
+        #message-search-results.open { display: block; }
+        .message-search-result { display: block; width: 100%; box-sizing: border-box; margin: 0 0 5px; padding: 7px; border: 1px solid #777; background: #fff; color: #111; text-align: left; text-decoration: none; font: inherit; cursor: pointer; }
+        .message-search-result strong { display: block; margin-bottom: 3px; }
+        .message-search-result small { display: block; margin-bottom: 3px; }
         #active-users {
             display: flex;
             justify-content: space-between;
@@ -668,7 +675,10 @@
                     </button>
                     <span id='page-display-index'>PAGE: 0</span>
                     <button class="paper-btn shadow" onclick='jumpPage(1)'>OLDER &gt;</button>
+                    <input id='message-search-input' class='paper-input' type='search' maxlength='80' placeholder='Search messages…' aria-label='Search public messages'>
+                    <button id='message-search-button' class='paper-btn shadow' type='button'>FIND</button>
                 </div>
+                <div id='message-search-results' aria-live='polite'></div>
 
                 <div id='chat-scroll-wrapper'></div>
 
@@ -720,6 +730,8 @@
             var replyTarget = null;
             var messageAckWaiters = Object.create(null);
             var messageAckSequence = 0;
+            var pendingSearchMessageId = null;
+            var messageSearchRequest = null;
             var userRoles = {
                 role: {
                     role: '',
@@ -1360,6 +1372,98 @@
                 }
             }
 
+            function clearMessageSearchResults() {
+                var panel = document.getElementById('message-search-results');
+                if (!panel) return;
+                panel.innerHTML = '';
+                panel.className = '';
+            }
+
+            function runMessageSearch() {
+                var input = document.getElementById('message-search-input');
+                var panel = document.getElementById('message-search-results');
+                var query = input ? input.value.trim() : '';
+                if (query.length < 2) {
+                    panel.innerHTML = '<div>Enter at least 2 characters to search.</div>';
+                    panel.className = 'open';
+                    return;
+                }
+                if (query.length > 80) query = query.slice(0, 80);
+                panel.innerHTML = '<div>Searching public messages…</div>';
+                panel.className = 'open';
+                var xhr = new XMLHttpRequest();
+                messageSearchRequest = xhr;
+                xhr.open('GET', BACKEND_URL + '/api/search?q=' + encodeURIComponent(query), true);
+                if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+                xhr.onreadystatechange = function () {
+                    if (xhr.readyState !== 4 || messageSearchRequest !== xhr) return;
+                    if (xhr.status !== 200) {
+                        var message = 'Search is unavailable right now.';
+                        try { message = JSON.parse(xhr.responseText).error || message; } catch (e) { }
+                        panel.textContent = message;
+                        return;
+                    }
+                    var data;
+                    try { data = JSON.parse(xhr.responseText); }
+                    catch (e) { panel.textContent = 'The search response could not be read.'; return; }
+                    panel.innerHTML = '';
+                    if (!data.results || !data.results.length) {
+                        panel.textContent = 'No matches found.';
+                        return;
+                    }
+                    data.results.forEach(function (result) {
+                        var item = document.createElement('a');
+                        item.className = 'message-search-result';
+                        item.href = result.href || '#';
+                        var heading = document.createElement('strong');
+                        heading.textContent = (result.context || 'Message') + ' · ' + (result.kind || 'result');
+                        var meta = document.createElement('small');
+                        meta.textContent = '@' + (result.username || 'unknown') + ' · ' + (result.created ? new Date(result.created).toLocaleString() : 'Date unavailable');
+                        var body = document.createElement('span');
+                        body.textContent = result.body || '';
+                        item.appendChild(heading);
+                        item.appendChild(meta);
+                        item.appendChild(body);
+                        if (result.kind === 'chat') {
+                            item.href = '#msg-id-' + result.id;
+                            item.onclick = function (event) {
+                                if (event && event.preventDefault) event.preventDefault();
+                                var match = String(result.href || '').match(/[?&]page=(\d+)/);
+                                clearReplyTarget();
+                                currentMode = 'public';
+                                currentTarget = '';
+                                currentHistoryIndex = match ? parseInt(match[1], 10) : 0;
+                                pendingSearchMessageId = String(result.id);
+                                if (socket && socket.readyState === WebSocket.OPEN) {
+                                    socket.send(JSON.stringify({ type: 'switch_context', mode: 'public', target: '' }));
+                                }
+                                var navItems = document.getElementsByClassName('nav-item');
+                                for (var navIndex = 0; navIndex < navItems.length; navIndex++) navItems[navIndex].className = 'nav-item';
+                                document.getElementById('nav-public').className = 'nav-item nav-item-active';
+                                document.body.classList.remove('mobile-sidebar-open');
+                                var sidebarButton = document.getElementById('sidebar-toggle');
+                                if (sidebarButton) { sidebarButton.setAttribute('aria-expanded', 'false'); sidebarButton.textContent = 'ROOMS'; }
+                                clearMessageSearchResults();
+                                loadHistory();
+                                return false;
+                            };
+                        }
+                        panel.appendChild(item);
+                    });
+                };
+                xhr.send();
+            }
+
+            document.getElementById('message-search-button').onclick = runMessageSearch;
+            document.getElementById('message-search-input').onkeydown = function (event) {
+                event = event || window.event;
+                if ((event.key && event.key === 'Enter') || event.keyCode === 13) {
+                    if (event.preventDefault) event.preventDefault();
+                    runMessageSearch();
+                    return false;
+                }
+            };
+
             function jumpPage(val) {
                 currentHistoryIndex = Math.max(0, currentHistoryIndex + val);
                 loadHistory();
@@ -1388,6 +1492,16 @@
                             "PAGE: " + currentHistoryIndex;
                         for (var i = 0; i < data.length; i++) {
                             appendMessage(data[i]);
+                        }
+                        if (pendingSearchMessageId !== null) {
+                            var foundMessage = document.getElementById('msg-id-' + pendingSearchMessageId);
+                            if (foundMessage) {
+                                var chatWrapper = document.getElementById('chat-scroll-wrapper');
+                                chatWrapper.scrollTop = Math.max(0, foundMessage.offsetTop - chatWrapper.offsetTop - 12);
+                                pendingSearchMessageId = null;
+                            } else if (data.length === 0) {
+                                pendingSearchMessageId = null;
+                            }
                         }
 
                         // ---- SERVER-SIDE PERSISTENCE DETECTOR FOR ALT BOT ACCOUNT ----
