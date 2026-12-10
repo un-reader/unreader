@@ -35,6 +35,8 @@ Brought to life by a small team of dedicated developers:
 - **[tock-dev](https://github.com/tock-dev)**
 - **[KodiGamingYT](https://github.com/KodiGamingYT)**
 - **[SuprUsr124](https://github.com/SuprUsr123)**
+- **[yumyum96](https://github.com/codeiscool772)**
+
 ---
 
 ## Ex-members:
