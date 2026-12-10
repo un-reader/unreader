@@ -849,6 +849,10 @@
                             }
                         } else {
                             log("Auth failed. buffer:", xhr.responseText);
+                            if (xhr.status === 401) {
+                                await unAlert("Login rejected - wrong username or password.");
+                                return;
+                            }
                             try {
                                 var errData = JSON.parse(xhr.responseText);
                                 await unAlert("Server error: " + (errData.error || "Access Denied"));
