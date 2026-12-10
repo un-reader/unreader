@@ -1495,21 +1495,51 @@ function getRosterPayload() {
   return { type: 'roster_update', users };
 }
 
+// Topics are listed newest-activity first: the timestamp of the topic's latest
+// message, falling back to the topic's own creation time for empty topics.
+// Timestamps are epoch-milliseconds stored as TEXT, so the numeric guard keeps a
+// legacy/foreign value from breaking the sort instead of throwing.
+async function getOrderedTopics() {
+  const result = await db.query(
+    `SELECT t.*, lm.last_message_timestamp
+     FROM topics t
+     LEFT JOIN LATERAL (
+       SELECT m.timestamp AS last_message_timestamp
+       FROM topic_messages m
+       WHERE m.topic_slug = t.slug AND m.is_deleted IS NOT TRUE
+       ORDER BY m.id DESC
+       LIMIT 1
+     ) lm ON true
+     ORDER BY
+       CASE WHEN COALESCE(lm.last_message_timestamp, t.timestamp) ~ '^[0-9]+$'
+         THEN COALESCE(lm.last_message_timestamp, t.timestamp)::bigint
+         ELSE 0 END DESC,
+       t.id DESC;`,
+  );
+  return result.rows;
+}
+
 app.get('/dm-contacts', authenticateToken, async (req, res) => {
   const result = await db.query(
-    `WITH contacts AS (
-       SELECT receiver AS username FROM dms WHERE sender = $1
-       UNION
-       SELECT sender AS username FROM dms WHERE receiver = $1
+    `WITH pairs AS (
+       SELECT CASE WHEN sender = $1 THEN receiver ELSE sender END AS username,
+              id, is_deleted
+       FROM dms
+       WHERE sender = $1 OR receiver = $1
+     ),
+     contacts AS (
+       SELECT username, MAX(CASE WHEN is_deleted IS NOT TRUE THEN id END) AS last_id
+       FROM pairs WHERE username <> $1 GROUP BY username
      )
-     SELECT c.username,
+     SELECT c.username, c.last_id,
        EXISTS (
          SELECT 1 FROM dms d
          LEFT JOIN dm_read_state s ON s.username = $1 AND s.peer_username = c.username
          WHERE d.sender = c.username AND d.receiver = $1 AND d.is_deleted = false
            AND d.id > COALESCE(s.last_read_id, 0)
        ) AS unread
-     FROM contacts c WHERE c.username != $1;`,
+     FROM contacts c
+     ORDER BY c.last_id DESC NULLS LAST, c.username ASC;`,
     [req.user.username],
   );
   res.json(result.rows);
@@ -4980,13 +5010,11 @@ wss.on('connection', (ws, req) => {
             userRoles: userRoles,
             lastIp: req.socket.remoteAddress,
           });
-          const topicsRes = await db.query(
-            'SELECT * FROM topics ORDER BY id DESC;',
-          );
+          const topicRows = await getOrderedTopics();
           ws.send(
             JSON.stringify({
               type: 'topics_update',
-              topics: topicsRes.rows,
+              topics: topicRows,
               user_roles: userRoles,
             }),
           );
@@ -5391,6 +5419,16 @@ wss.on('connection', (ws, req) => {
           broadcastSystemUpdate(
             { type: 'refresh_feed' },
             (c) => c.mode === 'neighborhood',
+          );
+        }
+
+        // A topic message changes the sidebar ranking, so every client in topic
+        // mode gets the re-ordered list, not just the room that received it.
+        if (data.type === 'topic_message') {
+          const topicRows = await getOrderedTopics();
+          broadcastSystemUpdate(
+            { type: 'topics_update', topics: topicRows },
+            (client) => client.mode === 'topic',
           );
         }
       }

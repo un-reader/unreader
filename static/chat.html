@@ -855,7 +855,9 @@
                             }
                             try {
                                 var errData = JSON.parse(xhr.responseText);
-                                await unAlert("Server error: " + (errData.error || "Access Denied"));
+                                var detail = errData.error || "Access Denied";
+                                if (xhr.status >= 500) await unAlert("Server error: " + detail);
+                                else await unAlert(detail);
                             } catch (e) {
                                 await unAlert("Structural connection failure.");
                             }
@@ -928,6 +930,7 @@
                         } else if (data.channel === "dm" && data.message && (data.message.username === myUsername || data.message.receiver === myUsername)) {
                             var peer = data.message.username === myUsername ? data.message.receiver : data.message.username;
                             ensureDMNavOption(peer);
+                            promoteDM(peer);
                             var viewingDM = currentMode === "dm" && currentHistoryIndex === 0 && currentTarget === peer;
                             if (data.message.username !== myUsername && !viewingDM) markDMUnread(peer);
                             if (viewingDM) {
@@ -960,6 +963,7 @@
                         if (data.username && data.username !== myUsername) {
                             ensureDMNavOption(data.username);
                             markDMUnread(data.username);
+                            promoteDM(data.username);
                         }
                         return;
                     }
@@ -1121,9 +1125,15 @@
                 xhr.onreadystatechange = function () {
                     if (xhr.readyState === 4 && xhr.status === 200) {
                         var contacts = JSON.parse(xhr.responseText);
+                        var list = document.getElementById("dm-list");
                         for (var i = 0; i < contacts.length; i++) {
                             var contact = typeof contacts[i] === "string" ? { username: contacts[i] } : contacts[i];
                             ensureDMNavOption(contact.username);
+                            // The server sends contacts newest-first; appending an
+                            // existing row moves it to the end, so this re-applies
+                            // that order after a reconnect instead of keeping stale rows.
+                            var nav = document.getElementById("nav-dm-" + contact.username);
+                            if (nav && list) list.appendChild(nav);
                             if (contact.unread && !(currentMode === "dm" && currentTarget === contact.username)) {
                                 markDMUnread(contact.username);
                             }
@@ -1153,6 +1163,13 @@
                     switchChannel("dm", username);
                 };
                 document.getElementById("dm-list").appendChild(item);
+            }
+
+            function promoteDM(username) {
+                var list = document.getElementById("dm-list");
+                var item = document.getElementById("nav-dm-" + username);
+                if (!list || !item || list.firstChild === item) return;
+                list.insertBefore(item, list.firstChild);
             }
 
             function markDMUnread(username) {

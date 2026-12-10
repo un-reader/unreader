@@ -984,6 +984,7 @@
             return;
           }
           if (data.type === 'live_message') {
+            if (data.channel === 'topic' && data.target) promoteTopic(data.target);
             if (
               data.channel === 'topic' &&
               currentMode === 'topic' &&
@@ -1198,6 +1199,13 @@
           }
           container.appendChild(div);
         }
+      }
+
+      function promoteTopic(slug) {
+        var container = document.getElementById('topic-list');
+        var item = document.getElementById('nav-topic-' + slug);
+        if (!container || !item || container.firstChild === item) return;
+        container.insertBefore(item, container.firstChild);
       }
 
       function triggerCreateTopic() {
