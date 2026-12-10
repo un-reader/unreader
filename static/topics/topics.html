@@ -489,6 +489,27 @@
                 class="paper-input"
                 style="margin-top: 6px; resize: none; height: max-content"
               ></textarea>
+              <label style="margin-top: 6px"
+                >Message background
+                <select id="edit-background">
+                  <option value="none">Plain</option>
+                  <option value="dots">Dots</option>
+                  <option value="graph">Graph paper</option>
+                  <option value="ruled">Ruled lines</option>
+                  <option value="stripes">Stripes</option>
+                  <option value="checker">Checkerboard</option>
+                  <option value="cross">Crosshatch</option>
+                  <option value="confetti">Confetti</option>
+                </select>
+              </label>
+              <label style="display: flex; align-items: center; margin-top: 6px">
+                <input
+                  type="checkbox"
+                  id="edit-show-peer-backgrounds"
+                  style="width: 22px; height: 22px; margin: 0 6px 0 0"
+                />
+                Show other users' backgrounds
+              </label>
               <fieldset id="edit-picture-editor" class="profile-picture-editor">
                 <legend>Profile picture</legend>
                 <label
@@ -1261,6 +1282,7 @@
         }
         styleClass += ` ${data.role.class || ''}`;
         msgDiv.className = styleClass;
+        applyMessageBackground(msgDiv, effectiveUsername);
 
         var timeStr = formatTimeToken(data.timestamp);
         var meta = document.createElement('div');
@@ -1506,6 +1528,8 @@
           setupProfilePictureEditor(p.image_data);
           document.getElementById('edit-avatar-type').value = p.image_data ? 'picture' : 'emoji';
           setProfileAvatarType(document.getElementById('edit-avatar-type').value);
+          document.getElementById('edit-background').value = p.message_background || 'none';
+          document.getElementById('edit-show-peer-backgrounds').checked = peerMessageBackgroundsVisible();
           document.getElementById('change-pass-current').value = '';
           document.getElementById('change-pass-new').value = '';
         } else {
@@ -1591,6 +1615,8 @@
         var bio = document.getElementById('edit-bio').value.trim();
         var imageData = avatarType === 'picture' ? getProfilePictureBase64() : '';
         if (avatarType === 'picture' && !imageData) return unAlert('Draw or import a picture before saving.');
+        var background = document.getElementById('edit-background').value;
+        setPeerMessageBackgroundsVisible(document.getElementById('edit-show-peer-backgrounds').checked);
         log('Sending profile update packet.');
         var xhr = new XMLHttpRequest();
         xhr.open('POST', BACKEND_URL + '/api/profile', true);
@@ -1599,6 +1625,8 @@
         xhr.onreadystatechange = function () {
           if (xhr.readyState === 4 && xhr.status === 200) {
             closeInfoModal();
+            forgetMessageBackground(myUsername);
+            loadHistory();
             openProfileModal(myUsername);
           }
         };
@@ -1609,6 +1637,7 @@
             avatar_emoji: av,
             avatar_type: avatarType,
             image_data: imageData,
+            message_background: background,
           }),
         );
       }

@@ -1,0 +1,203 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://w3.org">
+<html lang="en">
+
+<head>
+  <script src="/shared/neko-loader.js"></script>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BBS ROT13 Encrypter - E-Ink Edition</title>
+  <script src="/shared/common.js"></script>
+  <style type="text/css">
+    /* --- E-Ink Optimization: thick borders, high contrast, no animation --- */
+    :root {
+      --bg-color: #ffffff;
+      --text-color: #000000;
+      --border-color: #000000;
+      --border-width: 3px;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: "Courier New", Courier, monospace;
+      margin: 0;
+      padding: 10px;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .rot-container {
+      width: 100%;
+      max-width: 620px;
+      border: var(--border-width) solid var(--border-color);
+      background: var(--bg-color);
+      padding: 12px;
+      box-sizing: border-box;
+    }
+
+    .rot-title {
+      font-weight: bold;
+      font-size: 18px;
+      border-bottom: var(--border-width) solid var(--border-color);
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+
+    .rot-hint {
+      font-size: 12px;
+      margin-bottom: 10px;
+    }
+
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border: var(--border-width) solid var(--border-color);
+      background: var(--bg-color);
+      color: var(--text-color);
+      font-family: inherit;
+      font-size: 16px;
+      padding: 8px;
+      min-height: 120px;
+      resize: vertical;
+    }
+
+    label {
+      display: block;
+      font-weight: bold;
+      margin: 10px 0 4px 0;
+    }
+
+    .rot-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    button {
+      flex: 1 1 auto;
+      min-width: 110px;
+      min-height: 52px;
+      margin: 0 8px 8px 0;
+      border: var(--border-width) solid var(--border-color);
+      background: var(--bg-color);
+      color: var(--text-color);
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:active {
+      background: var(--text-color);
+      color: var(--bg-color);
+    }
+
+    #rot-status {
+      font-size: 12px;
+      margin-top: 4px;
+      min-height: 16px;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="rot-container">
+    <div class="rot-title">ROT13 ENCRYPTER</div>
+    <div class="rot-hint">Rotates every letter 13 places. Running it twice gives the original text back, so the
+      same button encodes and decodes.</div>
+
+    <label for="rot-input">Input</label>
+    <textarea id="rot-input" placeholder="Type or paste text here..." autocomplete="off"
+      autocapitalize="off" spellcheck="false"></textarea>
+
+    <div class="rot-buttons">
+      <button type="button" id="rot-go">ROT13 &#8635;</button>
+      <button type="button" id="rot-copy">COPY RESULT</button>
+      <button type="button" id="rot-clear">CLEAR</button>
+    </div>
+
+    <label for="rot-output">Result</label>
+    <textarea id="rot-output" readonly placeholder="The rotated text appears here..."></textarea>
+    <div id="rot-status" role="status"></div>
+  </div>
+
+  <script type="text/javascript">
+    var inputEl = document.getElementById('rot-input');
+    var outputEl = document.getElementById('rot-output');
+    var statusEl = document.getElementById('rot-status');
+
+    function rot13(text) {
+      return String(text).replace(/[a-zA-Z]/g, function (character) {
+        var code = character.charCodeAt(0);
+        var base = code >= 97 ? 97 : 65; // lowercase 'a' or uppercase 'A'
+        return String.fromCharCode(((code - base + 13) % 26) + base);
+      });
+    }
+
+    function setStatus(message) {
+      statusEl.textContent = message;
+    }
+
+    function transform() {
+      var source = inputEl.value;
+      outputEl.value = rot13(source);
+      if (!source) {
+        setStatus('Nothing to rotate.');
+        return;
+      }
+      setStatus('Rotated ' + source.length + ' characters.');
+    }
+
+    function copyResult() {
+      var text = outputEl.value;
+      if (!text) {
+        setStatus('Nothing to copy yet.');
+        return;
+      }
+      // navigator.clipboard is missing on old Kindle builds, so keep the
+      // textarea+execCommand path as the fallback.
+      function fallback() {
+        outputEl.removeAttribute('readonly');
+        outputEl.select();
+        var copied = false;
+        try {
+          copied = document.execCommand('copy');
+        } catch (e) {
+          copied = false;
+        }
+        outputEl.setAttribute('readonly', 'readonly');
+        setStatus(copied ? 'Copied to clipboard.' : 'Select the result and copy it manually.');
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          setStatus('Copied to clipboard.');
+        }, fallback);
+      } else {
+        fallback();
+      }
+    }
+
+    function clearAll() {
+      inputEl.value = '';
+      outputEl.value = '';
+      setStatus('');
+      inputEl.focus();
+    }
+
+    document.getElementById('rot-go').onclick = transform;
+    document.getElementById('rot-copy').onclick = copyResult;
+    document.getElementById('rot-clear').onclick = clearAll;
+
+    // Live output as you type (and no focus loss on e-ink keyboards).
+    inputEl.oninput = function () {
+      outputEl.value = rot13(inputEl.value);
+    };
+  </script>
+</body>
+
+</html>

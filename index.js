@@ -2551,10 +2551,31 @@ app.post('/api/doodle/score', authenticateToken, async (req, res) => {
   }
 });
 
+// Message backgrounds are a small fixed set of CSS patterns, not uploaded art:
+// they must stay readable on e-ink, they cost nothing to store, and a whitelist
+// means a profile can never inject arbitrary CSS. 'none' is the default.
+const MESSAGE_BACKGROUNDS = ['none', 'dots', 'graph', 'ruled', 'stripes', 'checker', 'cross', 'confetti'];
+
+function normalizeMessageBackground(value) {
+  const name = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return MESSAGE_BACKGROUNDS.includes(name) ? name : null;
+}
+
+app.get('/api/profile/:username/background', authenticateToken, async (req, res) => {
+  const targetUsername = sanitizeUsername(req.params.username);
+  const r = await db.query(
+    `SELECT COALESCE(p.message_background, 'none') AS message_background
+     FROM users u LEFT JOIN profiles p ON p.username = u.username
+     WHERE u.username = $1;`,
+    [targetUsername],
+  );
+  res.json({ background: r.rows[0] ? r.rows[0].message_background : 'none' });
+});
+
 app.get('/api/profile/:username', authenticateToken, async (req, res) => {
   const targetUsername = sanitizeUsername(req.params.username);
   const r = await db.query(
-    `SELECT u.username, COALESCE(p.bio, 'Hello world.') AS bio, COALESCE(p.location, 'Cyberspace') AS location, COALESCE(p.avatar_emoji, '👤') AS avatar_emoji, i.image_data, ${adminUserSql('u')} AS is_admin, ${moderatorUserSql('u')} AS is_moderator FROM users u LEFT JOIN profiles p ON p.username = u.username LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(u.username) ORDER BY (username = u.username) DESC LIMIT 1) i ON true WHERE u.username = $1;`,
+    `SELECT u.username, COALESCE(p.bio, 'Hello world.') AS bio, COALESCE(p.location, 'Cyberspace') AS location, COALESCE(p.avatar_emoji, '👤') AS avatar_emoji, COALESCE(p.message_background, 'none') AS message_background, i.image_data, ${adminUserSql('u')} AS is_admin, ${moderatorUserSql('u')} AS is_moderator FROM users u LEFT JOIN profiles p ON p.username = u.username LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(u.username) ORDER BY (username = u.username) DESC LIMIT 1) i ON true WHERE u.username = $1;`,
     [targetUsername],
   );
   if (!r.rows[0]) {
@@ -2567,6 +2588,7 @@ app.get('/api/profile/:username', authenticateToken, async (req, res) => {
       bio: 'Hello world.',
       location: 'Cyberspace',
       avatar_emoji: '👤',
+      message_background: 'none',
       image_data: image.rows[0]?.image_data || null,
       is_admin: false,
       is_moderator: false,
@@ -2584,6 +2606,10 @@ app.post('/api/profile', authenticateToken, async (req, res) => {
   location = sanitize(location);
   avatar_emoji = sanitize(avatar_emoji);
 
+  const background = normalizeMessageBackground(req.body.message_background);
+  if (req.body.message_background !== undefined && background === null)
+    return res.status(400).json({ error: 'Choose a message background from the list.' });
+
   if (avatar_type !== undefined && !['emoji', 'picture'].includes(avatar_type))
     return res.status(400).json({ error: 'Choose an emoji or picture avatar.' });
   if (avatar_type === 'emoji') image_data = '';
@@ -2600,8 +2626,11 @@ app.post('/api/profile', authenticateToken, async (req, res) => {
   }
 
   await db.query(
-    'INSERT INTO profiles (username, bio, location, avatar_emoji) VALUES ($4, $1, $2, $3) ON CONFLICT (username) DO UPDATE SET bio=$1, location=$2, avatar_emoji=$3;',
-    [bio, location, avatar_emoji, req.user.username],
+    `INSERT INTO profiles (username, bio, location, avatar_emoji, message_background)
+     VALUES ($4, $1, $2, $3, COALESCE($5, 'none'))
+     ON CONFLICT (username) DO UPDATE SET bio=$1, location=$2, avatar_emoji=$3,
+       message_background = COALESCE($5, profiles.message_background);`,
+    [bio, location, avatar_emoji, req.user.username, background],
   );
   if (image_data === '') {
     await db.query('DELETE FROM profile_images WHERE username = $1;', [

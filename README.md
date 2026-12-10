@@ -18,6 +18,8 @@ go to: https://unreader-2lz0.onrender.com, https://tinyurl.com/unreader12 https:
 - **Inline Mod Mode**: Dedicated float controls across Chat, Topics, and Neighbourhood allowing authorized moderators to purge/restore posts inline.
 - **Display Adaptability**: Direct theme synchronization including Dark Mode, Bold High-Contrast, and Monospace Typography. (@SuprUsr123 rewired them back now, god that took so long to implement them back in)
 - **Profile Picture Editor**: Draw or import custom profile pictures with a built-in editor.
+- **Message Backgrounds**: Pick a greyscale pattern (dots, graph, ruled, stripes, checkerboard, crosshatch, confetti) for your own message bubbles, and switch everyone else's off with one setting if you want plain paper.
+- **ROT13 Encrypter**: A tiny e-ink-friendly encoder that rotates letters 13 places, with live output and a copy button.
 - **Portal-Inspired 2D Platformer**: A mini-game that runs directly in the browser, complete with physics and level progression. (`portal-2d` table, `/api/portal2d/*`)
 
 ---

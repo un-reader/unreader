@@ -62,6 +62,7 @@ All files in this section are served from `static/`. The dashboard links to thes
 | [`static/reversi/reversi.html`](static/reversi/reversi.html) | Reversi game. |
 | [`static/conways/cwol.html`](static/conways/cwol.html) | Conway's Game of Life. |
 | [`static/calculator/calc.html`](static/calculator/calc.html) | E-ink-friendly calculator. |
+| [`static/rot13/rot13.html`](static/rot13/rot13.html) | ROT13 encrypter/decrypter with live output and copy. Pure client-side. |
 | [`static/pokedex/pokedex.html`](static/pokedex/pokedex.html) | Pokédex browser. Loads data from the public PokéAPI and the shared Neko loader. |
 | [`static/neko/pet-creator.html`](static/neko/pet-creator.html) | Neko pet editor/publisher. Published pets use `/api/pets` and the `pets` table. |
 
