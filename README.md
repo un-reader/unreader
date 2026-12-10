@@ -6,7 +6,7 @@ A retro, brutalist, e-ink style Bulletin Board System (BBS) designed for ultra-l
 
 ## Usage
 
-go to: https://unreader-2lz0.onrender.com, https://tinyurl.com/unreader12 https://unreader.netlify.app (Broken, please don't use.) or https://unreader.duckdns.org/ (More backups set up later.)
+go to: https://unreader-2lz0.onrender.com, https://unreader.netlify.app (Broken, please don't use.) or https://unreader.duckdns.org/ (More backups set up later.)
 
 ## Key Features
 
@@ -35,8 +35,6 @@ Brought to life by a small team of dedicated developers:
 - **[tock-dev](https://github.com/tock-dev)**
 - **[KodiGamingYT](https://github.com/KodiGamingYT)**
 - **[SuprUsr124](https://github.com/SuprUsr123)**
-- **[yumyum96](https://github.com/codeiscool772)**
-
 ---
 
 ## Ex-members:
@@ -48,6 +46,8 @@ Brought to life by a small team of dedicated developers:
 
 Special thanks and appreciation to:
 
+- **[Twemoji](https://github.com/twitter/twemoji)** — Emoji rendering for chat; the library is MIT-licensed and the emoji artwork is CC BY 4.0 ([library license](static/assets/TWEMOJI-LICENSE), [artwork license](static/assets/TWEMOJI-GRAPHICS-LICENSE)).
+- **Unicode Emoji 14.0 data** — The searchable picker list uses Unicode's fully-qualified emoji test data ([source](https://unicode.org/Public/emoji/14.0/emoji-test.txt); [terms of use](https://www.unicode.org/terms_of_use.html)).
 
 - **[KodiGamingYT](https://github.com/KodiGamingYT)** — Designed and developed the updated homepage dashboard (`index.html`), introducing unified styling, preferences, and modular portal cards.
 On another note, he added a virtual machine streaming system (Still only Windows 10 hosted at his server). Worked on Dark Mode (Fixed by SuprUsr124) and a GitHub client.

@@ -301,6 +301,21 @@ app.get('/portal-2d-editor.html', (req, res) => {
   res.sendFile('portal-2d-editor.html', { root: './static/portal' });
 });
 
+// Keep bookmarks and cached pages working after the static/ folder reorg.
+const legacyStaticRedirects = {
+  '/chat.html': '/chat/chat.html',
+  '/chatold.html': '/chat/chatold.html',
+  '/modmenu.html': '/moderation/modmenu.html',
+  '/about.html': '/oregon/about.html',
+  '/EmberkeepUltimate.html': '/emberkeep/EmberkeepUltimate.html',
+  '/styles.css': '/css/styles.css',
+  '/theme.css': '/css/theme.css',
+  '/debug-console.js': '/shared/debug-console.js',
+  '/physics-test.js': '/physics/physics-test.js',
+};
+for (const [from, to] of Object.entries(legacyStaticRedirects))
+  app.get(from, (req, res) => res.redirect(301, to));
+
 app.use(express.static('./static/'));
 
 const mailRequestLimits = new Map();
@@ -892,7 +907,7 @@ app.get('/api/search', authenticateToken, async (req, res) => {
     for (const row of messages.rows) results.push({
       kind: 'chat', id: row.id, username: row.username, created: toMillis(row.timestamp),
       body: preview(row.content), context: 'Public chat',
-      href: `/chat.html?page=${Math.floor(Number(row.newer_count || 0) / 10)}&message=${row.id}`,
+      href: `/chat/chat.html?page=${Math.floor(Number(row.newer_count || 0) / 10)}&message=${row.id}`,
     });
     for (const row of topicMessages.rows) results.push({
       kind: 'topic', id: row.id, username: row.username, created: toMillis(row.timestamp),
@@ -2483,6 +2498,75 @@ app.post('/api/change-password', authenticateToken, async (req, res) => {
   } catch (err) {
     log('Password change logic breakdown:', err.message);
     res.status(500).json({ error: 'Server error: ' + err.message });
+  }
+});
+
+app.post('/api/admin/reset-password', authenticateToken, async (req, res) => {
+  if (!hasAdminPrivileges(req.user))
+    return res.status(403).json({ error: 'Unauthorized' });
+  const target = sanitizeUsername(req.body && req.body.username);
+  const newPassword =
+    req.body && typeof req.body.newPassword === 'string'
+      ? req.body.newPassword
+      : '';
+  if (!target)
+    return res
+      .status(400)
+      .json({ error: 'Choose the user whose password to reset.' });
+  if (newPassword.length < 8 || newPassword.length > 200)
+    return res
+      .status(400)
+      .json({
+        error: 'The new password must be between 8 and 200 characters.',
+      });
+  try {
+    const result = await db.query(
+      `SELECT username, is_admin, is_bot, roles::jsonb @> '["admin"]' AS has_admin_role
+         FROM users WHERE LOWER(username) = LOWER($1);`,
+      [target],
+    );
+    const user = result.rows[0];
+    if (!user) return res.status(404).json({ error: 'User not found.' });
+    if (user.is_admin || user.has_admin_role || user.is_bot)
+      return res
+        .status(403)
+        .json({
+          error:
+            'Administrator and bot accounts are protected and cannot be reset here.',
+        });
+    const hash = await bcrypt.hash(newPassword, 10);
+    await db.query('UPDATE users SET password_hash = $1 WHERE username = $2;', [
+      hash,
+      user.username,
+    ]);
+    invalidateUserRoleCache(user.username);
+    const live = activeClients.get(user.username);
+    if (live) {
+      if (live.ws.readyState === WebSocket.OPEN)
+        live.ws.send(
+          JSON.stringify({
+            type: 'terminated',
+            reason: 'Your password was reset by an administrator.',
+          }),
+        );
+      live.ws.close();
+      activeClients.delete(user.username);
+    }
+    await db.query(
+      'INSERT INTO mod_logs (mod_username, action_type, target_username, reason, timestamp) VALUES ($1, $2, $3, $4, $5);',
+      [
+        req.user.username,
+        'password_reset',
+        user.username,
+        'Administrator password reset',
+        Date.now(),
+      ],
+    );
+    log(`Password reset: target=${user.username} by=${req.user.username}`);
+    res.json({ success: true, username: user.username });
+  } catch (err) {
+    log('Admin password reset failed:', err.message);
+    res.status(503).json({ error: 'Could not reset that password right now.' });
   }
 });
 
@@ -4920,6 +5004,7 @@ const ALLOWED_CHANNELS = {
   topic: 'topic_messages',
   neighborhood: 'neighborhood_posts',
   dm: 'dms',
+  group: 'chat_group_messages',
   comment: 'neighborhood_comments',
   neighborhood_comment: 'neighborhood_comments',
 };

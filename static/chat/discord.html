@@ -11,7 +11,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=cast,screen_share,stop_screen_share,stop_circle,close"
     rel="stylesheet" />
-  <link rel='stylesheet' href='../styles.css' />
+  <link rel='stylesheet' href='/css/styles.css' />
   <link rel='stylesheet' href='../css/bbs.css' />
   <link rel="shortcut icon" href='../favicon.ico' type='image/x-icon'>
   <script src='../shared/common.js'></script>
@@ -596,7 +596,7 @@
           <div id='mod-toggle-container' class='hide'
             style="display: none; flex-direction: column; align-items: stretch;">
             <button id='modmenu-link-btn' class='paper-btn' style="margin-top: 6px; cursor: pointer;"
-              onclick="window.location.href = 'modmenu.html'">
+              onclick="window.location.href = '/moderation/modmenu.html'">
               MODERATION APP
             </button>
           </div>
@@ -883,8 +883,8 @@
           (function (user) {
             context.onclick = function () {
               if (user.screensharing) watchStream(user.username);
-              // else if (user.mode === "public") document.location.href = '/chat.html'
-              // else if (user.mode === "dm") document.location.href = '/chat.html?dm=' + user.target
+              // else if (user.mode === "public") document.location.href = '/chat/chat.html'
+              // else if (user.mode === "dm") document.location.href = '/chat/chat.html?dm=' + user.target
               else if (user.mode === "topic") document.location.href = '/topics.html';
               else if (user.mode === "rekindle") document.location.href = '/rekindle.html';
               else if (user.mode === "readium") document.location.href = '/readium.html';
