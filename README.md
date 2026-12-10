@@ -11,7 +11,7 @@ go to: https://unreader-2lz0.onrender.com, https://tinyurl.com/unreader12 https:
 ## Key Features
 
 - **Unified Dashboard Portal**: The central entrypoint that handles authentication, live session tracking, and display preferences.
-- **Chat Space**: Direct-message channels and public chats with instant profile popups.
+- **Chat Space**: Direct-message channels, private member-only group chats (invite, leave, owner controls) and public chats with instant profile popups.
 - **Topic Rooms**: Dynamically categorized custom discussion tags.
 - **Neighbourhood Forum**: Classic message board for structured posts and nested comment trees.
 - **Moderation Console**: Admin search tools, system bans, timeouts, and live auditor activity logs.

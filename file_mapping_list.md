@@ -102,7 +102,8 @@ All files in this section are served from `static/`. The dashboard links to thes
 | --- | --- |
 | `/api/register`, `/api/login`, `/api/change-password` | Account creation, login, and password changes. |
 | `/api/profile/*`, `/api/user/*-vault` | Profiles and encrypted GitHub, Fandom BotPassword, and mail credential payloads. Legacy GitHub-token endpoint is also present. |
-| `/history`, `/dm-history`, `/topic-history`, `/neighborhood-history`, `/suggestions-history` | Paginated history/feed reads. |
+| `/history`, `/dm-history`, `/group-history`, `/topic-history`, `/neighborhood-history`, `/suggestions-history` | Paginated history/feed reads. |
+| `/groups`, `/group-info/*`, `/group-info/:id/members` | Private group chats: list, create, read details, invite, remove/leave, delete. Only members can read a group; the owner can remove people and delete it. |
 | `/api/suggestions/*` | Suggestion creation, edits, deletion, status, and comments. |
 | `/api/admin/*`, `/api/mod/*` | Role management, moderation, audit logs, profile-picture queue, IP bans, and admin-removal proposals/votes. |
 | `/api/mail/*` | Mail retrieval, Outlook device-code OAuth, token refresh, and OAuth availability. |
@@ -123,7 +124,7 @@ The root WebSocket (`/`) handles chat authentication, public/topic/DM/forum mess
 
 | File/table | Purpose |
 | --- | --- |
-| [`database-schema.js`](database-schema.js) | Idempotent schema and backfill SQL. Tables: `users`, `profiles`, `profile_images`, `messages`, `dms`, `topics`, `topic_messages`, `message_reactions`, `neighborhood_posts`, `neighborhood_comments`, `roles`, `mod_logs`, `banned_ips`, `admin_removal_proposals`, `admin_removal_votes`, `pets`, `suggestions`, `suggestion_comments`, `doodle_scores`, `portal-2d`, `portal2d_demos`, `wikipedia`, and `github_changelog_cache`. Public and DM messages have optional `reply_to_id` references. It also adds encrypted credential columns to `users`. |
+| [`database-schema.js`](database-schema.js) | Idempotent schema and backfill SQL. Tables: `users`, `profiles`, `profile_images`, `messages`, `dms`, `chat_groups`, `chat_group_members`, `chat_group_messages`, `chat_group_read_state`, `topics`, `topic_messages`, `message_reactions`, `neighborhood_posts`, `neighborhood_comments`, `roles`, `mod_logs`, `banned_ips`, `admin_removal_proposals`, `admin_removal_votes`, `pets`, `suggestions`, `suggestion_comments`, `doodle_scores`, `portal-2d`, `portal2d_demos`, `wikipedia`, and `github_changelog_cache`. Public and DM messages have optional `reply_to_id` references. It also adds encrypted credential columns to `users`. |
 | [`database.js`](database.js) | PostgreSQL pool selection, single-provider mode, dual Neon/Layerbase coordinator, write-ahead journal, replication, baseline checks, recovery, and authenticated remote coordinator client. |
 | [`test/database.test.js`](test/database.test.js) | Database configuration and replication tests. Real provider tests require the dedicated `TEST_NEON_DB_URL` and `TEST_LB_DB_URL` environment variables described in `hosting.md`. |
 

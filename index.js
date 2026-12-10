@@ -3466,6 +3466,260 @@ app.get('/dm-history', authenticateToken, async (req, res) => {
   res.json(r.rows.reverse());
 });
 
+const GROUP_MAX_MEMBERS = 25;
+const GROUP_NAME_MAX = 40;
+
+function parseGroupId(value) {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+async function isGroupMember(groupId, username) {
+  const r = await db.query(
+    `SELECT 1 FROM chat_group_members m
+     JOIN chat_groups g ON g.id = m.group_id
+     WHERE m.group_id = $1 AND m.username = $2 AND g.is_deleted = false;`,
+    [groupId, username],
+  );
+  return r.rows.length > 0;
+}
+
+app.get('/groups', authenticateToken, async (req, res) => {
+  try {
+    const r = await db.query(
+      `SELECT g.id, g.name, g.owner, g.created_at,
+         (SELECT COUNT(*)::int FROM chat_group_members mc WHERE mc.group_id = g.id) AS member_count,
+         EXISTS (
+           SELECT 1 FROM chat_group_messages gm
+           LEFT JOIN chat_group_read_state s ON s.username = $1 AND s.group_id = g.id
+           WHERE gm.group_id = g.id AND gm.is_deleted = false
+             AND gm.username != $1 AND gm.id > COALESCE(s.last_read_id, 0)
+         ) AS unread
+       FROM chat_groups g
+       JOIN chat_group_members m ON m.group_id = g.id AND m.username = $1
+       WHERE g.is_deleted = false
+       ORDER BY g.id DESC;`,
+      [req.user.username],
+    );
+    res.json(r.rows);
+  } catch (error) {
+    log('Group list failed:', error.code || error.message);
+    res.status(503).json({ error: 'Group chats are unavailable right now.' });
+  }
+});
+
+app.post('/groups', authenticateToken, async (req, res) => {
+  const name = sanitize(String((req.body && req.body.name) || '')).slice(0, GROUP_NAME_MAX);
+  if (!name) return res.status(400).json({ error: 'Give the group a name.' });
+
+  const requested = Array.isArray(req.body && req.body.members) ? req.body.members : [];
+  const wanted = [];
+  for (const raw of requested.slice(0, GROUP_MAX_MEMBERS)) {
+    const username = sanitizeUsername(raw);
+    if (!username || username === req.user.username || wanted.indexOf(username) !== -1) continue;
+    wanted.push(username);
+    if (wanted.length >= GROUP_MAX_MEMBERS - 1) break;
+  }
+
+  try {
+    let members = [];
+    if (wanted.length) {
+      const existing = await db.query('SELECT username FROM users WHERE username = ANY($1);', [wanted]);
+      members = existing.rows.map((row) => row.username);
+    }
+    const inserted = await db.query(
+      'INSERT INTO chat_groups (name, owner, created_at) VALUES ($1, $2, $3) RETURNING id;',
+      [name, req.user.username, Date.now()],
+    );
+    const groupId = inserted.rows[0].id;
+    const everyone = [req.user.username].concat(members);
+    await db.query(
+      `INSERT INTO chat_group_members (group_id, username, joined_at)
+       SELECT $1, name, $2 FROM unnest($3::text[]) AS name
+       ON CONFLICT DO NOTHING;`,
+      [groupId, Date.now(), everyone],
+    );
+    res.status(201).json({ id: groupId, name, owner: req.user.username, members: everyone });
+  } catch (error) {
+    log('Group creation failed:', error.code || error.message);
+    res.status(503).json({ error: 'That group could not be created right now.' });
+  }
+});
+
+app.get('/group-info/:id', authenticateToken, async (req, res) => {
+  const groupId = parseGroupId(req.params.id);
+  if (!groupId) return res.status(400).json({ error: 'Unknown group.' });
+  try {
+    if (!(await isGroupMember(groupId, req.user.username)))
+      return res.status(403).json({ error: 'You are not in that group.' });
+    const group = await db.query(
+      'SELECT id, name, owner, created_at FROM chat_groups WHERE id = $1 AND is_deleted = false;',
+      [groupId],
+    );
+    if (!group.rows.length) return res.status(404).json({ error: 'Unknown group.' });
+    const members = await db.query(
+      'SELECT username FROM chat_group_members WHERE group_id = $1 ORDER BY joined_at, username;',
+      [groupId],
+    );
+    res.json({ ...group.rows[0], members: members.rows.map((row) => row.username) });
+  } catch (error) {
+    log('Group info failed:', error.code || error.message);
+    res.status(503).json({ error: 'That group is unavailable right now.' });
+  }
+});
+
+app.post('/group-info/:id/members', authenticateToken, async (req, res) => {
+  const groupId = parseGroupId(req.params.id);
+  if (!groupId) return res.status(400).json({ error: 'Unknown group.' });
+  const username = sanitizeUsername(req.body && req.body.username);
+  if (!username) return res.status(400).json({ error: 'Name a user to invite.' });
+  try {
+    if (!(await isGroupMember(groupId, req.user.username)))
+      return res.status(403).json({ error: 'You are not in that group.' });
+    const group = await db.query(
+      'SELECT 1 FROM chat_groups WHERE id = $1 AND is_deleted = false;',
+      [groupId],
+    );
+    if (!group.rows.length) return res.status(404).json({ error: 'Unknown group.' });
+    const user = await db.query('SELECT 1 FROM users WHERE username = $1;', [username]);
+    if (!user.rows.length) return res.status(404).json({ error: 'That user does not exist.' });
+    const count = await db.query(
+      'SELECT COUNT(*)::int AS n FROM chat_group_members WHERE group_id = $1;',
+      [groupId],
+    );
+    if (count.rows[0].n >= GROUP_MAX_MEMBERS)
+      return res.status(400).json({ error: `Groups hold at most ${GROUP_MAX_MEMBERS} people.` });
+    await db.query(
+      `INSERT INTO chat_group_members (group_id, username, joined_at) VALUES ($1, $2, $3)
+       ON CONFLICT DO NOTHING;`,
+      [groupId, username, Date.now()],
+    );
+    const everyone = await db.query(
+      'SELECT username FROM chat_group_members WHERE group_id = $1;',
+      [groupId],
+    );
+    const allowed = new Set(everyone.rows.map((row) => row.username));
+    broadcastSystemUpdate(
+      { type: 'groups_changed' },
+      (client, name) => allowed.has(name),
+    );
+    res.json({ ok: true, username });
+  } catch (error) {
+    log('Group invite failed:', error.code || error.message);
+    res.status(503).json({ error: 'That invite could not be sent right now.' });
+  }
+});
+
+app.delete('/group-info/:id/members/:username', authenticateToken, async (req, res) => {
+  const groupId = parseGroupId(req.params.id);
+  if (!groupId) return res.status(400).json({ error: 'Unknown group.' });
+  const username = sanitizeUsername(req.params.username);
+  if (!username) return res.status(400).json({ error: 'Unknown user.' });
+  try {
+    if (!(await isGroupMember(groupId, req.user.username)))
+      return res.status(403).json({ error: 'You are not in that group.' });
+    const group = await db.query(
+      'SELECT owner FROM chat_groups WHERE id = $1 AND is_deleted = false;',
+      [groupId],
+    );
+    if (!group.rows.length) return res.status(404).json({ error: 'Unknown group.' });
+    const isOwner = group.rows[0].owner === req.user.username;
+    if (username !== req.user.username && !isOwner)
+      return res.status(403).json({ error: 'Only the group owner can remove someone.' });
+    await db.query(
+      'DELETE FROM chat_group_members WHERE group_id = $1 AND username = $2;',
+      [groupId, username],
+    );
+    if (isOwner && username === req.user.username) {
+      const next = await db.query(
+        'SELECT username FROM chat_group_members WHERE group_id = $1 ORDER BY joined_at, username LIMIT 1;',
+        [groupId],
+      );
+      if (next.rows.length)
+        await db.query('UPDATE chat_groups SET owner = $1 WHERE id = $2;', [next.rows[0].username, groupId]);
+      else
+        await db.query('UPDATE chat_groups SET is_deleted = true WHERE id = $1;', [groupId]);
+    }
+    // Only the people who were in the group (and whoever was removed) hear about it.
+    const remaining = await db.query(
+      'SELECT username FROM chat_group_members WHERE group_id = $1;',
+      [groupId],
+    );
+    const allowed = new Set(remaining.rows.map((row) => row.username));
+    allowed.add(username);
+    broadcastSystemUpdate(
+      { type: 'group_members_changed', group_id: groupId },
+      (client, name) => allowed.has(name),
+    );
+    res.json({ ok: true });
+  } catch (error) {
+    log('Group member removal failed:', error.code || error.message);
+    res.status(503).json({ error: 'That change could not be saved right now.' });
+  }
+});
+
+app.delete('/group-info/:id', authenticateToken, async (req, res) => {
+  const groupId = parseGroupId(req.params.id);
+  if (!groupId) return res.status(400).json({ error: 'Unknown group.' });
+  try {
+    const group = await db.query(
+      'SELECT owner FROM chat_groups WHERE id = $1 AND is_deleted = false;',
+      [groupId],
+    );
+    if (!group.rows.length) return res.status(404).json({ error: 'Unknown group.' });
+    if (group.rows[0].owner !== req.user.username)
+      return res.status(403).json({ error: 'Only the group owner can delete it.' });
+    const members = await db.query(
+      'SELECT username FROM chat_group_members WHERE group_id = $1;',
+      [groupId],
+    );
+    const allowed = new Set(members.rows.map((row) => row.username));
+    await db.query('UPDATE chat_groups SET is_deleted = true WHERE id = $1;', [groupId]);
+    broadcastSystemUpdate(
+      { type: 'group_members_changed', group_id: groupId },
+      (client, name) => allowed.has(name),
+    );
+    res.json({ ok: true });
+  } catch (error) {
+    log('Group delete failed:', error.code || error.message);
+    res.status(503).json({ error: 'That group could not be deleted right now.' });
+  }
+});
+
+app.get('/group-history', authenticateToken, async (req, res) => {
+  const groupId = parseGroupId(req.query.group);
+  const off = Math.max(0, parseInt(req.query.index ?? '0', 10) * 10);
+  if (!groupId) return res.status(400).json({ error: 'Unknown group.' });
+  try {
+    if (!(await isGroupMember(groupId, req.user.username)))
+      return res.status(403).json({ error: 'You are not in that group.' });
+    const r = await db.query(
+      `SELECT m.id, m.username, m.timestamp, m.content, m.is_deleted, m.deleted_by, m.reply_to_id, pi.image_data,
+         CASE WHEN m.reply_to_id IS NULL THEN NULL ELSE (SELECT json_build_object('id', p.id, 'username', p.username, 'content', CASE WHEN p.is_deleted THEN NULL ELSE p.content END, 'is_deleted', p.is_deleted) FROM chat_group_messages p WHERE p.id = m.reply_to_id AND p.group_id = m.group_id) END AS reply_to
+       FROM chat_group_messages m
+       LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(m.username) ORDER BY (username = m.username) DESC LIMIT 1) pi ON true
+       WHERE m.group_id = $1
+       ORDER BY m.id DESC LIMIT 10 OFFSET $2;`,
+      [groupId, off],
+    );
+    for (const row of r.rows) row.role = (await getUserRoles(row.username)).role;
+    res.json(r.rows.reverse());
+  } catch (error) {
+    log('Group history failed:', error.code || error.message);
+    res.status(503).json({ error: 'That group history is unavailable right now.' });
+  }
+});
+
+async function markGroupRead(username, groupId) {
+  await db.query(
+    `INSERT INTO chat_group_read_state (username, group_id, last_read_id)
+     SELECT $1, $2, COALESCE(MAX(id), 0) FROM chat_group_messages WHERE group_id = $2
+     ON CONFLICT (username, group_id) DO UPDATE
+     SET last_read_id = GREATEST(chat_group_read_state.last_read_id, EXCLUDED.last_read_id);`,
+    [username, groupId],
+  );
+}
+
 app.get('/discord-history', authenticateToken, async (req, res) => {
   if (!discord) return res.status(503).json({ error: 'Discord history is unavailable on this deployment.' });
   try {
@@ -4762,11 +5016,30 @@ wss.on('connection', (ws, req) => {
         return;
       }
 
+      if (data.type === 'group_mark_read') {
+        const groupId = parseGroupId(data.group_id);
+        if (!groupId || !Number.isSafeInteger(data.id) || data.id < 1) return;
+        if (!(await isGroupMember(groupId, authUser))) return;
+        await db.query(
+          `INSERT INTO chat_group_read_state (username, group_id, last_read_id)
+           SELECT $1, $2, id FROM chat_group_messages WHERE id = $3 AND group_id = $2
+           ON CONFLICT (username, group_id) DO UPDATE
+           SET last_read_id = GREATEST(chat_group_read_state.last_read_id, EXCLUDED.last_read_id);`,
+          [authUser, groupId, data.id],
+        );
+        return;
+      }
+
       if (data.type === 'switch_context') {
         const client = activeClients.get(authUser);
         if (client) {
           client.mode = data.mode;
           client.target = data.target;
+          if (data.mode === 'group') {
+            const groupId = parseGroupId(data.target);
+            if (groupId && (await isGroupMember(groupId, authUser)))
+              await markGroupRead(authUser, groupId);
+          }
           if (data.mode === 'dm') {
             const peer = sanitizeUsername(data.target);
             if (peer && peer !== authUser) {
@@ -4873,6 +5146,7 @@ wss.on('connection', (ws, req) => {
           'message',
           'topic_message',
           'dm',
+          'group',
           'neighborhood_post',
           'neighborhood_comment',
           'create_topic',
@@ -4887,7 +5161,9 @@ wss.on('connection', (ws, req) => {
             ? 'topic'
             : data.type === 'dm'
               ? 'dm'
-              : data.type === 'neighborhood_post' ||
+              : data.type === 'group'
+                ? 'group'
+                : data.type === 'neighborhood_post' ||
                 data.type === 'neighborhood_comment'
                 ? 'neighborhood'
                 : 'public';
@@ -4899,7 +5175,7 @@ wss.on('connection', (ws, req) => {
           ? data.client_message_id
           : null;
         if (
-          ['message', 'dm'].includes(data.type) &&
+          ['message', 'dm', 'group'].includes(data.type) &&
           data.reply_to_id !== undefined &&
           data.reply_to_id !== null
         ) {
@@ -4945,6 +5221,28 @@ wss.on('connection', (ws, req) => {
              )
              RETURNING id;`,
             [authUser, target, tStr, content, authUser, replyToId],
+          );
+          if (!inserted.rows.length) {
+            ws.send(JSON.stringify({ type: 'error_alert', message: 'That message is no longer available to reply to.' }));
+            return;
+          }
+          storedMessageId = inserted.rows[0].id;
+        }
+        if (data.type === 'group') {
+          const groupId = parseGroupId(data.target);
+          if (!groupId || !(await isGroupMember(groupId, authUser))) {
+            ws.send(JSON.stringify({ type: 'error_alert', message: 'You are not in that group.' }));
+            return;
+          }
+          const content = sanitize(data.content);
+          const inserted = await db.query(
+            `INSERT INTO chat_group_messages (group_id, username, sender, timestamp, content, reply_to_id)
+             SELECT $1, $2, $3, $4, $5, $6
+             WHERE $6::integer IS NULL OR EXISTS (
+               SELECT 1 FROM chat_group_messages WHERE id = $6 AND group_id = $1 AND is_deleted = false
+             )
+             RETURNING id;`,
+            [groupId, authUser, authUser, tStr, content, replyToId],
           );
           if (!inserted.rows.length) {
             ws.send(JSON.stringify({ type: 'error_alert', message: 'That message is no longer available to reply to.' }));
@@ -5029,6 +5327,20 @@ wss.on('connection', (ws, req) => {
               sender: authUser,
               message: { ...latest.rows[0], role },
             };
+        } else if (data.type === 'group') {
+          const role = (await getUserRoles(authUser)).role;
+          const groupId = parseGroupId(data.target);
+          const latest = await db.query(
+            "SELECT m.id, m.username, m.timestamp, m.content, m.is_deleted, m.deleted_by, m.reply_to_id, CASE WHEN r.id IS NULL THEN NULL ELSE json_build_object('id', r.id, 'username', r.username, 'content', CASE WHEN r.is_deleted THEN NULL ELSE r.content END, 'is_deleted', r.is_deleted) END AS reply_to, pi.image_data FROM chat_group_messages m LEFT JOIN chat_group_messages r ON r.id = m.reply_to_id AND r.group_id = m.group_id LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(m.username) ORDER BY (username = m.username) DESC LIMIT 1) pi ON true WHERE m.id = $1;",
+            [storedMessageId],
+          );
+          if (latest.rows[0])
+            livePayload = {
+              type: 'live_message',
+              channel: 'group',
+              target: String(groupId),
+              message: { ...latest.rows[0], role },
+            };
         } else if (data.type === 'neighborhood_post') {
           const role = (await getUserRoles(authUser)).role;
           const latest = await db.query(
@@ -5043,7 +5355,25 @@ wss.on('connection', (ws, req) => {
         }
 
         if (livePayload) {
-          if (mode === 'dm') {
+          if (mode === 'group') {
+            const groupId = parseGroupId(data.target);
+            const members = await db.query(
+              'SELECT username FROM chat_group_members WHERE group_id = $1;',
+              [groupId],
+            );
+            for (const row of members.rows) {
+              const client = activeClients.get(row.username);
+              if (!client || client.ws.readyState !== WebSocket.OPEN) continue;
+              if (client.ws.bufferedAmount > 1024 * 1024) continue;
+              if (String(client.target) === String(groupId) && client.mode === 'group') {
+                client.ws.send(JSON.stringify(livePayload));
+              } else if (row.username !== authUser) {
+                client.ws.send(
+                  JSON.stringify({ type: 'group_unread', group_id: groupId }),
+                );
+              }
+            }
+          } else if (mode === 'dm') {
             for (const [username, client] of activeClients) {
               if (username !== authUser && username !== target) continue;
               if (client.ws.readyState !== WebSocket.OPEN || client.ws.bufferedAmount > 1024 * 1024) continue;

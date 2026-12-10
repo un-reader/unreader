@@ -121,6 +121,37 @@
             background: white;
         }
 
+        #group-list {
+            max-height: 150px;
+            overflow-y: auto;
+            background: white;
+        }
+
+        #group-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            padding: 4px 6px;
+            border-bottom: var(--border);
+            background: #fff;
+            color: #111;
+            font-size: 12px;
+        }
+
+        #group-bar[hidden] { display: none; }
+
+        #group-bar-name {
+            flex: 1 1 120px;
+            font-weight: bold;
+            word-break: break-word;
+        }
+
+        #group-bar .paper-btn {
+            min-height: 48px;
+            margin: 2px 0 2px 4px;
+            font-size: 10px;
+        }
+
         .dm-unread-dot {
             float: right;
             margin-left: 4px;
@@ -646,6 +677,14 @@
                 </div>
                 <div id='dm-list'></div>
 
+                <div class='panel-header'>Group Chats</div>
+                <div class='sidebar-input-container'>
+                    <input type='text' id='group-name-input' class="sidebar-input paper-input"
+                        placeholder='Group name...' maxlength='40' />
+                    <button class="sidebar-btn paper-btn" onclick='triggerCreateGroup()'>NEW</button>
+                </div>
+                <div id='group-list'></div>
+
                 <div class='panel-header' id='active-users'>
                     <div>Active Users</div>
                     <button id='kick-all-btn' class="sidebar-btn paper-btn hide" style='margin:0;'
@@ -679,6 +718,13 @@
                     <button id='message-search-button' class='paper-btn shadow' type='button'>FIND</button>
                 </div>
                 <div id='message-search-results' aria-live='polite'></div>
+
+                <div id='group-bar' hidden>
+                    <span id='group-bar-name'></span>
+                    <button class='paper-btn' type='button' id='group-invite-btn' onclick='inviteToGroup()'>INVITE</button>
+                    <button class='paper-btn' type='button' id='group-members-btn' onclick='openGroupMembers()'>MEMBERS</button>
+                    <button class='paper-btn' type='button' onclick='leaveGroup()'>LEAVE</button>
+                </div>
 
                 <div id='chat-scroll-wrapper'></div>
 
@@ -721,6 +767,8 @@
             var token = localStorage.getItem("token");
             var myUsername = localStorage.getItem("username");
             var unreadDMs = [];
+            var unreadGroups = [];
+            var currentGroup = null;
             var currentMode = "public";
             var currentTarget = "";
             var socket = null;
@@ -862,6 +910,17 @@
                     if (data.type === "live_message") {
                         if (data.channel === "public" && currentMode === "public" && currentHistoryIndex === 0) {
                             appendMessage(data.message);
+                        } else if (data.channel === "group") {
+                            var groupId = String(data.target);
+                            ensureGroupNavOption({ id: groupId, name: currentGroup && String(currentGroup.id) === groupId ? currentGroup.name : (document.getElementById("nav-group-" + groupId) ? document.getElementById("nav-group-" + groupId).firstChild.textContent.replace(/^#\s*/, "") : "Group") });
+                            var viewingGroup = currentMode === "group" && String(currentTarget) === groupId && currentHistoryIndex === 0;
+                            if (data.message && data.message.username !== myUsername && !viewingGroup)
+                                markGroupUnread(groupId);
+                            if (viewingGroup) {
+                                appendMessage(data.message);
+                                if (data.message && socket && socket.readyState === WebSocket.OPEN)
+                                    socket.send(JSON.stringify({ type: "group_mark_read", group_id: groupId, id: data.message.id }));
+                            }
                         } else if (data.channel === "dm" && data.message && (data.message.username === myUsername || data.message.receiver === myUsername)) {
                             var peer = data.message.username === myUsername ? data.message.receiver : data.message.username;
                             ensureDMNavOption(peer);
@@ -874,6 +933,23 @@
                                 }
                             }
                         }
+                        return;
+                    }
+                    if (data.type === "group_unread") {
+                        if (data.group_id) {
+                            if (!document.getElementById("nav-group-" + data.group_id)) loadGroups();
+                            markGroupUnread(data.group_id);
+                        }
+                        return;
+                    }
+                    if (data.type === "groups_changed") {
+                        loadGroups();
+                        return;
+                    }
+                    if (data.type === "group_members_changed") {
+                        loadGroups();
+                        if (currentMode === "group" && String(currentTarget) === String(data.group_id))
+                            loadGroupInfo(currentTarget, loadHistory);
                         return;
                     }
                     if (data.type === "dm_unread") {
@@ -939,6 +1015,7 @@
                     window.location.reload();
                 }
                 loadDMContacts();
+                loadGroups();
                 loadHistory();
             }
 
@@ -1088,6 +1165,234 @@
                 if (dot) dot.hidden = true;
             }
 
+            function loadGroups() {
+                log("Syncing group chats.");
+                var xhr = new XMLHttpRequest();
+                xhr.open("GET", BACKEND_URL + "/groups", true);
+                xhr.setRequestHeader("Authorization", "Bearer " + token);
+                xhr.onreadystatechange = function () {
+                    if (xhr.readyState !== 4 || xhr.status !== 200) return;
+                    var groups;
+                    try { groups = JSON.parse(xhr.responseText); } catch (e) { return; }
+                    if (!Array.isArray(groups)) return;
+                    var seen = [];
+                    for (var i = 0; i < groups.length; i++) {
+                        var group = groups[i];
+                        var groupId = String(group.id);
+                        seen.push(groupId);
+                        ensureGroupNavOption(group);
+                        if (group.unread && !(currentMode === "group" && String(currentTarget) === groupId))
+                            markGroupUnread(groupId);
+                        else if (!group.unread)
+                            clearGroupUnread(groupId);
+                    }
+                    var list = document.getElementById("group-list");
+                    var items = list.getElementsByClassName("nav-item");
+                    for (var j = items.length - 1; j >= 0; j--) {
+                        var navId = items[j].id.replace("nav-group-", "");
+                        if (seen.indexOf(navId) === -1) {
+                            items[j].parentNode.removeChild(items[j]);
+                            unreadGroups = unreadGroups.filter(function (entry) { return String(entry) !== navId; });
+                            if (currentMode === "group" && String(currentTarget) === navId)
+                                switchChannel("public", "");
+                        }
+                    }
+                };
+                xhr.send();
+            }
+
+            function ensureGroupNavOption(group) {
+                var groupId = String(group.id);
+                var item = document.getElementById("nav-group-" + groupId);
+                if (!item) {
+                    item = document.createElement("div");
+                    item.className = "nav-item";
+                    item.id = "nav-group-" + groupId;
+                    var label = document.createElement("span");
+                    var unreadDot = document.createElement("span");
+                    unreadDot.className = "dm-unread-dot";
+                    unreadDot.textContent = "•";
+                    unreadDot.setAttribute("aria-label", "Unread messages");
+                    unreadDot.hidden = true;
+                    item.appendChild(label);
+                    item.appendChild(unreadDot);
+                    item.onclick = function () {
+                        switchChannel("group", groupId);
+                    };
+                    document.getElementById("group-list").appendChild(item);
+                }
+                item.firstChild.textContent = "# " + (group.name || "Group");
+                var dot = item.querySelector(".dm-unread-dot");
+                if (dot) dot.hidden = unreadGroups.map(String).indexOf(groupId) === -1;
+            }
+
+            function markGroupUnread(groupId) {
+                groupId = String(groupId);
+                if (unreadGroups.map(String).indexOf(groupId) === -1) unreadGroups.push(groupId);
+                var nav = document.getElementById("nav-group-" + groupId);
+                var dot = nav && nav.querySelector(".dm-unread-dot");
+                if (dot) dot.hidden = false;
+            }
+
+            function clearGroupUnread(groupId) {
+                groupId = String(groupId);
+                unreadGroups = unreadGroups.filter(function (entry) { return String(entry) !== groupId; });
+                var nav = document.getElementById("nav-group-" + groupId);
+                var dot = nav && nav.querySelector(".dm-unread-dot");
+                if (dot) dot.hidden = true;
+            }
+
+            function renderGroupBar() {
+                var bar = document.getElementById("group-bar");
+                var name = document.getElementById("group-bar-name");
+                if (currentMode !== "group" || !currentGroup) {
+                    bar.hidden = true;
+                    return;
+                }
+                bar.hidden = false;
+                var members = currentGroup.members || [];
+                name.textContent = "# " + currentGroup.name + " · " + members.length + " member" + (members.length === 1 ? "" : "s") + (currentGroup.owner === myUsername ? " · owner" : "");
+                var invite = document.getElementById("group-invite-btn");
+                invite.hidden = members.length >= 25;
+                var membersBtn = document.getElementById("group-members-btn");
+                membersBtn.textContent = currentGroup.owner === myUsername ? "MANAGE" : "MEMBERS";
+            }
+
+            function loadGroupInfo(groupId, done) {
+                var xhr = new XMLHttpRequest();
+                xhr.open("GET", BACKEND_URL + "/group-info/" + encodeURIComponent(groupId), true);
+                xhr.setRequestHeader("Authorization", "Bearer " + token);
+                xhr.onreadystatechange = function () {
+                    if (xhr.readyState !== 4) return;
+                    if (xhr.status === 200) {
+                        try { currentGroup = JSON.parse(xhr.responseText); } catch (e) { currentGroup = null; }
+                    } else {
+                        currentGroup = null;
+                    }
+                    renderGroupBar();
+                    if (typeof done === "function") done();
+                };
+                xhr.send();
+            }
+
+            function triggerCreateGroup() {
+                var input = document.getElementById("group-name-input");
+                var name = input.value.trim();
+                if (!name) {
+                    unAlert("Name the group first.");
+                    return;
+                }
+                unPrompt("Who should join '" + name + "'? Comma-separated usernames. You are added automatically.", "").then(function (answer) {
+                    if (answer === null) return;
+                    var members = answer.split(",").map(function (entry) { return entry.trim().replace(/^@/, ""); }).filter(Boolean);
+                    var xhr = new XMLHttpRequest();
+                    xhr.open("POST", BACKEND_URL + "/groups", true);
+                    xhr.setRequestHeader("Content-Type", "application/json");
+                    xhr.setRequestHeader("Authorization", "Bearer " + token);
+                    xhr.onreadystatechange = function () {
+                        if (xhr.readyState !== 4) return;
+                        var data = {};
+                        try { data = JSON.parse(xhr.responseText) || {}; } catch (e) { }
+                        if (xhr.status === 201 || xhr.status === 200) {
+                            input.value = "";
+                            ensureGroupNavOption({ id: data.id, name: data.name });
+                            loadGroups();
+                            switchChannel("group", String(data.id));
+                        } else {
+                            unAlert(data.error || "That group could not be created.");
+                        }
+                    };
+                    xhr.send(JSON.stringify({ name: name, members: members }));
+                });
+            }
+
+            function inviteToGroup() {
+                if (currentMode !== "group" || !currentGroup) return;
+                unPrompt("Invite which user to '#" + currentGroup.name + "'?", "").then(function (answer) {
+                    if (answer === null) return;
+                    var username = answer.trim().replace(/^@/, "");
+                    if (!username) return;
+                    var xhr = new XMLHttpRequest();
+                    xhr.open("POST", BACKEND_URL + "/group-info/" + encodeURIComponent(currentGroup.id) + "/members", true);
+                    xhr.setRequestHeader("Content-Type", "application/json");
+                    xhr.setRequestHeader("Authorization", "Bearer " + token);
+                    xhr.onreadystatechange = function () {
+                        if (xhr.readyState !== 4) return;
+                        var data = {};
+                        try { data = JSON.parse(xhr.responseText) || {}; } catch (e) { }
+                        if (xhr.status === 200) {
+                            unAlert("@" + username + " was added to the group.");
+                            loadGroupInfo(currentGroup.id);
+                        } else {
+                            unAlert(data.error || "That invite could not be sent.");
+                        }
+                    };
+                    xhr.send(JSON.stringify({ username: username }));
+                });
+            }
+
+            function removeGroupMember(username) {
+                if (!currentGroup) return;
+                var xhr = new XMLHttpRequest();
+                xhr.open("DELETE", BACKEND_URL + "/group-info/" + encodeURIComponent(currentGroup.id) + "/members/" + encodeURIComponent(username), true);
+                xhr.setRequestHeader("Authorization", "Bearer " + token);
+                xhr.onreadystatechange = function () {
+                    if (xhr.readyState !== 4) return;
+                    var data = {};
+                    try { data = JSON.parse(xhr.responseText) || {}; } catch (e) { }
+                    if (xhr.status === 200) loadGroupInfo(currentGroup.id);
+                    else unAlert(data.error || "That member could not be removed.");
+                };
+                xhr.send();
+            }
+
+            function openGroupMembers() {
+                if (!currentGroup) return;
+                var members = currentGroup.members || [];
+                var label = members.map(function (name) { return "@" + name; }).join(", ");
+                if (currentGroup.owner !== myUsername) {
+                    unAlert("#" + currentGroup.name + " members: " + label);
+                    return;
+                }
+                unPrompt("#" + currentGroup.name + " members: " + label + ". Type a username to remove, or leave it blank to close.", "").then(function (answer) {
+                    if (answer === null) return;
+                    var username = answer.trim().replace(/^@/, "");
+                    if (!username) return;
+                    if (members.indexOf(username) === -1) {
+                        unAlert("@" + username + " is not in this group.");
+                        return;
+                    }
+                    removeGroupMember(username);
+                });
+            }
+
+            function leaveGroup() {
+                if (currentMode !== "group" || !currentGroup) return;
+                var groupId = currentGroup.id;
+                var isOwner = currentGroup.owner === myUsername;
+                unConfirm(isOwner ? "Leave '#" + currentGroup.name + "'? Ownership passes to the longest-standing member." : "Leave '#" + currentGroup.name + "'?").then(function (confirmed) {
+                    if (!confirmed) return;
+                    var xhr = new XMLHttpRequest();
+                    xhr.open("DELETE", BACKEND_URL + "/group-info/" + encodeURIComponent(groupId) + "/members/" + encodeURIComponent(myUsername), true);
+                    xhr.setRequestHeader("Authorization", "Bearer " + token);
+                    xhr.onreadystatechange = function () {
+                        if (xhr.readyState !== 4) return;
+                        var data = {};
+                        try { data = JSON.parse(xhr.responseText) || {}; } catch (e) { }
+                        if (xhr.status === 200) {
+                            var nav = document.getElementById("nav-group-" + groupId);
+                            if (nav) nav.parentNode.removeChild(nav);
+                            currentGroup = null;
+                            switchChannel("public", "");
+                            loadGroups();
+                        } else {
+                            unAlert(data.error || "You could not leave that group.");
+                        }
+                    };
+                    xhr.send();
+                });
+            }
+
             function triggerAddDM() {
                 var inp = document.getElementById("dm-target-input");
                 var target = inp.value.trim();
@@ -1109,7 +1414,10 @@
                 currentMode = mode;
                 currentTarget = target || "";
                 currentHistoryIndex = 0;
+                currentGroup = null;
+                renderGroupBar();
                 if (mode === "dm") clearDMUnread(currentTarget);
+                if (mode === "group") clearGroupUnread(currentTarget);
 
                 if (socket && socket.readyState === WebSocket.OPEN) {
                     socket.send(JSON.stringify({
@@ -1128,6 +1436,11 @@
                     ensureDMNavOption(target);
                     document.getElementById("nav-dm-" + target).className =
                         "nav-item nav-item-active";
+                } else if (mode === "group") {
+                    var groupNav = document.getElementById("nav-group-" + target);
+                    if (groupNav) groupNav.className = "nav-item nav-item-active";
+                    loadGroupInfo(target, loadHistory);
+                    return;
                 }
                 loadHistory();
             }
@@ -1482,6 +1795,8 @@
                 var endpoint = "/history?index=";
                 if (currentMode === "dm")
                     endpoint = "/dm-history?target=" + encodeURIComponent(currentTarget) + "&index=";
+                if (currentMode === "group")
+                    endpoint = "/group-history?group=" + encodeURIComponent(currentTarget) + "&index=";
                 xhr.open("GET", BACKEND_URL + endpoint + currentHistoryIndex, true);
                 if (token) xhr.setRequestHeader("Authorization", "Bearer " + token);
                 xhr.onreadystatechange = function () {
@@ -1528,6 +1843,12 @@
                 xhr.send();
             }
 
+            function outgoingType() {
+                if (currentMode === "public") return "message";
+                if (currentMode === "group") return "group";
+                return "dm";
+            }
+
             function sendMessage() {
                 var input = document.getElementById("content");
                 var text = input.value.trim();
@@ -1538,7 +1859,7 @@
                 if (helpCommand.test(text)) {
                     var helpAck = createMessageAck();
                     socket.send(JSON.stringify({
-                        type: currentMode === "public" ? "message" : "dm",
+                        type: outgoingType(),
                         content: text,
                         target: currentTarget,
                         reply_to_id: replyTarget ? replyTarget.id : null,
@@ -1559,7 +1880,7 @@
                     // 1. Instantly send out your query block so the rest of the BBS sees your prompt
                     socket.send(
                         JSON.stringify({
-                            type: currentMode === "public" ? "message" : "dm",
+                            type: outgoingType(),
                             content: text,
                             target: currentTarget,
                             reply_to_id: replyTarget ? replyTarget.id : null,
@@ -1578,7 +1899,7 @@
                 log("Dispatching message packet stream.");
                 socket.send(
                     JSON.stringify({
-                        type: currentMode === "public" ? "message" : "dm",
+                        type: outgoingType(),
                         content: text,
                         target: currentTarget,
                         reply_to_id: replyTarget ? replyTarget.id : null,

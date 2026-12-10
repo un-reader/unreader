@@ -31,6 +31,26 @@ CREATE TABLE IF NOT EXISTS dm_read_state (
   username TEXT NOT NULL, peer_username TEXT NOT NULL, last_read_id INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (username, peer_username)
 );
+CREATE TABLE IF NOT EXISTS chat_groups (
+  id SERIAL PRIMARY KEY, name TEXT NOT NULL, owner TEXT NOT NULL,
+  created_at BIGINT NOT NULL DEFAULT 0, is_deleted BOOLEAN NOT NULL DEFAULT false
+);
+CREATE TABLE IF NOT EXISTS chat_group_members (
+  group_id INTEGER NOT NULL REFERENCES chat_groups(id) ON DELETE CASCADE,
+  username TEXT NOT NULL, joined_at BIGINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (group_id, username)
+);
+CREATE INDEX IF NOT EXISTS chat_group_members_username_idx ON chat_group_members (username);
+CREATE TABLE IF NOT EXISTS chat_group_messages (
+  id SERIAL PRIMARY KEY, group_id INTEGER NOT NULL REFERENCES chat_groups(id) ON DELETE CASCADE,
+  username TEXT NOT NULL, sender TEXT NOT NULL, timestamp TEXT NOT NULL, content TEXT NOT NULL,
+  is_deleted BOOLEAN DEFAULT false, deleted_by TEXT, reply_to_id INTEGER
+);
+CREATE INDEX IF NOT EXISTS chat_group_messages_group_idx ON chat_group_messages (group_id, id);
+CREATE TABLE IF NOT EXISTS chat_group_read_state (
+  username TEXT NOT NULL, group_id INTEGER NOT NULL, last_read_id INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (username, group_id)
+);
 CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY);
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_id INTEGER;
 ALTER TABLE dms ADD COLUMN IF NOT EXISTS reply_to_id INTEGER;
