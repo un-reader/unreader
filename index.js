@@ -1510,21 +1510,51 @@ function getRosterPayload() {
   return { type: 'roster_update', users };
 }
 
+// Topics are listed newest-activity first: the timestamp of the topic's latest
+// message, falling back to the topic's own creation time for empty topics.
+// Timestamps are epoch-milliseconds stored as TEXT, so the numeric guard keeps a
+// legacy/foreign value from breaking the sort instead of throwing.
+async function getOrderedTopics() {
+  const result = await db.query(
+    `SELECT t.*, lm.last_message_timestamp
+     FROM topics t
+     LEFT JOIN LATERAL (
+       SELECT m.timestamp AS last_message_timestamp
+       FROM topic_messages m
+       WHERE m.topic_slug = t.slug AND m.is_deleted IS NOT TRUE
+       ORDER BY m.id DESC
+       LIMIT 1
+     ) lm ON true
+     ORDER BY
+       CASE WHEN COALESCE(lm.last_message_timestamp, t.timestamp) ~ '^[0-9]+$'
+         THEN COALESCE(lm.last_message_timestamp, t.timestamp)::bigint
+         ELSE 0 END DESC,
+       t.id DESC;`,
+  );
+  return result.rows;
+}
+
 app.get('/dm-contacts', authenticateToken, async (req, res) => {
   const result = await db.query(
-    `WITH contacts AS (
-       SELECT receiver AS username FROM dms WHERE sender = $1
-       UNION
-       SELECT sender AS username FROM dms WHERE receiver = $1
+    `WITH pairs AS (
+       SELECT CASE WHEN sender = $1 THEN receiver ELSE sender END AS username,
+              id, is_deleted
+       FROM dms
+       WHERE sender = $1 OR receiver = $1
+     ),
+     contacts AS (
+       SELECT username, MAX(CASE WHEN is_deleted IS NOT TRUE THEN id END) AS last_id
+       FROM pairs WHERE username <> $1 GROUP BY username
      )
-     SELECT c.username,
+     SELECT c.username, c.last_id,
        EXISTS (
          SELECT 1 FROM dms d
          LEFT JOIN dm_read_state s ON s.username = $1 AND s.peer_username = c.username
          WHERE d.sender = c.username AND d.receiver = $1 AND d.is_deleted = false
            AND d.id > COALESCE(s.last_read_id, 0)
        ) AS unread
-     FROM contacts c WHERE c.username != $1;`,
+     FROM contacts c
+     ORDER BY c.last_id DESC NULLS LAST, c.username ASC;`,
     [req.user.username],
   );
   res.json(result.rows);
@@ -2605,10 +2635,31 @@ app.post('/api/doodle/score', authenticateToken, async (req, res) => {
   }
 });
 
+// Message backgrounds are a small fixed set of CSS patterns, not uploaded art:
+// they must stay readable on e-ink, they cost nothing to store, and a whitelist
+// means a profile can never inject arbitrary CSS. 'none' is the default.
+const MESSAGE_BACKGROUNDS = ['none', 'dots', 'graph', 'ruled', 'stripes', 'checker', 'cross', 'confetti'];
+
+function normalizeMessageBackground(value) {
+  const name = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return MESSAGE_BACKGROUNDS.includes(name) ? name : null;
+}
+
+app.get('/api/profile/:username/background', authenticateToken, async (req, res) => {
+  const targetUsername = sanitizeUsername(req.params.username);
+  const r = await db.query(
+    `SELECT COALESCE(p.message_background, 'none') AS message_background
+     FROM users u LEFT JOIN profiles p ON p.username = u.username
+     WHERE u.username = $1;`,
+    [targetUsername],
+  );
+  res.json({ background: r.rows[0] ? r.rows[0].message_background : 'none' });
+});
+
 app.get('/api/profile/:username', authenticateToken, async (req, res) => {
   const targetUsername = sanitizeUsername(req.params.username);
   const r = await db.query(
-    `SELECT u.username, COALESCE(p.bio, 'Hello world.') AS bio, COALESCE(p.location, 'Cyberspace') AS location, COALESCE(p.avatar_emoji, '👤') AS avatar_emoji, i.image_data, ${adminUserSql('u')} AS is_admin, ${moderatorUserSql('u')} AS is_moderator FROM users u LEFT JOIN profiles p ON p.username = u.username LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(u.username) ORDER BY (username = u.username) DESC LIMIT 1) i ON true WHERE u.username = $1;`,
+    `SELECT u.username, COALESCE(p.bio, 'Hello world.') AS bio, COALESCE(p.location, 'Cyberspace') AS location, COALESCE(p.avatar_emoji, '👤') AS avatar_emoji, COALESCE(p.message_background, 'none') AS message_background, i.image_data, ${adminUserSql('u')} AS is_admin, ${moderatorUserSql('u')} AS is_moderator FROM users u LEFT JOIN profiles p ON p.username = u.username LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(u.username) ORDER BY (username = u.username) DESC LIMIT 1) i ON true WHERE u.username = $1;`,
     [targetUsername],
   );
   if (!r.rows[0]) {
@@ -2621,6 +2672,7 @@ app.get('/api/profile/:username', authenticateToken, async (req, res) => {
       bio: 'Hello world.',
       location: 'Cyberspace',
       avatar_emoji: '👤',
+      message_background: 'none',
       image_data: image.rows[0]?.image_data || null,
       is_admin: false,
       is_moderator: false,
@@ -2638,6 +2690,10 @@ app.post('/api/profile', authenticateToken, async (req, res) => {
   location = sanitize(location);
   avatar_emoji = sanitize(avatar_emoji);
 
+  const background = normalizeMessageBackground(req.body.message_background);
+  if (req.body.message_background !== undefined && background === null)
+    return res.status(400).json({ error: 'Choose a message background from the list.' });
+
   if (avatar_type !== undefined && !['emoji', 'picture'].includes(avatar_type))
     return res.status(400).json({ error: 'Choose an emoji or picture avatar.' });
   if (avatar_type === 'emoji') image_data = '';
@@ -2654,8 +2710,11 @@ app.post('/api/profile', authenticateToken, async (req, res) => {
   }
 
   await db.query(
-    'INSERT INTO profiles (username, bio, location, avatar_emoji) VALUES ($4, $1, $2, $3) ON CONFLICT (username) DO UPDATE SET bio=$1, location=$2, avatar_emoji=$3;',
-    [bio, location, avatar_emoji, req.user.username],
+    `INSERT INTO profiles (username, bio, location, avatar_emoji, message_background)
+     VALUES ($4, $1, $2, $3, COALESCE($5, 'none'))
+     ON CONFLICT (username) DO UPDATE SET bio=$1, location=$2, avatar_emoji=$3,
+       message_background = COALESCE($5, profiles.message_background);`,
+    [bio, location, avatar_emoji, req.user.username, background],
   );
   if (image_data === '') {
     await db.query('DELETE FROM profile_images WHERE username = $1;', [
@@ -5065,13 +5124,11 @@ wss.on('connection', (ws, req) => {
             userRoles: userRoles,
             lastIp: req.socket.remoteAddress,
           });
-          const topicsRes = await db.query(
-            'SELECT * FROM topics ORDER BY id DESC;',
-          );
+          const topicRows = await getOrderedTopics();
           ws.send(
             JSON.stringify({
               type: 'topics_update',
-              topics: topicsRes.rows,
+              topics: topicRows,
               user_roles: userRoles,
             }),
           );
@@ -5476,6 +5533,16 @@ wss.on('connection', (ws, req) => {
           broadcastSystemUpdate(
             { type: 'refresh_feed' },
             (c) => c.mode === 'neighborhood',
+          );
+        }
+
+        // A topic message changes the sidebar ranking, so every client in topic
+        // mode gets the re-ordered list, not just the room that received it.
+        if (data.type === 'topic_message') {
+          const topicRows = await getOrderedTopics();
+          broadcastSystemUpdate(
+            { type: 'topics_update', topics: topicRows },
+            (client) => client.mode === 'topic',
           );
         }
       }

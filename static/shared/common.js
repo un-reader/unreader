@@ -992,7 +992,100 @@ function applySavedPreferences() {
     document.documentElement.style.setProperty('--body-font', 'monospace');
     document.body.style.fontFamily = 'monospace';
   }
+
+  // Viewer-side switch: hide everyone else's message background, keep your own.
+  const peerBackgrounds = localStorage.getItem('unreader-peer-backgrounds') !== 'off';
+  document.body.classList.toggle('hide-peer-backgrounds', !peerBackgrounds);
 }
+
+function peerMessageBackgroundsVisible() {
+  return localStorage.getItem('unreader-peer-backgrounds') !== 'off';
+}
+
+function setPeerMessageBackgroundsVisible(visible) {
+  localStorage.setItem('unreader-peer-backgrounds', visible ? 'on' : 'off');
+  applySavedPreferences();
+}
+
+// Message backgrounds are preset CSS patterns (never user CSS): the value is an
+// id from the server whitelist. Cached per username so a page with many messages
+// from the same author does one request at most.
+var messageBackgroundCache = Object.create(null);
+
+function messageBackgroundFor(username) {
+  if (!username) return Promise.resolve('none');
+  var key = String(username).toLowerCase();
+  if (messageBackgroundCache[key]) return messageBackgroundCache[key];
+  var backend = typeof BACKEND_URL !== 'undefined' ? BACKEND_URL : '';
+  var token = localStorage.getItem('token') || '';
+  var request = fetch(backend + '/api/profile/' + encodeURIComponent(username) + '/background', {
+    headers: { Authorization: 'Bearer ' + token },
+  })
+    .then(function (response) {
+      return response.ok ? response.json() : { background: 'none' };
+    })
+    .then(function (body) {
+      return body && typeof body.background === 'string' ? body.background : 'none';
+    })
+    .catch(function () {
+      return 'none';
+    });
+  messageBackgroundCache[key] = request;
+  return request;
+}
+
+function applyMessageBackground(element, username) {
+  if (!element || !username) return;
+  messageBackgroundFor(username).then(function (name) {
+    if (!name || name === 'none') return;
+    element.classList.add('msg-bg-' + name);
+  });
+}
+
+function forgetMessageBackground(username) {
+  if (username) delete messageBackgroundCache[String(username).toLowerCase()];
+}
+
+// Presets are greyscale so they survive e-ink dithering; --bg-ink flips in dark
+// mode. The body class lets the reader switch every peer's pattern off at once.
+var MESSAGE_BACKGROUND_STYLES = `
+.message[class*="msg-bg-"] { --bg-ink: rgba(0, 0, 0, 0.18); }
+body.dark-mode .message[class*="msg-bg-"] { --bg-ink: rgba(255, 255, 255, 0.20); }
+.message.msg-bg-dots {
+  background-image: radial-gradient(var(--bg-ink) 1px, transparent 1.5px);
+  background-size: 8px 8px;
+}
+.message.msg-bg-graph {
+  background-image: linear-gradient(var(--bg-ink) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bg-ink) 1px, transparent 1px);
+  background-size: 10px 10px;
+}
+.message.msg-bg-ruled {
+  background-image: linear-gradient(var(--bg-ink) 1px, transparent 1px);
+  background-size: 100% 12px;
+}
+.message.msg-bg-stripes {
+  background-image: repeating-linear-gradient(45deg, var(--bg-ink) 0 3px, transparent 3px 8px);
+}
+.message.msg-bg-checker {
+  background-image: linear-gradient(45deg, var(--bg-ink) 25%, transparent 25%, transparent 75%, var(--bg-ink) 75%),
+    linear-gradient(45deg, var(--bg-ink) 25%, transparent 25%, transparent 75%, var(--bg-ink) 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 6px 6px;
+}
+.message.msg-bg-cross {
+  background-image: linear-gradient(45deg, transparent 45%, var(--bg-ink) 45%, var(--bg-ink) 55%, transparent 55%),
+    linear-gradient(-45deg, transparent 45%, var(--bg-ink) 45%, var(--bg-ink) 55%, transparent 55%);
+  background-size: 14px 14px;
+}
+.message.msg-bg-confetti {
+  background-image: radial-gradient(var(--bg-ink) 1.5px, transparent 1.6px),
+    radial-gradient(rgba(0, 0, 0, 0.10) 1.2px, transparent 1.3px);
+  background-size: 16px 16px, 9px 9px;
+  background-position: 0 0, 5px 7px;
+}
+body.hide-peer-backgrounds .message.other-msg { background-image: none !important; }
+`;
 
 function installSharedThemeStyles() {
   applySavedPreferences();
@@ -1002,6 +1095,12 @@ function installSharedThemeStyles() {
     themeStyles.rel = 'stylesheet';
     themeStyles.href = '/css/theme.css';
     document.head.appendChild(themeStyles);
+  }
+  if (!document.getElementById('shared-message-backgrounds')) {
+    const backgroundStyles = document.createElement('style');
+    backgroundStyles.id = 'shared-message-backgrounds';
+    backgroundStyles.textContent = MESSAGE_BACKGROUND_STYLES;
+    document.head.appendChild(backgroundStyles);
   }
 }
 

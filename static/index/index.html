@@ -99,21 +99,40 @@
     }
 
     .app-filter {
-      margin: 15px 15px 0;
+      position: relative;
+      margin: 12px 15px 0;
     }
 
     .app-filter input {
       width: 100%;
-      min-height: 48px;
+      min-height: 36px;
       box-sizing: border-box;
-      padding: 10px 12px;
+      padding: 6px 34px 6px 10px;
       font-family: inherit;
-      font-size: 14px;
+      font-size: 12px;
       letter-spacing: 1px;
       background: var(--bg-color);
       color: var(--text-color);
       border: var(--border-width) solid var(--border-color);
       outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .app-filter input::-webkit-search-cancel-button {
+      -webkit-appearance: none;
+      display: none;
+    }
+
+    .app-filter .app-search-icon {
+      position: absolute;
+      top: 50%;
+      right: 10px;
+      width: 16px;
+      height: 16px;
+      margin-top: -8px;
+      pointer-events: none;
+      color: var(--text-color);
     }
 
     .app-filter-empty {
@@ -349,7 +368,12 @@
     </div>
 
     <div class="app-filter">
-      <input id="app-filter" type="search" placeholder="FILTER APPS" aria-label="Filter apps by name or description" autocomplete="off" />
+      <input id="app-filter" type="search" placeholder="Search apps" aria-label="Search apps by name or description" autocomplete="off" />
+      <svg class="app-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" aria-hidden="true" focusable="false">
+        <circle cx="10.5" cy="10.5" r="6.5"></circle>
+        <line x1="15.5" y1="15.5" x2="20" y2="20"></line>
+      </svg>
     </div>
 
     <div class="app-filter-empty" id="app-filter-empty" hidden>NO APPS MATCH THAT FILTER.</div>
@@ -525,12 +549,11 @@
     document.getElementById('user-status').textContent = myUsername ? "@" + myUsername : 'Guest Mode';
 
     const FEATURED_DATABASE = [
-      { name: 'CHAT', desc: 'Now with... less pixels?', url: '/chat/chat.html' },
+{ name: 'CHAT', desc: 'Now with... less pixels? (and private GCs)', url: '/chat/chat.html' },
       { name: 'TOPICS', desc: 'Discuss anything!', url: '/topics/topics.html' },
       { name: 'NEIGHBOURHOOD', desc: 'Posts! Share your thoughts!', url: '/roles/neighbourhood.html' },
       { name: 'UN-CORD', desc: 'un-reader Discord server on un-reader web!', url: '/chat/discord.html' },
-      { name: 'Un-Cloud', desc: 'Run virtual machines online! (BETA)', url: 'https://undroid-server.onrender.com/' },
-      { name: 'AI ASSISTANT', desc: 'AI Assistant (Beta)', url: '/chat/chatai.html' },
+      { name: 'UN-CLOUD', desc: 'Run virtual machines online! (BETA)', url: 'https://undroid-server.onrender.com/' },
       { name: 'GITHUB', desc: 'Manage and edit GitHub repos on e-ink.', url: '/github/github.htm' }
     ];
 
@@ -548,6 +571,7 @@
       { name: 'CHANGELOG', desc: 'A changelog for the site. What more do you want? Also expect the site to lag behind the commits, because deployment time may depend.', url: '/changelog/changelog.html' },
       { name: 'UNREADER DESKTOP', desc: '(BETA) Desktop client for unreader!', url: 'https://github.com/SuprUsr123/UnReader.NET/releases/', external: true },
       { name: 'CALCULATOR', desc: 'A simple calculator, what did you expect?', url: '/calculator/calc.html' },
+      { name: 'ROT13 ENCRYPTER', desc: 'Rotate every letter 13 places. Same button encodes and decodes.', url: '/rot13/rot13.html' },
       { name: 'POKEDEX', desc: "Gotta catch 'em all!", url: '/pokedex/pokedex.html' },
       { name: 'FANDOM', desc: 'The Fandom Wiki, now at your fingertips! (again!)', url: '/fandom/fandom.html' }
     ];
