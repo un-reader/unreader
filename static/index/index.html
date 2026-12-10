@@ -99,21 +99,40 @@
     }
 
     .app-filter {
-      margin: 15px 15px 0;
+      position: relative;
+      margin: 12px 15px 0;
     }
 
     .app-filter input {
       width: 100%;
-      min-height: 48px;
+      min-height: 36px;
       box-sizing: border-box;
-      padding: 10px 12px;
+      padding: 6px 34px 6px 10px;
       font-family: inherit;
-      font-size: 14px;
+      font-size: 12px;
       letter-spacing: 1px;
       background: var(--bg-color);
       color: var(--text-color);
       border: var(--border-width) solid var(--border-color);
       outline: none;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+
+    .app-filter input::-webkit-search-cancel-button {
+      -webkit-appearance: none;
+      display: none;
+    }
+
+    .app-filter .app-search-icon {
+      position: absolute;
+      top: 50%;
+      right: 10px;
+      width: 16px;
+      height: 16px;
+      margin-top: -8px;
+      pointer-events: none;
+      color: var(--text-color);
     }
 
     .app-filter-empty {
@@ -349,7 +368,12 @@
     </div>
 
     <div class="app-filter">
-      <input id="app-filter" type="search" placeholder="FILTER APPS" aria-label="Filter apps by name or description" autocomplete="off" />
+      <input id="app-filter" type="search" placeholder="Search apps" aria-label="Search apps by name or description" autocomplete="off" />
+      <svg class="app-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+        stroke-linecap="round" aria-hidden="true" focusable="false">
+        <circle cx="10.5" cy="10.5" r="6.5"></circle>
+        <line x1="15.5" y1="15.5" x2="20" y2="20"></line>
+      </svg>
     </div>
 
     <div class="app-filter-empty" id="app-filter-empty" hidden>NO APPS MATCH THAT FILTER.</div>
