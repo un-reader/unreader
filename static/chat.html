@@ -178,6 +178,21 @@
             position: relative;
         }
 
+        /* Consecutive messages from the same sender, close in time: no
+           repeated avatar/name header, tighter spacing. */
+        .message-container.grouped {
+            margin-bottom: 4px;
+        }
+
+        .message-container.grouped .message {
+            padding-top: 5px;
+            padding-bottom: 5px;
+        }
+
+        .message-container.grouped .message-meta {
+            display: none;
+        }
+
         .message {
             border: var(--border);
             padding: 6px 10px;
@@ -794,6 +809,15 @@
             var modModeActive = false;
             var replyTarget = null;
             var messageAckWaiters = Object.create(null);
+
+            // Grouping state: messages by the same user posted within
+            // MESSAGE_GROUP_WINDOW_MS of the previous one share a header.
+            var MESSAGE_GROUP_WINDOW_MS = 5 * 60 * 1000;
+            var lastMessageGroup = { username: null, timestamp: NaN, roleClass: '', ok: false };
+
+            function resetMessageGrouping() {
+                lastMessageGroup = { username: null, timestamp: NaN, roleClass: '', ok: false };
+            }
             var messageAckSequence = 0;
             var pendingSearchMessageId = null;
             var messageSearchRequest = null;
@@ -1544,30 +1568,46 @@
                 msgDiv.className = styleClass;
                 applyMessageBackground(msgDiv, effectiveUsername);
 
-                var timeStr = formatTimeToken(data.timestamp);
-                var meta = document.createElement("div");
-                meta.className = "message-meta";
-                meta.style.cursor = "pointer";
-
-                var nameDisplay = (data.role.prefix || '') + " @" + effectiveUsername;
-                var profilePicture = createProfilePicture(isSystemBotMessage ? null : data.image_data);
-                meta.appendChild(profilePicture);
-                if (isSystemBotMessage) {
-                    loadSystemProfilePicture().then(function (imageData) {
-                        var imageUrl = profilePictureDataUrl(imageData);
-                        if (imageUrl) profilePicture.src = imageUrl;
-                    });
+                // Consecutive messages from one user, close in time, collapse into
+                // the previous bubble: no repeated avatar/name line.
+                var msgTime = Number(data.timestamp);
+                var grouped = !data.is_deleted && !data.reply_to && lastMessageGroup.ok
+                    && lastMessageGroup.username === effectiveUsername
+                    && lastMessageGroup.roleClass === (data.role.class || '')
+                    && isFinite(msgTime) && isFinite(lastMessageGroup.timestamp)
+                    && msgTime >= lastMessageGroup.timestamp
+                    && (msgTime - lastMessageGroup.timestamp) <= MESSAGE_GROUP_WINDOW_MS;
+                if (grouped) {
+                    containerDiv.className += " grouped";
+                    msgDiv.dataset.grouped = "true";
                 }
-                meta.appendChild(document.createTextNode(nameDisplay.trim() + " • " + timeStr));
-                (function (username) {
-                    meta.onclick = function () {
-                        openProfileModal(username);
-                    };
-                })(effectiveUsername);
+
+                if (!grouped) {
+                    var timeStr = formatTimeToken(data.timestamp);
+                    var meta = document.createElement("div");
+                    meta.className = "message-meta";
+                    meta.style.cursor = "pointer";
+
+                    var nameDisplay = (data.role.prefix || '') + " @" + effectiveUsername;
+                    var profilePicture = createProfilePicture(isSystemBotMessage ? null : data.image_data);
+                    meta.appendChild(profilePicture);
+                    if (isSystemBotMessage) {
+                        loadSystemProfilePicture().then(function (imageData) {
+                            var imageUrl = profilePictureDataUrl(imageData);
+                            if (imageUrl) profilePicture.src = imageUrl;
+                        });
+                    }
+                    meta.appendChild(document.createTextNode(nameDisplay.trim() + " • " + timeStr));
+                    (function (username) {
+                        meta.onclick = function () {
+                            openProfileModal(username);
+                        };
+                    })(effectiveUsername);
+                    msgDiv.appendChild(meta);
+                }
 
                 var txtBody = document.createElement("div");
                 txtBody.className = "message-text";
-                msgDiv.appendChild(meta);
                 if (data.reply_to) {
                     var quote = document.createElement("div");
                     quote.className = "reply-quote";
@@ -1610,6 +1650,12 @@
                 if (!data.is_deleted) renderMessageReactions(containerDiv, data, socket);
                 injectModTray(containerDiv, data, isMe);
                 chatWrapper.appendChild(containerDiv);
+                lastMessageGroup = {
+                    username: effectiveUsername,
+                    timestamp: msgTime,
+                    roleClass: data.role.class || '',
+                    ok: !data.is_deleted && isFinite(msgTime),
+                };
                 chatWrapper.scrollTop = chatWrapper.scrollHeight;
             }
 
@@ -1830,6 +1876,7 @@
                 );
                 var wrapper = document.getElementById("chat-scroll-wrapper");
                 wrapper.innerHTML = "";
+                resetMessageGrouping();
                 var xhr = new XMLHttpRequest();
                 var endpoint = "/history?index=";
                 if (currentMode === "dm")
