@@ -174,9 +174,29 @@
         }
 
         /* Consecutive messages from the same sender, close in time: no
-           repeated avatar/name header, tighter spacing. */
+           repeated avatar/name header, tighter spacing. The run is drawn as one
+           connected block (seam collapsed, single drop shadow) while each
+           message keeps its own reply/reaction controls. */
         .message-container.grouped {
-            margin-bottom: 4px;
+            margin-top: -2px;
+            margin-bottom: 0;
+        }
+
+        .message-container.group-lead {
+            margin-bottom: 0;
+        }
+
+        .message-container.group-last {
+            margin-bottom: 10px;
+        }
+
+        .message-container.group-lead .message,
+        .message-container.grouped:not(.group-last) .message {
+            box-shadow: none;
+        }
+
+        .message-container.group-last .message {
+            box-shadow: 2px 2px 0px black;
         }
 
         .message-container.grouped .message {
@@ -186,6 +206,13 @@
 
         .message-container.grouped .message-meta {
             display: none;
+        }
+
+        .history-error {
+            padding: 16px 8px;
+            text-align: center;
+            font-size: 12px;
+            color: #555;
         }
 
         .message {
@@ -462,6 +489,14 @@
             background: rgba(255, 255, 255);
             border: var(--border);
             box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #modal-overlay .info-body {
+            flex: 1 1 auto;
+            min-height: 0;
             overflow-y: auto;
         }
 
@@ -825,13 +860,16 @@
             // MESSAGE_GROUP_WINDOW_MS of the previous one share a header.
             var MESSAGE_GROUP_WINDOW_MS = 5 * 60 * 1000;
             var lastMessageGroup = { username: null, timestamp: NaN, roleClass: '', ok: false };
+            var lastMessageContainer = null;
 
             function resetMessageGrouping() {
                 lastMessageGroup = { username: null, timestamp: NaN, roleClass: '', ok: false };
+                lastMessageContainer = null;
             }
             var messageAckSequence = 0;
             var pendingSearchMessageId = null;
             var messageSearchRequest = null;
+            var historyFailurePrompted = false;
             var userRoles = {
                 role: {
                     role: '',
@@ -1624,8 +1662,12 @@
                     && msgTime >= lastMessageGroup.timestamp
                     && (msgTime - lastMessageGroup.timestamp) <= MESSAGE_GROUP_WINDOW_MS;
                 if (grouped) {
-                    containerDiv.className += " grouped";
+                    containerDiv.className += " grouped group-last";
                     msgDiv.dataset.grouped = "true";
+                    if (lastMessageContainer) {
+                        lastMessageContainer.classList.remove("group-last");
+                        lastMessageContainer.classList.add("group-lead");
+                    }
                 }
 
                 if (!grouped) {
@@ -1697,6 +1739,7 @@
                 if (!data.is_deleted && currentMode !== "group") renderMessageReactions(containerDiv, data, socket);
                 injectModTray(containerDiv, data, isMe);
                 chatWrapper.appendChild(containerDiv);
+                lastMessageContainer = containerDiv;
                 lastMessageGroup = {
                     username: effectiveUsername,
                     timestamp: msgTime,
@@ -1933,7 +1976,34 @@
                 xhr.open("GET", BACKEND_URL + endpoint + currentHistoryIndex, true);
                 if (token) xhr.setRequestHeader("Authorization", "Bearer " + token);
                 xhr.onreadystatechange = function () {
+                    if (xhr.readyState === 4 && xhr.status !== 200) {
+                        var failureInfo = {};
+                        try { failureInfo = JSON.parse(xhr.responseText) || {}; } catch (e) { }
+                        log("History load failed:", xhr.status, failureInfo.error || xhr.statusText);
+                        var timedOut = failureInfo.code === "DB_TIMEOUT";
+                        var failureNote = document.getElementById("history-error-note");
+                        if (!failureNote) {
+                            failureNote = document.createElement("div");
+                            failureNote.id = "history-error-note";
+                            failureNote.className = "history-error";
+                            wrapper.appendChild(failureNote);
+                        }
+                        failureNote.textContent = timedOut
+                            ? "The server took too long to load messages."
+                            : (failureInfo.error || "Could not load messages.");
+                        if (!historyFailurePrompted) {
+                            historyFailurePrompted = true;
+                            unConfirm((timedOut
+                                ? "The server took too long to load messages."
+                                : "Messages could not be loaded.") + " Refresh the page?").then(function (confirmed) {
+                                    if (confirmed) window.location.reload();
+                                    else historyFailurePrompted = false;
+                                });
+                        }
+                        return;
+                    }
                     if (xhr.readyState === 4 && xhr.status === 200) {
+                        historyFailurePrompted = false;
                         log("History stream synced.");
                         var data = JSON.parse(xhr.responseText);
                         document.getElementById("page-display-index").textContent =

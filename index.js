@@ -82,6 +82,16 @@ async function initDatabase() {
 const databaseReady = initDatabase();
 
 const app = express();
+
+// Express 4 does not catch rejected promises from async route handlers, so a
+// single slow or failed query would otherwise take the whole process down.
+process.on('unhandledRejection', (reason) => {
+  log('Unhandled promise rejection:', (reason && reason.message) || reason);
+});
+process.on('uncaughtException', (error) => {
+  log('Uncaught exception:', (error && error.message) || error);
+});
+
 app.set('trust proxy', true);
 app.use((req, res, next) => {
   const started = Date.now();
@@ -1537,10 +1547,9 @@ async function getOrderedTopics() {
 app.get('/dm-contacts', authenticateToken, async (req, res) => {
   const result = await db.query(
     `WITH pairs AS (
-       SELECT CASE WHEN sender = $1 THEN receiver ELSE sender END AS username,
-              id, is_deleted
-       FROM dms
-       WHERE sender = $1 OR receiver = $1
+       SELECT receiver AS username, id, is_deleted FROM dms WHERE sender = $1
+       UNION ALL
+       SELECT sender AS username, id, is_deleted FROM dms WHERE receiver = $1
      ),
      contacts AS (
        SELECT username, MAX(CASE WHEN is_deleted IS NOT TRUE THEN id END) AS last_id
@@ -3569,12 +3578,13 @@ app.post('/api/admin/ban-ip', authenticateToken, async (req, res) => {
 app.get('/history', authenticateToken, async (req, res) => {
   log(`history called by ${req.user.username} (${req.user.role.role})`);
   const off = Math.max(0, parseInt(req.query.index ?? '0', 10) * 10);
-  const r = await db.query(
-    `SELECT m.*, pi.image_data,
+  try {
+    const r = await db.query(
+      `SELECT m.*, pi.image_data,
        CASE WHEN m.reply_to_id IS NULL THEN NULL ELSE (SELECT json_build_object('id', r.id, 'username', r.username, 'content', CASE WHEN r.is_deleted THEN NULL ELSE r.content END, 'is_deleted', r.is_deleted) FROM messages r WHERE r.id = m.reply_to_id) END AS reply_to,
        json_build_object('role', COALESCE(rr.role, ''), 'prefix', COALESCE(rr.prefix, ''), 'style', COALESCE(rr.style, ''), 'class', COALESCE(rr.class, '')) AS role,
        COALESCE((SELECT json_agg(json_build_object('code', reaction_code, 'count', reaction_count, 'mine', mine)) FROM (SELECT reaction_code, COUNT(*)::int AS reaction_count, BOOL_OR(username = $2) AS mine FROM message_reactions WHERE channel = 'public' AND message_id = m.id GROUP BY reaction_code ORDER BY reaction_code) mr), '[]'::json) AS reactions
-       FROM messages m
+       FROM (SELECT * FROM messages ORDER BY id DESC LIMIT 10 OFFSET $1) m
        LEFT JOIN users u ON m.username = u.username
        LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(m.username) ORDER BY (username = m.username) DESC LIMIT 1) pi ON true
        LEFT JOIN LATERAL (
@@ -3583,10 +3593,21 @@ app.get('/history', authenticateToken, async (req, res) => {
          ORDER BY CASE WHEN role IN ('admin', 'moderator') THEN 1 ELSE 0 END,
                   priority DESC LIMIT 1
        ) rr ON true
-       ORDER BY m.id DESC LIMIT 10 OFFSET $1;`,
-    [off, req.user.username],
-  );
-  res.json(r.rows.reverse());
+       ORDER BY m.id DESC;`,
+      [off, req.user.username],
+    );
+    res.json(r.rows.reverse());
+  } catch (err) {
+    const timedOut = /timeout/i.test(err.message || '');
+    log('History query failed:', err.message);
+    if (!res.headersSent)
+      res.status(503).json({
+        error: timedOut
+          ? 'The server took too long to load messages.'
+          : 'Could not load chat history right now.',
+        code: timedOut ? 'DB_TIMEOUT' : 'DB_ERROR',
+      });
+  }
 });
 
 app.get('/dm-history', authenticateToken, async (req, res) => {

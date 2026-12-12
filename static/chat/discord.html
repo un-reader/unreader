@@ -346,6 +346,14 @@
       background: rgba(255, 255, 255);
       border: var(--border);
       box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #modal-overlay .info-body {
+      flex: 1 1 auto;
+      min-height: 0;
       overflow-y: auto;
     }
 

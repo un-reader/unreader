@@ -188,7 +188,10 @@ CREATE INDEX IF NOT EXISTS idx_messages_username ON messages (username);
 CREATE INDEX IF NOT EXISTS idx_topic_messages_slug_id ON topic_messages (topic_slug, id DESC);
 CREATE INDEX IF NOT EXISTS idx_topic_messages_username ON topic_messages (username);
 CREATE INDEX IF NOT EXISTS idx_dms_participants_id ON dms (sender, receiver, id DESC);
+CREATE INDEX IF NOT EXISTS idx_dms_receiver_id ON dms (receiver, id DESC);
+CREATE INDEX IF NOT EXISTS idx_profile_images_norm_username ON profile_images (LOWER(TRIM(LEADING '@' FROM username)));
 CREATE INDEX IF NOT EXISTS idx_neighborhood_posts_id_desc ON neighborhood_posts (id DESC);
+CREATE INDEX IF NOT EXISTS idx_neighborhood_posts_username_ts ON neighborhood_posts (username, timestamp);
 CREATE INDEX IF NOT EXISTS idx_neighborhood_comments_post_id ON neighborhood_comments (post_id, id ASC);
 CREATE INDEX IF NOT EXISTS idx_users_username ON users (username);
 
