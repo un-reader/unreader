@@ -3,8 +3,10 @@ import { pathToFileURL } from 'node:url';
 import { log } from './shared.js';
 
 let callback = msg => log('Discord bot received a message:', msg)
-let send2General
-let accountWebhook
+const channels = new Map();
+const webhooks = new Map();
+const channelIds = () => ({ general: process.env.DISCORD_CHANNEL_ID, memes: process.env.DISCORD_MEMES_CHANNEL_ID || '1507092945336012922', announcements: process.env.DISCORD_ANNOUNCEMENTS_CHANNEL_ID || '1522798303396237482' });
+function channelKey(id) { return Object.keys(channelIds()).find(key => channelIds()[key] === id); }
 const discordUsers = new Map();
 const discordUsernames = new Map();
 
@@ -12,7 +14,6 @@ const dc = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   rest: { rejectOnRateLimit: ['/webhooks', '/channels/:id/messages'] },
 })
-let general
 
 function discordErrorDetails(error) {
   return JSON.stringify({ name: error.name, code: error.code, status: error.status, message: error.message, method: error.method, url: error.url });
@@ -67,6 +68,7 @@ dc.on('shardResume', (shardId, replayed) => log(`Discord shard resumed: shard=${
 function formatDiscordMessage(message) {
   const attachments = [...message.attachments.values()].map(file => file.url);
   const raw = [message.cleanContent || message.content || '', ...attachments].filter(Boolean).join('\n');
+  const isBridge = !!message.webhookId && [...webhooks.values()].some(hook => hook.id === message.webhookId);
   const match = raw.match(/^\[([^\]]+)\]:\s*([\s\S]*)$/);
   rememberDiscordUser(message.author);
   const mentionedUsers = [...message.mentions.users.values()].map(rememberDiscordUser).filter(Boolean);
@@ -75,6 +77,7 @@ function formatDiscordMessage(message) {
   const referencedMatch = referencedRaw && referencedRaw.match(/^\[([^\]]+)\]:\s*([\s\S]*)$/);
   return {
     id: message.id,
+    channel: channelKey(message.channelId),
     username: match ? match[1] : message.author.displayName,
     sender: message.author.displayName,
     discord_user_id: message.author.id,
@@ -88,7 +91,7 @@ function formatDiscordMessage(message) {
       content: referenced ? (referencedMatch ? referencedMatch[2] : referencedRaw) : '',
       unavailable: !referenced,
     } : null,
-    is_unreader_account: !!match,
+    is_unreader_account: isBridge || !!match,
     content: match ? match[2] : raw,
     timestamp: message.createdTimestamp,
     discord_url: message.url,
@@ -99,10 +102,11 @@ function formatDiscordMessage(message) {
 }
 
 dc.on(Events.MessageCreate, async msg => {
-  if (msg.author.bot) return;
-  if (msg.channelId !== process.env.DISCORD_CHANNEL_ID) return;
+  if (!channelKey(msg.channelId)) return;
+  if (msg.author.id === dc.user.id || (msg.webhookId && [...webhooks.values()].some(hook => hook.id === msg.webhookId))) return;
+  if (msg.reference && msg.reference.messageId) { try { msg.referencedMessage = await msg.fetchReference(); } catch {} }
   log(`Discord inbound: channel=${msg.channelId} user=${msg.author.username} id=${msg.id} attachments=${msg.attachments.size}`);
-  switch (msg.content.trim().toLowerCase()) {
+  switch (channelKey(msg.channelId) === 'announcements' ? '' : msg.content.trim().toLowerCase()) {
     case 'all hail the great tockdev!':
       msg.reply(':saluting_face:')
       return
@@ -138,10 +142,12 @@ export async function initDiscord(inboundCallback) {
   log(`Discord login accepted: bot=${dc.user?.tag || dc.user?.username || 'unknown'}`);
   callback = inboundCallback
   return {
-    history: async function () {
+    history: async function (key = 'general') {
+      const general = channels.get(key);
       if (!general) throw new Error('Discord channel is not ready.');
       log('Discord history request: latest 5');
       const messages = [...(await general.messages.fetch({ limit: 5 })).values()];
+      await Promise.all(messages.map(async message => { if (message.reference && message.reference.messageId) { try { message.referencedMessage = await message.fetchReference(); } catch {} } }));
       return messages.reverse().map(formatDiscordMessage);
     },
     profile: async function (userId) {
@@ -153,71 +159,57 @@ export async function initDiscord(inboundCallback) {
         avatar_url: user.displayAvatarURL({ extension: 'png', size: 128 }),
       };
     },
-    send:
-      await new Promise(res => {
-        const ready = async client => {
-          try {
-          general = await client.channels.fetch(process.env.DISCORD_CHANNEL_ID)
-          log(`Discord channel ready: id=${general.id} name=${general.name || 'unknown'} type=${general.type}`)
-          try {
-            const hooks = await general.fetchWebhooks()
-            accountWebhook = hooks.find(hook => hook.name === 'UnReader account bridge')
-            if (!accountWebhook) accountWebhook = await general.createWebhook({ name: 'UnReader account bridge' })
-            log(`Discord webhook ready: id=${accountWebhook.id}`)
-          } catch (error) {
-            log('Discord webhook unavailable; using the bot identity:', discordErrorDetails(error))
-          }
-          send2General = payload => {
-            const startedAt = Date.now();
-            log(`Discord outbound start: transport=${accountWebhook && typeof payload === 'object' ? 'webhook' : 'bot'} contentLength=${String(payload.content || '').length} avatar=${!!payload.avatarURL}`)
-            const content = typeof payload === 'string' ? payload : payload.content;
-            const resolved = resolveDiscordMentions(content);
-            const replyContext = typeof payload === 'object' && payload.replyTo && payload.replyContext;
-            const replyQuote = replyContext
-              ? `> Replying to @${String(replyContext.username || 'Discord user').replace(/[\r\n]/g, ' ').slice(0, 64)}: ${String(replyContext.content || '').replace(/[\r\n]+/g, ' ').slice(0, 180)}\n\n`
-              : '';
-            const outboundContent = replyQuote + resolved.content;
-            const userContent = typeof payload === 'object' && payload.username
-              ? `[${payload.username}]: ${outboundContent}`
-              : outboundContent;
-            const allowedMentions = { parse: [], users: resolved.userIds };
-            const sendAsBot = () => general.send({ content: userContent, allowedMentions })
-              .then(message => { log(`Discord bot fallback success: message=${message.id} elapsed=${Date.now() - startedAt}ms`); return message; })
-              .catch(error => { log(`Discord bot send failed after ${Date.now() - startedAt}ms:`, discordErrorDetails(error)); throw error; });
-            if (!accountWebhook || typeof payload !== 'object') return sendAsBot();
-            const webhookPayload = { ...payload, content: outboundContent, allowedMentions };
-            delete webhookPayload.replyTo;
-            delete webhookPayload.replyContext;
-            const webhookSend = accountWebhook.send.bind(accountWebhook);
-            return webhookSend(webhookPayload).then(message => {
-              log(`Discord outbound success: message=${message.id} elapsed=${Date.now() - startedAt}ms`);
-              return message;
-            }).catch(error => {
-              if (error.name && error.name.indexOf('RateLimitError[') === 0) {
-                log('Discord webhook rate limit; sending through the bot account instead.');
-                return sendAsBot();
-              }
-              if (payload.avatarURL && error.status === 400) {
-                log('Discord rejected the avatar URL; retrying this message without an avatar.');
-                const fallback = { ...webhookPayload };
-                delete fallback.avatarURL;
-                return webhookSend(fallback).then(message => {
-                  log(`Discord outbound success without avatar: message=${message.id} elapsed=${Date.now() - startedAt}ms`);
-                  return message;
-                });
-              }
-              log(`Discord webhook send failed after ${Date.now() - startedAt}ms:`, discordErrorDetails(error));
-              throw error;
-            });
-          }
-          res(send2General)
-          } catch (error) {
-            log('Discord channel initialization failed:', discordErrorDetails(error));
-          }
+    send: async function (payload) {
+      const key = payload.channel || 'general';
+      if (key !== 'general' && key !== 'memes') throw new Error('Channel is read-only or invalid.');
+      const channel = channels.get(key);
+      if (!channel) throw new Error('Discord channel is not ready.');
+      const hook = webhooks.get(key);
+      const resolved = resolveDiscordMentions(payload.content);
+      const allowedMentions = { parse: [], users: resolved.userIds };
+      let quote = '';
+      if (payload.replyTo) {
+        const reference = await channel.messages.fetch(payload.replyTo);
+        const excerpt = String(reference.cleanContent || reference.content || '[attachment]').replace(/[\r\n]+/g, ' ').slice(0, 150);
+        quote = `> Replying to ${reference.author.displayName}: ${excerpt}\n> ${reference.url}\n\n`;
+      }
+      // Discord webhooks do not support native message references. A link to the
+      // verified target preserves reply context while retaining the user's avatar.
+      if (hook) {
+        const options = { content: quote + resolved.content, username: payload.username, allowedMentions };
+        if (payload.avatarURL) options.avatarURL = payload.avatarURL;
+        try { return await hook.send(options); }
+        catch (error) {
+          if (options.avatarURL && error.status === 400) { delete options.avatarURL; return hook.send(options); }
+          throw error;
         }
-        if (dc.isReady()) ready(dc)
-        else dc.once(Events.ClientReady, ready)
-      })
+      }
+      return channel.send({ content: `[${payload.username}]: ${resolved.content}`, allowedMentions,
+        ...(payload.replyTo ? { reply: { messageReference: payload.replyTo, failIfNotExists: true } } : {}) });
+    },
+    ready: await new Promise((resolve, reject) => {
+      const ready = async client => {
+        try {
+          for (const [key, id] of Object.entries(channelIds())) {
+            if (!id) continue;
+            try {
+              const channel = await client.channels.fetch(id);
+              if (!channel || !channel.messages) throw new Error('Channel is unavailable');
+              channels.set(key, channel);
+              if (key !== 'announcements') {
+                try {
+                  const hooks = await channel.fetchWebhooks();
+                  const hook = hooks.find(item => item.name === 'UnReader account bridge' && item.token) || await channel.createWebhook({ name: 'UnReader account bridge' });
+                  webhooks.set(key, hook);
+                } catch (error) { log(`Discord webhook unavailable for ${key}:`, discordErrorDetails(error)); }
+              }
+            } catch (error) { log(`Discord channel unavailable: ${key}`, discordErrorDetails(error)); }
+          }
+          resolve(true);
+        } catch (error) { reject(error); }
+      };
+      if (dc.isReady()) ready(dc); else dc.once(Events.ClientReady, ready);
+    })
   }
 }
 

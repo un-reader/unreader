@@ -1,8 +1,7 @@
 import express from 'express';
-import { randomUUID, randomBytes } from 'node:crypto';
+import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import { createDatabase, coordinatorAuthorized } from './database.js';
 import cors from 'cors';
 import sanitizeHtml from 'sanitize-html';
@@ -16,6 +15,7 @@ import Pop3Command from 'node-pop3';
 import PostalMime from 'postal-mime';
 import { log } from './shared.js'
 import { initDiscord } from './uncord.js';
+import { createSessionAuth } from './auth-session.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || randomBytes(32).toString('hex');
 if (!process.env.JWT_SECRET)
@@ -106,12 +106,14 @@ function cacheProfileImage(username, imageData) {
   profileImageCache.set(key, imageData ? Buffer.from(imageData, 'base64') : null);
   if (profileImageCache.size > 32) profileImageCache.delete(profileImageCache.keys().next().value);
 }
-// shortcut: cache only the latest 32 looked-up avatars; enlarge if they are evicted before a Discord send.
-// Discord fetches webhook avatars during delivery; this endpoint must not wait on PostgreSQL.
-app.get('/api/profile/:username/image', (req, res) => {
-  const image = profileImageCache.get(sanitizeUsername(req.params.username).replace(/^@+/, '').toLowerCase());
-  if (!image) return res.sendStatus(404);
-  res.type('png').set('Cache-Control', 'public, max-age=300').send(image);
+// Discord fetches webhook avatars independently, so serve them from durable storage.
+app.get('/api/profile/:username/image', async (req, res) => {
+  try {
+    const username = sanitizeUsername(req.params.username);
+    const result = await db.query("SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER($1) ORDER BY (username = $1) DESC LIMIT 1;", [username]);
+    if (!result.rows[0] || !result.rows[0].image_data) return res.sendStatus(404);
+    res.type('png').set('Cache-Control', 'public, max-age=60').send(Buffer.from(result.rows[0].image_data, 'base64'));
+  } catch { res.sendStatus(503); }
 });
 app.post('/internal/database', (req, res, next) => {
   if (!db.rpc || !coordinatorAuthorized(req.headers.authorization, process.env.DB_COORDINATOR_SECRET))
@@ -261,12 +263,16 @@ async function getUserRoles(username) {
   return res;
 }
 
+const sessionAuth = createSessionAuth(db, JWT_SECRET);
+const verifySession = sessionAuth.verify;
+const signSession = sessionAuth.sign;
+
 async function authenticateToken(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader) return res.status(401).json({ error: 'Unauthorized' });
   try {
     const token = authHeader.split(' ')[1];
-    const decoded = jwt.verify(token, JWT_SECRET);
+    const decoded = await verifySession(token);
     const roles = await getUserRoles(decoded.username);
     req.user = { ...decoded, ...roles };
     next();
@@ -2657,7 +2663,7 @@ app.post('/api/register', async (req, res) => {
       'INSERT INTO profiles (username) VALUES ($1) ON CONFLICT DO NOTHING;',
       [username],
     );
-    res.json({ token: jwt.sign({ username }, JWT_SECRET), username });
+    res.json({ token: signSession(username, 0), username });
   } catch (err) {
     log('Registration collision/error:', err.message);
     res.status(400).json({ error: 'Username already taken' });
@@ -2688,7 +2694,7 @@ app.post('/api/login', async (req, res) => {
       username,
     ]);
     log(`Login SUCCESS: ${username}`);
-    res.json({ token: jwt.sign({ username }, JWT_SECRET), username });
+    res.json({ token: signSession(username, user.auth_version), username });
   } catch (err) {
     log('Login logic breakdown:', err.message);
     res.status(500).json({ error: 'Server error' });
@@ -2713,12 +2719,12 @@ app.post('/api/change-password', authenticateToken, async (req, res) => {
       });
     }
     const hash = await bcrypt.hash(newPassword, 10);
-    await db.query('UPDATE users SET password_hash = $1 WHERE username = $2;', [
-      hash,
-      user.username,
-    ]);
+    const updated = await db.query('UPDATE users SET password_hash = $1, auth_version = auth_version + 1 WHERE username = $2 AND password_hash = $3 RETURNING auth_version;', [hash, user.username, dbUser.password_hash]);
+    if (!updated.rowCount) return res.status(409).json({ error: 'Password changed; please sign in again.' });
+    const newToken = signSession(user.username, updated.rows[0].auth_version);
+    closeUserSessions(user.username);
     log(`Password change SUCCESS: ${user.username}`);
-    res.json({ success: true });
+    res.json({ success: true, token: newToken });
   } catch (err) {
     log('Password change logic breakdown:', err.message);
     res.status(500).json({ error: 'Server error: ' + err.message });
@@ -2759,11 +2765,12 @@ app.post('/api/admin/reset-password', authenticateToken, async (req, res) => {
             'Administrator and bot accounts are protected and cannot be reset here.',
         });
     const hash = await bcrypt.hash(newPassword, 10);
-    await db.query('UPDATE users SET password_hash = $1 WHERE username = $2;', [
+    await db.query('UPDATE users SET password_hash = $1, auth_version = auth_version + 1 WHERE username = $2;', [
       hash,
       user.username,
     ]);
     invalidateUserRoleCache(user.username);
+    closeUserSessions(user.username);
     const live = activeClients.get(user.username);
     if (live) {
       if (live.ws.readyState === WebSocket.OPEN)
@@ -4072,7 +4079,7 @@ async function markGroupRead(username, groupId) {
 app.get('/discord-history', authenticateToken, async (req, res) => {
   if (!discord) return res.status(503).json({ error: 'Discord history is unavailable on this deployment.' });
   try {
-    res.json(await discord.history());
+    res.json(await discord.history(req.query.channel || 'general'));
   } catch (error) {
     log('Discord history failure:', error.message);
     res.status(503).json({ error: 'Discord history is temporarily unavailable.' });
@@ -5051,13 +5058,25 @@ const server = isMainModule
   : null;
 const wss = new WebSocketServer({ noServer: true });
 const ircWss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
+// Recheck idle connections too, including sessions on another deployment instance.
+const sessionSweep = setInterval(() => {
+  for (const socket of [...wss.clients, ...ircWss.clients]) {
+    if (socket.sessionToken) verifySession(socket.sessionToken).catch(() => socket.close(4001, 'Session expired'));
+  }
+}, 10000);
+sessionSweep.unref();
+function closeUserSessions(username) {
+  for (const socket of [...wss.clients, ...ircWss.clients]) {
+    if (socket.sessionUser === username) socket.close(4001, 'Session expired');
+  }
+}
 // IRC convention uses 6665–6669; 6697 is the standard TLS port, with 7000/7070 also offered by some networks.
 const ircTlsPorts = new Set([6665, 6666, 6667, 6668, 6669, 6697, 7000, 7070]);
 
 let discord = null;
 function discordMessageHandler(message) {
   activeClients.forEach((v, k) => {
-    if (v.mode === 'discord') {
+    if (v.mode === 'discord' && (v.target || 'general') === message.channel) {
       v.ws.send(JSON.stringify({
         type: 'discord_message',
         message: message
@@ -5127,8 +5146,10 @@ ircWss.on('connection', (ws) => {
       const data = JSON.parse(raw.toString());
       if (!authenticated) {
         if (data.type !== 'auth' || typeof data.token !== 'string') return ws.close(4001, 'Sign in required');
-        const decoded = jwt.verify(data.token, JWT_SECRET);
+        const decoded = await verifySession(data.token);
         username = sanitizeUsername(decoded.username);
+        ws.sessionToken = data.token;
+        ws.sessionUser = username;
         const roles = await getUserRoles(username);
         if (roles.is_banned || roles.timeout_until > Date.now()) return ws.close(4003, 'Account unavailable');
         authenticated = true;
@@ -5136,6 +5157,7 @@ ircWss.on('connection', (ws) => {
         send({ type: 'auth-ok' });
         return;
       }
+      try { await verifySession(ws.sessionToken); } catch { ws.close(4001, 'Session expired'); return; }
       if (data.type === 'connect') {
         if (upstream || connecting) return send({ type: 'error', message: 'Already connected.' });
         const host = String(data.host || '').trim();
@@ -5297,8 +5319,10 @@ wss.on('connection', (ws, req) => {
       const data = JSON.parse(msg);
       if (data.type === 'auth') {
         try {
-          const decoded = jwt.verify(data.token, JWT_SECRET);
+          const decoded = await verifySession(data.token);
           authUser = sanitizeUsername(decoded.username);
+          ws.sessionToken = data.token;
+          ws.sessionUser = authUser;
           userRoles = await getUserRoles(authUser);
           log(
             `WS Auth Session Established: ${authUser} (Admin: ${userRoles.is_admin}, Mod: ${userRoles.is_moderator})`,
@@ -5349,6 +5373,7 @@ wss.on('connection', (ws, req) => {
         return;
       }
       if (!authUser) return;
+      try { await verifySession(ws.sessionToken); } catch { ws.send(JSON.stringify({ type: 'terminated', reason: 'Session expired.' })); ws.close(); return; }
 
       if (data.type === 'dm_mark_read') {
         const peer = sanitizeUsername(data.peer);
@@ -5758,9 +5783,14 @@ wss.on('connection', (ws, req) => {
           ws.send(JSON.stringify({ type: 'error_alert', message: 'Discord bridge is unavailable on the server.' }));
           return;
         }
+        const channel = data.channel || 'general';
+        if (!['general', 'memes'].includes(channel)) { ws.send(JSON.stringify({ type: 'error_alert', message: 'This channel is read-only or unavailable.' })); return; }
         const publicOrigin = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
-        const avatarURL = publicOrigin
-          ? `${publicOrigin}/api/profile/${encodeURIComponent(authUser)}/image`
+        const avatar = publicOrigin ? await db.query(
+          "SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER($1) ORDER BY (username = $1) DESC LIMIT 1;", [authUser]) : null;
+        const imageData = avatar && avatar.rows[0] && avatar.rows[0].image_data;
+        const avatarURL = imageData
+          ? `${publicOrigin}/api/profile/${encodeURIComponent(authUser)}/image?v=${createHash('sha256').update(imageData).digest('hex').slice(0, 16)}`
           : null;
         const replyTo = data.reply_to_id == null ? null : String(data.reply_to_id);
         if (replyTo && !/^\d{17,20}$/.test(replyTo)) {
@@ -5782,8 +5812,10 @@ wss.on('connection', (ws, req) => {
             content: String(data.reply_to.content || '').slice(0, 180),
           }
           : null;
-        activeClients.get(authUser).mode = 'discord';
+        const discordClient = activeClients.get(authUser);
+        if (discordClient && discordClient.ws === ws) { discordClient.mode = 'discord'; discordClient.target = channel; }
         discord.send({
+            channel,
             content,
             username: authUser,
             ...(avatarURL ? { avatarURL } : {}),
@@ -5791,6 +5823,7 @@ wss.on('connection', (ws, req) => {
           }).then(message => {
             const mirroredMessage = {
               id: message.id,
+              channel,
               username: authUser,
               sender: authUser,
               discord_username: authUser,
@@ -5806,7 +5839,7 @@ wss.on('connection', (ws, req) => {
               reactions: [],
             };
             activeClients.forEach(client => {
-              if (client.ws === ws || client.mode !== 'discord' || client.ws.readyState !== WebSocket.OPEN) return;
+              if (client.ws === ws || client.mode !== 'discord' || (client.target || 'general') !== channel || client.ws.readyState !== WebSocket.OPEN) return;
               client.ws.send(JSON.stringify({ type: 'discord_message', message: mirroredMessage }));
             });
             if (ws.readyState === WebSocket.OPEN && clientMessageId) ws.send(JSON.stringify({

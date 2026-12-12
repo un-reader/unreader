@@ -11,6 +11,12 @@ export DB_REPLICA_DIR='<the subdirectory you wanna use for the database sync cac
 export DB_COORDINATOR_SECRET='<your database coordinator secret>'
 export MICROSOFT_OAUTH_CLIENT_ID='[<your Microsoft OAuth client identifier>]'
 export DISCORD_TOKEN='[<your Discord bot token>]'
+# The Discord bot needs access to each channel and Manage Webhooks for custom avatars.
+# Set PUBLIC_URL to the externally reachable HTTPS origin so Discord can fetch avatars.
+export PUBLIC_URL='https://your-domain.example'
+# Optional overrides; defaults are the Un-Reader server's channel IDs.
+# export DISCORD_MEMES_CHANNEL_ID='1507092945336012922'
+# export DISCORD_ANNOUNCEMENTS_CHANNEL_ID='1522798303396237482'
 export DISCORD_CHANNEL_ID='[<your Discord channel numeric identifier in the server your bot is in>]'
 # Optional: comma-separated names that become admin on a database that has no admin yet.
 # export INITIAL_ADMIN_USERNAMES='admin'

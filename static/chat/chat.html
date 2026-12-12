@@ -2812,8 +2812,10 @@ If you need to run an action AND want to provide a text answer, use action {"act
                     if (xhr.readyState === 4) {
                         var res = JSON.parse(xhr.responseText);
                         if (xhr.status === 200 && res.success) {
-                            await unAlert("Password updated!");
-                            closeInfoModal();
+                            localStorage.setItem("token", res.token);
+                            token = res.token;
+                            window.location.reload();
+                            return;
                         } else await unAlert(res.error || "Failed to update password.");
                     }
                 };
