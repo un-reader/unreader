@@ -26,6 +26,29 @@
 
     /* Older Kindle Chromium does not understand max-content, min(), or aspect-ratio. */
     #input-bar-container { height: auto; }
+    .discord-channel-bar {
+      display: flex;
+      align-items: center;
+      padding: 6px 8px;
+      background: #eee;
+      border-bottom: var(--border);
+    }
+
+    .discord-channel-bar label {
+      font-family: monospace;
+      font-size: 11px;
+      font-weight: bold;
+      margin-right: 8px;
+      white-space: nowrap;
+    }
+
+    #discord-channel {
+      width: 220px;
+      min-height: 34px;
+      height: 34px;
+      padding: 4px 6px;
+      cursor: pointer;
+    }
     #scrshare, #send {
       width: 48px;
       min-width: 48px;
@@ -56,20 +79,22 @@
 
     .message-container {
       width: 100%;
-      margin-bottom: 10px;
+      margin-bottom: 14px;
       clear: both;
       display: block;
       position: relative;
+      overflow: hidden;
     }
 
     .message {
       border: var(--border);
       padding: 6px 10px;
-      max-width: 75%;
+      max-width: 78%;
       width: auto;
       position: relative;
       background: white;
       box-shadow: 2px 2px 0px black;
+      box-sizing: border-box;
     }
 
     .message-meta {
@@ -100,11 +125,16 @@
     }
 
     .message-reply-button {
-      display: block;
-      clear: both;
-      margin: 2px 0 4px;
-      min-height: 48px;
+      display: inline-block;
+      margin: 4px 0 0;
+      min-height: 32px;
+      min-width: 40px;
+      padding: 4px 8px;
       font-size: 10px;
+    }
+
+    .message-container .message-reply-button {
+      vertical-align: top;
     }
 
     #input-bar-container {
@@ -601,8 +631,10 @@
         </div>
       </div>
       <div id='chat-cell'>
-        <label for='discord-channel'>CHANNEL</label>
-        <select id='discord-channel' class='paper-input' onchange='changeDiscordChannel()' style='min-height:48px'><option value='general'>General</option><option value='memes'>Memes</option><option value='announcements'>Announcements (read-only)</option></select>
+        <div class='discord-channel-bar'>
+          <label for='discord-channel'>CHANNEL</label>
+          <select id='discord-channel' class='paper-input' onchange='changeDiscordChannel()'><option value='general'>General</option><option value='memes'>Memes</option><option value='announcements'>Announcements (read-only)</option></select>
+        </div>
         <div id='chat-scroll-wrapper'></div>
 
         <div id='input-bar-container'>
@@ -1197,7 +1229,7 @@
         replyButton.setAttribute('aria-label', 'Reply');
         replyButton.onclick = function () { setDiscordReplyTarget(data); };
         container._discordReplyButton = replyButton;
-        container.appendChild(replyButton);
+        (container._discordMessageElement || container).appendChild(replyButton);
       }
 
       function markDiscordMessageSent(result) {
