@@ -81,7 +81,7 @@
             html:not(.kindle-device) #pagination-header-bar button { min-height: 34px; }
             html:not(.kindle-device) #chat-scroll-wrapper { min-height: 0; padding: 8px; }
             html:not(.kindle-device) .message-container { width: 100%; }
-            html:not(.kindle-device) .message { width: 100%; max-width: none; min-width: 0; box-sizing: border-box; padding: 8px; }
+            html:not(.kindle-device) .message { width: auto; max-width: 70%; min-width: 0; flex: 0 1 auto; box-sizing: border-box; padding: 8px; }
             html:not(.kindle-device) .message-meta { white-space: normal; overflow-wrap: break-word; word-break: break-word; }
             html:not(.kindle-device) .message-text { font-size: 14px; line-height: 1.35; overflow-wrap: break-word; word-break: break-word; }
             html:not(.kindle-device) .reply-quote { overflow-wrap: break-word; word-break: break-word; }
@@ -163,9 +163,14 @@
         .message-container {
             width: 100%;
             margin-bottom: 10px;
-            clear: both;
-            display: block;
+            display: flex;
+            align-items: center;
+            gap: 6px;
             position: relative;
+        }
+
+        .message-container.mine {
+            flex-direction: row-reverse;
         }
 
         /* Consecutive messages from the same sender, close in time: no
@@ -188,6 +193,8 @@
             padding: 6px 10px;
             max-width: 75%;
             width: auto;
+            flex: 0 1 auto;
+            min-width: 0;
             position: relative;
             background: white;
             box-shadow: 2px 2px 0px black;
@@ -221,9 +228,9 @@
         }
 
         .message-reply-button {
-            display: block;
-            clear: both;
-            margin: 2px 0 4px;
+            flex: 0 0 auto;
+            align-self: center;
+            margin: 0;
             font-size: 10px;
         }
 
@@ -313,8 +320,9 @@
         }
 
         .message-reactions {
-            padding-top: 3px;
-            max-width: 75%;
+            flex: 0 0 auto;
+            align-self: center;
+            position: relative;
         }
 
         .message-reactions-toggle,
@@ -359,6 +367,18 @@
             padding: 4px;
             border: 2px solid black;
             background: #eee;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            z-index: 20;
+            width: 260px;
+            max-width: 70vw;
+            box-shadow: 2px 2px 0 black;
+        }
+
+        .message-container.mine .message-reactions-menu {
+            left: auto;
+            right: 0;
         }
 
         .message-reaction-search,
@@ -1582,7 +1602,7 @@
                 var effectiveUsername = data.username || data.sender || "UNKNOWN_NODE";
                 msgDiv.dataset.username = effectiveUsername;
                 var isMe = effectiveUsername === myUsername;
-                msgDiv.style.float = isMe ? "right" : "left";
+                if (isMe) containerDiv.className += " mine";
                 msgDiv.style.cssText += data.role.style
 
                 var styleClass = "message ";
@@ -1668,8 +1688,9 @@
                     var replyButton = document.createElement("button");
                     replyButton.type = "button";
                     replyButton.className = "paper-btn message-reply-button";
-                    replyButton.textContent = "REPLY";
-                    replyButton.style.float = isMe ? "right" : "left";
+                    replyButton.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="vertical-align:middle" aria-hidden="true" focusable="false"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>';
+                    replyButton.title = "Reply";
+                    replyButton.setAttribute("aria-label", "Reply");
                     replyButton.onclick = function () { setReplyTarget(data); };
                     containerDiv.appendChild(replyButton);
                 }
