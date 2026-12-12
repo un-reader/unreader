@@ -2,7 +2,7 @@
 <html lang='en'>
 
 <head>
-    <script src='shared/neko-loader.js'></script>
+    <script src='/shared/neko-loader.js'></script>
     <meta http-equiv='Content-Type' content="text/html; charset=UTF-8" />
     <meta name='viewport' content="width=device-width, initial-scale=1.0" />
     <meta name='description' content="An online chat for Kindles and other e-readers.">
@@ -44,23 +44,13 @@
     <link
         href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=cast,screen_share,stop_screen_share,stop_circle,close"
         rel="stylesheet" />
-    <link rel='stylesheet' href='styles.css' />
-    <link rel='stylesheet' href='css/bbs.css' />
-    <link rel="shortcut icon" href='favicon.ico' type='image/x-icon'>
+    <link rel='stylesheet' href='/css/styles.css' />
+    <link rel='stylesheet' href='/css/bbs.css' />
+    <link rel="shortcut icon" href='/favicon.ico' type='image/x-icon'>
     <script src='https://cdn.jsdelivr.net/npm/marked/lib/marked.umd.js'></script>
     <script src='https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.2/purify.min.js'></script>
-    <script src='shared/common.js'></script>
+    <script src='/shared/common.js'></script>
     <style type='text/css'>
-        @font-face {
-            font-family: 'Pusab';
-            src: url('fonts/pusab.ttf') format('truetype');
-        }
-
-        @font-face {
-            font-family: 'Determination Mono';
-            src: url('fonts/DTM-Mono.ttf') format('truetype');
-        }
-
         .window {
             box-sizing: border-box;
             width: 94vw;
@@ -577,7 +567,7 @@
                             <div class='profile-picture-grid'><canvas id='edit-picture-canvas' width='16' height='16'
                                     aria-label="Draw your profile picture"></canvas></div>
                             <p>Choose a size, pick an RGB color, draw pixels, or import an image (scaled to fit).</p>
-                            <a href='profile-picture.html' class='paper-btn'>OPEN PICTURE EDITOR</a>
+                            <a href='/profile/profile-picture.html' class='paper-btn'>OPEN PICTURE EDITOR</a>
                         </fieldset>
                         <button onclick='saveProfileChanges()' class='paper-btn' style="margin-top: 6px;">
                             SAVE PROFILE
@@ -685,7 +675,7 @@
     <div class='window'>
         <div class='title-bar'>
             <div class='title-stripes'></div>
-            <button class='paper-btn' id='back-btn' onclick="window.location.href = 'index.html'">
+            <button class='paper-btn' id='back-btn' onclick="window.location.href = '/index/index.html'">
                 ◀ HOME
             </button>
             <div class='title-text'><span class='desktop-title'>un-reader BBS - Chat</span><span class='mobile-title'>BBS CHAT</span></div>
@@ -733,7 +723,7 @@
                             MOD MODE: OFF
                         </button>
                         <button id='modmenu-link-btn' class='paper-btn' style="margin-top: 6px; cursor: pointer;"
-                            onclick="window.location.href = 'modmenu.html'">
+                            onclick="window.location.href = '/moderation/modmenu.html'">
                             MODERATION APP
                         </button>
                     </div>
@@ -756,6 +746,7 @@
                     <button class='paper-btn' type='button' id='group-invite-btn' onclick='inviteToGroup()'>INVITE</button>
                     <button class='paper-btn' type='button' id='group-members-btn' onclick='openGroupMembers()'>MEMBERS</button>
                     <button class='paper-btn' type='button' onclick='leaveGroup()'>LEAVE</button>
+                    <button class='paper-btn' type='button' id='group-delete-btn' onclick='deleteGroup()' hidden>DELETE</button>
                 </div>
 
                 <div id='chat-scroll-wrapper'></div>
@@ -1117,8 +1108,8 @@
                     (function (user) {
                         context.onclick = function () {
                             if (user.screensharing) watchStream(user.username);
-                            // else if (user.mode === "public") document.location.href = '/chat.html'
-                            // else if (user.mode === "dm") document.location.href = '/chat.html?dm=' + user.target
+                            // else if (user.mode === "public") document.location.href = '/chat/chat.html'
+                            // else if (user.mode === "dm") document.location.href = '/chat/chat.html?dm=' + user.target
                             else if (user.mode === "topic") document.location.href = '/topics.html';
                             else if (user.mode === "rekindle") document.location.href = '/rekindle.html';
                             else if (user.mode === "readium") document.location.href = '/readium.html';
@@ -1318,6 +1309,8 @@
                 invite.hidden = members.length >= 25;
                 var membersBtn = document.getElementById("group-members-btn");
                 membersBtn.textContent = currentGroup.owner === myUsername ? "MANAGE" : "MEMBERS";
+                var deleteBtn = document.getElementById("group-delete-btn");
+                if (deleteBtn) deleteBtn.hidden = currentGroup.owner !== myUsername;
             }
 
             function loadGroupInfo(groupId, done) {
@@ -1330,6 +1323,12 @@
                         try { currentGroup = JSON.parse(xhr.responseText); } catch (e) { currentGroup = null; }
                     } else {
                         currentGroup = null;
+                        if (currentMode === "group" && String(currentTarget) === String(groupId)) {
+                            var staleNav = document.getElementById("nav-group-" + groupId);
+                            if (staleNav) staleNav.parentNode.removeChild(staleNav);
+                            switchChannel("public", "");
+                            loadGroups();
+                        }
                     }
                     renderGroupBar();
                     if (typeof done === "function") done();
@@ -1449,6 +1448,33 @@
                             loadGroups();
                         } else {
                             unAlert(data.error || "You could not leave that group.");
+                        }
+                    };
+                    xhr.send();
+                });
+            }
+
+            function deleteGroup() {
+                if (currentMode !== "group" || !currentGroup) return;
+                if (currentGroup.owner !== myUsername) return;
+                var groupId = currentGroup.id;
+                unConfirm("Delete '#" + currentGroup.name + "' for everyone? This cannot be undone.").then(function (confirmed) {
+                    if (!confirmed) return;
+                    var xhr = new XMLHttpRequest();
+                    xhr.open("DELETE", BACKEND_URL + "/group-info/" + encodeURIComponent(groupId), true);
+                    xhr.setRequestHeader("Authorization", "Bearer " + token);
+                    xhr.onreadystatechange = function () {
+                        if (xhr.readyState !== 4) return;
+                        var data = {};
+                        try { data = JSON.parse(xhr.responseText) || {}; } catch (e) { }
+                        if (xhr.status === 200) {
+                            var nav = document.getElementById("nav-group-" + groupId);
+                            if (nav) nav.parentNode.removeChild(nav);
+                            currentGroup = null;
+                            switchChannel("public", "");
+                            loadGroups();
+                        } else {
+                            unAlert(data.error || "That group could not be deleted.");
                         }
                     };
                     xhr.send();
@@ -1647,7 +1673,7 @@
                     replyButton.onclick = function () { setReplyTarget(data); };
                     containerDiv.appendChild(replyButton);
                 }
-                if (!data.is_deleted) renderMessageReactions(containerDiv, data, socket);
+                if (!data.is_deleted && currentMode !== "group") renderMessageReactions(containerDiv, data, socket);
                 injectModTray(containerDiv, data, isMe);
                 chatWrapper.appendChild(containerDiv);
                 lastMessageGroup = {

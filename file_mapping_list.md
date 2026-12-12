@@ -7,8 +7,8 @@ This document is a guide to the repository as it exists now. It maps the user-fa
 | If you are changing… | Start with… | Also check… |
 | --- | --- | --- |
 | Dashboard links, login UI, settings, or app launch | [`static/index/index.html`](static/index/index.html) | [`static/shared/common.js`](static/shared/common.js), matching app page |
-| Shared sign-in, live chat, DMs, or chat roles | [`static/chat.html`](static/chat.html) | [`static/shared/common.js`](static/shared/common.js), WebSocket handlers in [`index.js`](index.js) |
-| Shared colors, typography, or BBS controls | [`static/styles.css`](static/styles.css), [`static/css/bbs.css`](static/css/bbs.css), [`static/theme.css`](static/theme.css) | The page being changed and Kindle behavior |
+| Shared sign-in, live chat, DMs, or chat roles | [`static/chat/chat.html`](static/chat/chat.html) | [`static/shared/common.js`](static/shared/common.js), WebSocket handlers in [`index.js`](index.js) |
+| Shared colors, typography, or BBS controls | [`static/css/styles.css`](static/css/styles.css), [`static/css/bbs.css`](static/css/bbs.css), [`static/css/theme.css`](static/css/theme.css) | The page being changed and Kindle behavior |
 | HTTP API, authorization, or server-side app behavior | [`index.js`](index.js) | [`database-schema.js`](database-schema.js), [`database.js`](database.js) |
 | Database tables or migrations | [`database-schema.js`](database-schema.js) | [`database.js`](database.js), callers in `index.js` |
 | Database failover, replication, or coordinator behavior | [`database.js`](database.js) | [`hosting.md`](hosting.md), [`test/database.test.js`](test/database.test.js) |
@@ -25,13 +25,13 @@ All files in this section are served from `static/`. The dashboard links to thes
 | --- | --- |
 | [`static/index/index.html`](static/index/index.html) | Main dashboard, account login/registration, profile settings, display preferences, and app launcher (with a name/description filter). Uses the shared account/profile APIs and `common.js`; app visibility is based on the user's role. |
 | [`static/search/search.html`](static/search/search.html) | Server-side search over public chat, topic messages, neighbourhood posts and suggestions. Requires a signed-in user; talks to `/api/search`. |
-| [`static/chat.html`](static/chat.html) | Current public chat and direct-message client, including threaded replies. Uses the root WebSocket connection, history/profile APIs, message reactions, role styles, system AI providers, and account actions. |
-| [`static/chatold.html`](static/chatold.html) | Older chat client retained for reference or fallback. Shares the root WebSocket protocol and older UI implementation. |
+| [`static/chat/chat.html`](static/chat/chat.html) | Current public chat, direct-message and private group-chat client, including threaded replies. Uses the root WebSocket connection, history/profile APIs, message reactions, role styles, system AI providers, and account actions. |
+| [`static/chat/chatold.html`](static/chat/chatold.html) | Older chat client retained for reference or fallback. Shares the root WebSocket protocol and older UI implementation. |
 | [`static/topics/topics.html`](static/topics/topics.html) | Topic/room list and live topic conversations. Uses the root WebSocket, topic history, profile APIs, reactions, and moderation events. Data is in `topics` and `topic_messages`. |
 | [`static/roles/neighbourhood.html`](static/roles/neighbourhood.html) | Forum-style feed with posts and comments. Uses the root WebSocket and neighbourhood history/profile APIs. Data is in `neighborhood_posts` and `neighborhood_comments`. |
 | [`static/suggestions/suggestions.html`](static/suggestions/suggestions.html) | Feature suggestion list, submission, status/tag display, comments, and moderation actions. Uses suggestion history and `/api/suggestions/*`; comments are stored separately from suggestions. |
 | [`static/roles/roles.html`](static/roles/roles.html) | Admin role editor and role assignment UI, including previews. Uses `/api/admin/roles` and `/api/admin/assign-role`; role definitions and assignments live in the database. |
-| [`static/modmenu.html`](static/modmenu.html) | Moderation/admin dashboard: logs, user lookup, role changes, IP bans, and admin-removal voting. Uses admin/moderation APIs and live moderation WebSocket events. |
+| [`static/moderation/modmenu.html`](static/moderation/modmenu.html) | Moderation/admin dashboard: logs, user lookup, role changes, IP bans, and admin-removal voting. Uses admin/moderation APIs and live moderation WebSocket events. |
 | [`static/moderation/mod-pfps.html`](static/moderation/mod-pfps.html) | Moderator queue for reviewing and managing profile pictures. Uses `/api/mod/profile-images`. |
 | [`static/profile/profile-picture.html`](static/profile/profile-picture.html) | Profile-picture editor for drawing or importing a picture and saving it to a profile. Uses profile APIs. |
 
@@ -53,12 +53,12 @@ All files in this section are served from `static/`. The dashboard links to thes
 
 | File | Purpose and connections |
 | --- | --- |
-| [`static/EmberkeepUltimate.html`](static/EmberkeepUltimate.html) | Standalone Emberkeep game with offline play, live PvP, and mod support. Its modding guide is not included in this repository; the former `static/MODDING.md` was removed. Or at least I would say so because aran cut the FUCKING ROUTES. Hiding your APIs and source code won't protect you and your scummy tactics aran. |
+| [`static/emberkeep/EmberkeepUltimate.html`](static/emberkeep/EmberkeepUltimate.html) | Standalone Emberkeep game with offline play, live PvP, and mod support. Its modding guide is not included in this repository; the former `static/MODDING.md` was removed. Or at least I would say so because aran cut the FUCKING ROUTES. Hiding your APIs and source code won't protect you and your scummy tactics aran. |
 | [`static/doodle/doodle.html`](static/doodle/doodle.html) | Doodle Jump-style game with keyboard/touch controls and leaderboard. Scores use `/api/doodle/*` and `doodle_scores`. |
 | [`static/portal/portal-2d.html`](static/portal/portal-2d.html) | Portal-inspired platformer with level editor features, online level packs, demo playback, and official pack support. Uses `/api/portal2d/*`, the `portal-2d` table, and `portal2d_demos`. |
 | [`static/portal/portal-2d-editor.html`](static/portal/portal-2d-editor.html) | Sledgehammer editor companion for creating and exporting Portal 2D levels. |
 | [`static/oregon/oregon_trail.html`](static/oregon/oregon_trail.html) | Oregon Trail browser game. Loads game logic from `oregonTrailGame.js`. |
-| [`static/about.html`](static/about.html) | About/help page associated with Oregon Trail. |
+| [`static/oregon/about.html`](static/oregon/about.html) | About/help page associated with Oregon Trail. |
 | [`static/reversi/reversi.html`](static/reversi/reversi.html) | Reversi game. |
 | [`static/conways/cwol.html`](static/conways/cwol.html) | Conway's Game of Life. |
 | [`static/calculator/calc.html`](static/calculator/calc.html) | E-ink-friendly calculator. |
@@ -71,10 +71,10 @@ All files in this section are served from `static/`. The dashboard links to thes
 | File | Purpose |
 | --- | --- |
 | [`static/shared/common.js`](static/shared/common.js) | Shared backend and WebSocket URL selection, authentication/session helpers, theme and display preference injection, role/presence helpers, and encrypted credential-vault helpers used by apps. |
-| [`static/styles.css`](static/styles.css) | Shared site/page layout, responsive behavior, and base visual rules. |
+| [`static/css/styles.css`](static/css/styles.css) | Shared site/page layout, responsive behavior, and base visual rules. |
 | [`static/css/bbs.css`](static/css/bbs.css) | Shared BBS controls, buttons, borders, and legacy app visual conventions. |
-| [`static/theme.css`](static/theme.css) | Legacy theme variables. **No page links it** — the live theme is the black-on-white Kindle e-ink styling each page carries inline. |
-| [`static/debug-console.js`](static/debug-console.js) | On-page debug output for environments without developer tools; enabled through the shared debug configuration. |
+| [`static/css/theme.css`](static/css/theme.css) | Legacy theme variables. **No page links it** — the live theme is the black-on-white Kindle e-ink styling each page carries inline. |
+| [`static/shared/debug-console.js`](static/shared/debug-console.js) | On-page debug output for environments without developer tools; enabled through the shared debug configuration. |
 | [`static/shared/neko-loader.js`](static/shared/neko-loader.js) | Loads and configures the optional Neko pet on pages that include it. |
 | [`static/neko/neko.js`](static/neko/neko.js) | Locally hosted Neko pet implementation. Check [`static/LICENSE.md`](static/LICENSE.md) before redistributing or changing the upstream-derived code. |
 | [`static/oregon/oregonTrailGame.js`](static/oregon/oregonTrailGame.js) | Game logic used by `oregon_trail.html`. |
@@ -104,7 +104,7 @@ All files in this section are served from `static/`. The dashboard links to thes
 | `/api/register`, `/api/login`, `/api/change-password` | Account creation, login, and password changes. |
 | `/api/profile/*`, `/api/user/*-vault` | Profiles and encrypted GitHub, Fandom BotPassword, and mail credential payloads. Legacy GitHub-token endpoint is also present. |
 | `/history`, `/dm-history`, `/group-history`, `/topic-history`, `/neighborhood-history`, `/suggestions-history` | Paginated history/feed reads. |
-| `/groups`, `/group-info/*`, `/group-info/:id/members` | Private group chats: list, create, read details, invite, remove/leave, delete. Only members can read a group; the owner can remove people and delete it. |
+| `/groups`, `/group-info/*` | Private group chats: list, create, read details, invite or remove members, leave, and owner delete. Only members can read or post in a group. |
 | `/api/suggestions/*` | Suggestion creation, edits, deletion, status, and comments. |
 | `/api/admin/*`, `/api/mod/*` | Role management, moderation, audit logs, profile-picture queue, IP bans, and admin-removal proposals/votes. |
 | `/api/mail/*` | Mail retrieval, Outlook device-code OAuth, token refresh, and OAuth availability. |
@@ -119,7 +119,7 @@ All files in this section are served from `static/`. The dashboard links to thes
 | `/api/portal2d/*` | Portal 2D account info, levels, demos, and official pack endpoints. |
 | `/internal/database` | Authenticated database-coordinator interface for serverless or secondary instances. |
 
-The root WebSocket (`/`) handles chat authentication, public/topic/DM/forum messages, reactions, presence, scrshare, and moderation events. The `/irc` WebSocket bridges authenticated browser clients to public IRC servers. Netlify cannot host persistent WebSockets directly; see the Netlify section below.
+The root WebSocket (`/`) handles chat authentication, public/topic/DM/group/forum messages, reactions, presence, scrshare, and moderation events. The `/irc` WebSocket bridges authenticated browser clients to public IRC servers. Netlify cannot host persistent WebSockets directly; see the Netlify section below.
 
 ### Database files and tables
 

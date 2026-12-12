@@ -2,15 +2,15 @@
 <html lang="en">
 
 <head>
-  <script src="shared/neko-loader.js"></script>
+  <script src="/shared/neko-loader.js"></script>
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>un-reader BBS - Moderation Console</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.2/purify.min.js"></script>
-  <link rel="shortcut icon" href="favicon.ico" type="image/x-icon">
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon">
+  <link rel="stylesheet" href="/css/styles.css" />
   <link rel="stylesheet" href="/css/bbs.css" />
-  <script src="shared/common.js"></script>
+  <script src="/shared/common.js"></script>
   <style type="text/css">
     /* --- Base Variables Framework --- */
     :root {
@@ -251,7 +251,7 @@
     <div id="workspace-table">
       <div id="sidebar-cell">
         <div class="panel-header">Quick Links</div>
-        <div class="nav-item" onclick="window.location.href = 'chat.html'">
+        <div class="nav-item" onclick="window.location.href = '/chat/chat.html'">
           💬 Go to Chat
         </div>
         <div class="nav-item" onclick="window.location.href = '/topics/topics.html'">
@@ -586,6 +586,7 @@
                 html += `<div style="border-top: 1px dotted var(--border-color); padding-top:8px; margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;">
                 <button class="retro-btn danger-btn" onclick="adminAction('mod_ban', '${safeUsername}')">BAN USER</button>
                 <button class="retro-btn" onclick="adminAction('mod_pardon', '${safeUsername}')">PARDON USER</button>
+                ${targetIsAdmin ? '' : `<button class="retro-btn" onclick="resetUserPassword('${safeUsername}')">RESET PASSWORD</button>`}
                 <button class="retro-btn danger-btn" onclick="banIP('${safeUsername}')">BAN IP</button>
                 ${targetIsAdmin && u.username.toLowerCase() !== String(myUsername || '').toLowerCase() ? `<button class="retro-btn danger-btn" onclick="proposeAdminRemoval('${safeUsername}')">PROPOSE ADMIN REMOVAL</button>` : ''}
                 ${targetIsAdmin ? '' : `<button class="retro-btn" onclick="setAssignedRole('${safeUsername}', 'admin', true)">PROMOTE TO ADMIN</button>`}
@@ -704,6 +705,32 @@
           }
         };
         xhr.send(JSON.stringify({ username: targetUser }));
+      }
+
+      async function resetUserPassword(targetUser) {
+        if (!isAdminUser(userRoles)) return await unAlert('Only admins can reset passwords.');
+        var newPassword = await unPrompt('Set a new password for @' + targetUser + ' (8-200 characters).', '');
+        if (newPassword === null) return;
+        newPassword = String(newPassword);
+        if (newPassword.length < 8 || newPassword.length > 200)
+          return await unAlert('The new password must be between 8 and 200 characters.');
+        if (!(await unConfirm('Reset the password for @' + targetUser + '? Their active session will be signed out.'))) return;
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', BACKEND_URL + '/api/admin/reset-password', true);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+        xhr.onreadystatechange = async function () {
+          if (xhr.readyState !== 4) return;
+          var result = {};
+          try { result = JSON.parse(xhr.responseText); } catch (e) {}
+          if (xhr.status >= 200 && xhr.status < 300) {
+            await unAlert('Password reset for @' + targetUser + '.');
+            openModLogs();
+          } else {
+            await unAlert('Password reset failed: ' + (result.error || ('Request failed (' + xhr.status + ').')));
+          }
+        };
+        xhr.send(JSON.stringify({ username: targetUser, newPassword: newPassword }));
       }
 
       (async function () {

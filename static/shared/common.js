@@ -60,7 +60,7 @@ var MESSAGE_REACTIONS_READY = new Promise(function (resolve) {
 });
 if (DEBUG) {
   const debugScript = document.createElement('script');
-  debugScript.src = '/debug-console.js';
+  debugScript.src = '/shared/debug-console.js';
   document.head.appendChild(debugScript);
 }
 var BACKEND_URL = DEBUG ?
@@ -1093,7 +1093,7 @@ function installSharedThemeStyles() {
     const themeStyles = document.createElement('link');
     themeStyles.id = 'shared-theme-styles';
     themeStyles.rel = 'stylesheet';
-    themeStyles.href = '/theme.css';
+    themeStyles.href = '/css/theme.css';
     document.head.appendChild(themeStyles);
   }
   if (!document.getElementById('shared-message-backgrounds')) {
