@@ -51,6 +51,15 @@ CREATE TABLE IF NOT EXISTS chat_group_read_state (
   username TEXT NOT NULL, group_id INTEGER NOT NULL, last_read_id INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (username, group_id)
 );
+CREATE TABLE IF NOT EXISTS ai_memory (
+  id SERIAL PRIMARY KEY,
+  subject TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL,
+  is_secret BOOLEAN NOT NULL DEFAULT false,
+  author TEXT,
+  created_at BIGINT NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ai_memory_subject_content_idx ON ai_memory (subject, LOWER(content));
 CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY);
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_id INTEGER;
 ALTER TABLE dms ADD COLUMN IF NOT EXISTS reply_to_id INTEGER;

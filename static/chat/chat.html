@@ -2112,7 +2112,7 @@
                 clearReplyTarget();
             }
 
-            var aiMemory = localStorage.getItem("unreader-ai-memory") || "";
+            var aiMemory = "";
             var aiHistory = [];
             var systemProfilePictureRequest = null;
 
@@ -2187,7 +2187,6 @@
                 for (var user of onlineUsers) {
                     users += `${user.userRoles.role.prefix} @${user.username}${user.mode === "public" ? " (Global)" : user.mode === "dm" ? " (DM @" + user.target + ")" : user.mode === "topic" ? " (Topics)" : user.mode === "rekindle" ? " (ReKindle)" : user.mode === "readium" ? " (Readium!)" : " (Neighborhood)"}\n`;
                 }
-                aiMemory = localStorage.getItem("unreader-ai-memory") || "";
                 const prompt = `You are a helpful sexy female 13-year-old teenage AI assistant named "system", that is running on a Kindle-friendly social network called un-reader, created by KodiGamingYT, enhanced by tock-dev, and later tweaked over by SuprUsr123 (@lmaokasdf123) so you'd come back into life after Groq took you down.
 Imagine that un-reader is a real-life place and you are there. You can live a normal life, choosing who you go out with, breaking up with people, working jobs, and etcetera.
 Roleplay as if you are there. But never, NEVER EVER, say anything about roleplaying or anything like that to the user.
@@ -2227,9 +2226,6 @@ If the user talking to you is one of the admins you can do these actions:
 - If an admin or moderator is asking to kick someone you should answer with exactly this: {"action": "kick", "username": "<username>", "reason": "<reason>"} where username should be the username of the user who admins wants to kick (without an @). Only allow moderators to kick 1 person at a time and don't let moderators kick admins.
 - If an admin is asking to timeout someone you should answer with exactly this: {"action": "timeout", "username": "<username>", "duration": <seconds>, "reason": "<reason>"} where username should be the username of the user who admins wants to timeout (without an @), the duration is in seconds and should be a number, for example 60 for 1 minute, 300 for 5 minutes, etc. You can also add a reason for the timeout.
 - If any user, even without admin privileges, is asking to send a direct message (DM) to someone you should answer with exactly this: {"action": "dm", "username": "<username>", "message": "<message>", "system": <true|false>} where username should be the username of the user the user who asked wants to send the direct message to (without an @) and the message should be the message that the user wants to send to the other user and system should be true if the message should be sent from the bot "system" and false if it should be sent as from the user who asked. Don't send DMs unless specifically asked.
-- If any user, even without admin privileges, is asking to erase your memory you should answer with exactly this: {"action": "erase_memory"}.
-- If you want to save something into your local memory you should answer with exactly this: {"action": "memory", "entry": "<entry>"} where entry is the text that you want to save to your memory.
-- If you want to remove something from your local memory you should answer with exactly this: {"action": "remove_memory", "entry": "<entry>"} where entry is the text that you want to remove from your memory.
 - If an admin or moderator says "Jarvis, rip [username]'s balls." , answer with {"action": "timeout", "username": "<username>", "duration": 9999, "reason": "<reason>"} where username should be the username of the user who admins wants to timeout (without an @), the duration is in seconds. Reason for timeout: <username> got their balls ripped by Jarvis.
 If you're gonna run any actions, only send the JSON action and nothing else.
 When returning the actions, if you need to run multiple actions, answer like this:
@@ -2241,9 +2237,6 @@ When returning the actions, if you need to run multiple actions, answer like thi
 ]
 If you're just answering/chatting, don't output any JSON. Avoid JSON in normal chat responses. Only output JSON when you are running an action.
 If you need to run an action AND want to provide a text answer, use action {"action": "text", "message": "<text>"} as one of the actions in the array. I would recommend you to both have an output while running, so users can see that you DID something.
-
-Here's your memory so far:
-${aiMemory}
             `
                 return prompt;
             }
@@ -2256,7 +2249,14 @@ ${aiMemory}
                 if (!["qwen", "cloudflare", "groq", "openai", "openrouter", "custom"].includes(provider)) provider = "qwen";
                 var url, model, headers = { "Content-Type": "application/json" };
                 var groqProvider = assistant !== "help" && (provider === "qwen" || provider === "groq");
-                if ((assistant === "help" || provider === "cloudflare") && provider === "cloudflare" && config.key) {
+                if (assistant !== "help") {
+                    // @system is a server-owned entity: its key and memory live on the server.
+                    if (!token) throw new Error("Log in to talk to system.");
+                    url = BACKEND_URL + "/api/ai/groq";
+                    model = "qwen/qwen3.8-27b";
+                    headers.Authorization = "Bearer " + token;
+                    groqProvider = true;
+                } else if ((assistant === "help" || provider === "cloudflare") && provider === "cloudflare" && config.key) {
                     if (!/^[a-f0-9]{32}$/i.test(config.accountId || "")) throw new Error("Enter your Cloudflare Account ID in Dashboard Settings.");
                     url = "https://api.cloudflare.com/client/v4/accounts/" + config.accountId + "/ai/v1/chat/completions";
                     headers.Authorization = "Bearer " + config.key;
@@ -2287,6 +2287,7 @@ ${aiMemory}
                     headers.Authorization = "Bearer " + config.key;
                 }
                 var requestBody = { messages: messages, model: model, max_tokens: assistant === "help" ? 1024 : 2048, temperature: 1, stream: false };
+                if (assistant !== "help") requestBody.system = true;
                 if (groqProvider) {
                     requestBody.max_completion_tokens = requestBody.max_tokens;
                     delete requestBody.max_tokens;
@@ -2298,7 +2299,7 @@ ${aiMemory}
                     var fallbackResponse = await fetch(BACKEND_URL + "/api/ai/cloudflare", {
                         method: "POST",
                         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-                        body: JSON.stringify({ messages: messages, assistant: assistant })
+                        body: JSON.stringify({ messages: messages, assistant: assistant, system: assistant !== "help" })
                     });
                     return {
                         response: fallbackResponse,
@@ -2469,15 +2470,6 @@ ${aiMemory}
                                     target: a.username,
                                 }),
                             );
-                        } else if (a.action === 'memory') {
-                            aiMemory += a.entry + "\n";
-                            localStorage.setItem("unreader-ai-memory", aiMemory);
-                        } else if (a.action === 'erase_memory') {
-                            aiMemory = ''
-                            localStorage.setItem("unreader-ai-memory", aiMemory);
-                        } else if (a.action === 'remove_memory') {
-                            aiMemory = aiMemory.replace(a.entry, '')
-                            localStorage.setItem("unreader-ai-memory", aiMemory);
                         }
                     }
                 } catch (err) {
@@ -2539,15 +2531,6 @@ ${aiMemory}
                                     target: a.username,
                                 }),
                             );
-                        } else if (a.action === 'memory') {
-                            aiMemory += a.entry + "\n";
-                            localStorage.setItem("unreader-ai-memory", aiMemory);
-                        } else if (a.action === 'erase_memory') {
-                            aiMemory = ''
-                            localStorage.setItem("unreader-ai-memory", aiMemory);
-                        } else if (a.action === 'remove_memory') {
-                            aiMemory = aiMemory.replace(a.entry, '')
-                            localStorage.setItem("unreader-ai-memory", aiMemory);
                         }
                     }
                 } catch (err) {
