@@ -1,0 +1,93 @@
+};
+  stretchButton.onclick = function () {
+    if (stretchButton.disabled) return;
+    stretchArmed = !stretchArmed;
+    pendingTarget = -1;
+    if (active > 1) active = -1;
+    render(stretchArmed ? 'Stretch ready. Select a hand to see extra holds marked !.' : 'Stretch canceled.');
+  };
+  document.getElementById('restart').onclick = function () { resetClimb('Back at the base of this route.'); };
+  undoButton.onclick = function () {
+    if (!previousTurn) return;
+    var before = position;
+    position = previousTurn;
+    previousTurn = null; active = -1; cursor = null; pitonArmed = false;
+    stretchArmed = false; pendingTarget = -1;
+    refreshTiles(before);
+    render('Last move undone.');
+    save();
+  };
+  pitonButton.onclick = function () {
+    if (pitonButton.disabled) return;
+    pitonArmed = !pitonArmed;
+    pendingTarget = -1;
+    active = position.loose;
+    render(pitonArmed ? 'Piton ready. Tap a hold for a guaranteed regrip.' : 'Piton put away. Tap a hold to regrip normally.');
+  };
+
+  var help = document.getElementById('help-overlay');
+  var openHelp = document.getElementById('show-help');
+  var closeHelp = document.getElementById('close-help');
+  var helpTopics = ['climb', 'hazards', 'gear'];
+  var helpButtons = [closeHelp];
+
+  function chooseHelp(topic) {
+    helpTopics.forEach(function (name) {
+      document.getElementById('help-' + name).setAttribute('aria-pressed', name === topic ? 'true' : 'false');
+      document.getElementById('help-' + name + '-sheet').hidden = name !== topic;
+    });
+  }
+
+  function hideHelp() {
+    help.hidden = true;
+    openHelp.setAttribute('aria-expanded', 'false');
+    openHelp.focus();
+  }
+
+  helpTopics.forEach(function (topic) {
+    var button = document.getElementById('help-' + topic);
+    helpButtons.push(button);
+    button.onclick = function () { chooseHelp(topic); };
+  });
+  openHelp.onclick = function () {
+    chooseHelp('climb');
+    help.hidden = false;
+    openHelp.setAttribute('aria-expanded', 'true');
+    closeHelp.focus();
+  };
+  closeHelp.onclick = hideHelp;
+  help.onclick = function (event) { if (event.target === help) hideHelp(); };
+  help.onkeydown = function (event) {
+    if (event.key === 'Escape') { event.preventDefault(); hideHelp(); }
+    if (event.key !== 'Tab') return;
+    var index = helpButtons.indexOf(document.activeElement);
+    var next = (index + helpButtons.length + (event.shiftKey ? -1 : 1)) % helpButtons.length;
+    event.preventDefault();
+    helpButtons[next].focus();
+  };
+
+  connectGripKey();
+  restore();
+  slider.value = difficulty;
+  lengthSlider.value = length || 2;
+  syncSlider();
+  showRoute();
+  showEnergy();
+  setMode(mode);
+  if (position.won) updateText('status', 'Summit reached in ' + position.moves + ' turns!');
+  else if (position.loose >= 0) updateText('status', position.loose < 2 ? names[position.loose] + ' is hanging. A second hand slip drops you eight rows.' :
+    names[position.loose] + ' is loose. Regrip or keep your highest hand planted.');
+  else if (finalHand(position, at(5, 0)) >= 0 || finalHand(position, at(7, 0)) >= 0) updateText('status', 'Tap the other flag to finish.');
+  else if (!challenge) updateText('status', 'Your previous climb is saved. Tap New climb to try grip energy and risky stretches.');
+  else if (!widePlatforms) updateText('status', 'Your climb is saved. Tap New climb to play with larger platforms.');
+  else if (!fullWidth) updateText('status', 'Your climb is saved. Tap New climb for edge-to-edge platforms.');
+  save();
+  fitBoard();
+  if (typeof window !== 'undefined') {
+    window.addEventListener('resize', fitBoard);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fitBoard).observe(boardSpace);
+  }
+}());
+</script>
+</body>
+</html>
