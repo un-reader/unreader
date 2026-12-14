@@ -5,8 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>un-chess</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-  <link rel="stylesheet" href="/css/styles.css" />
-  <link rel="stylesheet" href="/css/theme.css" />
   <style>
     :root {
       --bg: #ffffff;
@@ -270,104 +268,12 @@
       overflow-y: auto;
       white-space: pre-wrap;
     }
-
-    body {
-      font-family: 'Geneva', 'Verdana', sans-serif;
-      background: #e5e5e5;
-      overflow: hidden;
-      padding: 0;
-      gap: 0;
-    }
-
-    .window {
-      height: calc(100vh - 24px);
-      height: calc(100dvh - 24px);
-      width: calc(100vw - 24px);
-      max-width: 1020px;
-      overflow: hidden;
-    }
-
-    .window-body {
-      flex: 1;
-      min-height: 0;
-      display: flex;
-      flex-direction: column;
-      padding: 12px;
-      overflow: hidden;
-    }
-
-    header {
-      max-width: none;
-      flex-shrink: 0;
-      padding: 0;
-      margin: 0;
-      border: 0;
-    }
-
-    header p { display: none; }
-
-    .container {
-      flex: 1;
-      min-height: 0;
-      max-width: none;
-      flex-wrap: nowrap;
-      align-items: stretch;
-      gap: 12px;
-    }
-
-    .board-box {
-      flex: 0 1 600px;
-      min-width: 420px;
-      justify-content: flex-start;
-    }
-
-    .board {
-      width: min(58vh, 560px, 100%);
-      width: min(58dvh, 560px, 100%);
-      height: auto;
-      aspect-ratio: 1;
-    }
-
-    .panel {
-      flex: 1 1 390px;
-      max-width: 390px;
-      min-width: 300px;
-      width: auto;
-      height: 100%;
-      overflow: hidden;
-      background: var(--bg);
-      padding: 10px;
-      gap: 5px;
-    }
-
-    .field { gap: 2px; }
-    .panel label { font-family: 'Courier New', monospace; }
-    input, select, button { min-height: 38px; padding: 7px 8px; }
-    .status-box { min-height: 34px; }
-    .log-box { min-height: 38px; max-height: 58px; }
-    .pgn-box { flex: 1; min-height: 42px; height: auto; }
-
-    @media (max-width: 780px) {
-      .window { width: calc(100vw - 12px); height: calc(100dvh - 12px); }
-      .window-body { padding: 7px; }
-      .container { flex-wrap: nowrap; gap: 7px; }
-      .board-box { flex: 1 1 58%; min-width: 0; }
-      .board { width: 100%; }
-      .panel { flex: 1 1 42%; min-width: 0; padding: 7px; }
-      .row-2 { grid-template-columns: 1fr; gap: 5px; }
-      .log-box { max-height: 54px; }
-    }
   </style>
 </head>
 <body>
-  <div class="window">
-    <div class="title-bar">
-      <button id="back-btn" type="button" onclick="window.location.href='/index/index.html'">&larr; HOME</button>
-      <div class="title-text">UN-CHESS</div>
-    </div>
-    <div class="window-body">
   <header>
-    <h1 style="position:absolute;left:-9999px">un-chess</h1>
+    <h1>un-chess</h1>
+    <p>Pick your bot at the start, set ELO (max 3200), and tap squares to play.</p>
   </header>
 
   <div class="container">
