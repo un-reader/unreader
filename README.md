@@ -38,6 +38,7 @@ Brought to life by a small team of dedicated developers:
 - **[tock-dev](https://github.com/tock-dev)**
 - **[KodiGamingYT](https://github.com/KodiGamingYT)**
 - **[SuprUsr124](https://github.com/SuprUsr123)**
+- **[Blockwobble](https://github.com/Blockwobble)**
 ---
 
 ## Ex-members:
@@ -56,6 +57,8 @@ Special thanks and appreciation to:
 On another note, he added a virtual machine streaming system (Still only Windows 10 hosted at his server). Worked on Dark Mode (Fixed by SuprUsr124) and a GitHub client.
 
 - **[SuprUsr124](https://github.com/SuprUsr123)** — Beta Tester, Maintainer (tock almost left the site 4 dead, at least he got his mac back and fixed bugs) (oh that was mb sorry guys - tock), Oregon Trail (Kindle Web Port), Reversi (Kindle Web Port), Portal: The Kindle Version (a remake), Rewrote Pokedex, fixed Dark Mode, and very minor additions.
+
+- **[Blockwobble](https://github.com/Blockwobble)** - Emotional support, dev or sum, i made games and stuff
 
 
 ## HOW TO HOST YOUR OWN RELEASE
