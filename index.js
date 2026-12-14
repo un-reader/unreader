@@ -717,8 +717,8 @@ function extractAiMemoryTags(text) {
   let cleaned = String(text || '');
   cleaned = cleaned.replace(/\[\[\s*erase\s*\]\]/gi, () => { ops.push({ kind: 'erase' }); return ''; });
   cleaned = cleaned.replace(/\[\[\s*forget\s*:\s*([\s\S]*?)\]\]/gi, (match, entry) => { ops.push({ kind: 'forget', entry }); return ''; });
-  cleaned = cleaned.replace(/\[\[\s*(remember|secret)\s*:\s*([\s\S]*?)\]\]/gi, (match, kind, body) => {
-    let subject = '';
+  cleaned = cleaned.replace(/\[\[\s*(remember|secret)(?:\s+@([A-Za-z0-9_.-]{1,32}))?\s*:\s*([\s\S]*?)\]\]/gi, (match, kind, tagSubject, body) => {
+    let subject = tagSubject || '';
     let content = String(body || '').trim();
     const scoped = content.match(/^@([A-Za-z0-9_.-]{1,32})\s*:\s*([\s\S]*)$/);
     if (scoped) { subject = scoped[1]; content = scoped[2].trim(); }

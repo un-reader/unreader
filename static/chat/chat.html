@@ -2174,7 +2174,7 @@
                     }
                 }
 
-                return conversation.slice(-8).map(function (message) {
+                return conversation.slice(-40).map(function (message) {
                     return {
                         role: message.role,
                         content: message.content
@@ -2332,6 +2332,8 @@ If you need to run an action AND want to provide a text answer, use action {"act
                     throw new Error(providerError || "AI provider request failed (" + response.status + ").");
                 }
                 var content = data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+                var finishReason = data && data.choices && data.choices[0] && data.choices[0].finish_reason;
+                if (finishReason === 'length') throw new Error("The AI reached its response limit. Please try again; its incomplete answer was not used.");
                 if (typeof content !== "string" || !content.trim()) throw new Error("AI provider returned an empty response.");
                 return content.trim();
             }
