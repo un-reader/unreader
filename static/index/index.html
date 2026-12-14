@@ -84,7 +84,10 @@
       flex-direction: column;
       align-items: flex-end;
     }
-.header-actions > * + * { margin-top: 6px; }
+
+    .header-actions>*+* {
+      margin-top: 6px;
+    }
 
     .settings-btn,
     .discord-btn {
@@ -368,7 +371,8 @@
     </div>
 
     <div class="app-filter">
-      <input id="app-filter" type="search" placeholder="Search apps" aria-label="Search apps by name or description" autocomplete="off" />
+      <input id="app-filter" type="search" placeholder="Search apps" aria-label="Search apps by name or description"
+        autocomplete="off" />
       <svg class="app-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
         stroke-linecap="round" aria-hidden="true" focusable="false">
         <circle cx="10.5" cy="10.5" r="6.5"></circle>
@@ -549,7 +553,7 @@
     document.getElementById('user-status').textContent = myUsername ? "@" + myUsername : 'Guest Mode';
 
     const FEATURED_DATABASE = [
-{ name: 'CHAT', desc: 'Now with... less pixels? (and private GCs)', url: '/chat/chat.html' },
+      { name: 'CHAT', desc: 'Now with... less pixels? (and private GCs)', url: '/chat/chat.html' },
       { name: 'TOPICS', desc: 'Discuss anything!', url: '/topics/topics.html' },
       { name: 'NEIGHBOURHOOD', desc: 'Posts! Share your thoughts!', url: '/roles/neighbourhood.html' },
       { name: 'UN-CORD', desc: 'un-reader Discord server on un-reader web!', url: '/chat/discord.html' },
@@ -587,7 +591,7 @@
       { name: 'WHAT BEATS ROCK?', desc: 'I finally remembered that this game exists!', url: '/whatbeats/whatbeatsrock.html' },
       { name: 'PHYSICS TEST BUILD 3313', desc: 'A lightweight 2D physics sandbox. BETA RIGHT NOW! (got bored, don\'t expect it to be finished.)', url: '/physics/physics-test-b3313.html' },
       { name: 'RHYTHM RUNNER REIMAGINED', desc: 'A fully working clone of Geometry Dash! Currently in beta. (With 2.1 compatibility, and partial 2.2 compatibility! Also when you want to exit just press go to previous page, there\'s no home button yet for this beta.)', url: 'https://suprusr123.github.io/rhythm-runner-reimagined-beta/' },
-      { name: 'RACEPEDIA', desc: 'Race in Wikipedia navigation! WIP: only singleplayer mode available', url: '/racepedia/racepedia.html' }
+      { name: 'RACEPEDIA', desc: 'Race in Wikipedia navigation! WIP: only singleplayer mode available', url: '/racepedia/racepedia.html' },
       { name: 'THREE POINTS', desc: 'a cool climbing game from the one and only blockwobble!!!!!', url: '/three points/three-points.html' }
     ];
 
