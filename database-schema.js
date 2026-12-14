@@ -5,6 +5,7 @@ CREATE TABLE IF NOT EXISTS users (
   roles TEXT NOT NULL DEFAULT '[]'
 );
 
+ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_version INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_admin BOOLEAN DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_moderator BOOLEAN DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS last_ip TEXT;
@@ -51,6 +52,15 @@ CREATE TABLE IF NOT EXISTS chat_group_read_state (
   username TEXT NOT NULL, group_id INTEGER NOT NULL, last_read_id INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (username, group_id)
 );
+CREATE TABLE IF NOT EXISTS ai_memory (
+  id SERIAL PRIMARY KEY,
+  subject TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL,
+  is_secret BOOLEAN NOT NULL DEFAULT false,
+  author TEXT,
+  created_at BIGINT NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ai_memory_subject_content_idx ON ai_memory (subject, LOWER(content));
 CREATE TABLE IF NOT EXISTS app_migrations (name TEXT PRIMARY KEY);
 ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to_id INTEGER;
 ALTER TABLE dms ADD COLUMN IF NOT EXISTS reply_to_id INTEGER;
@@ -188,7 +198,10 @@ CREATE INDEX IF NOT EXISTS idx_messages_username ON messages (username);
 CREATE INDEX IF NOT EXISTS idx_topic_messages_slug_id ON topic_messages (topic_slug, id DESC);
 CREATE INDEX IF NOT EXISTS idx_topic_messages_username ON topic_messages (username);
 CREATE INDEX IF NOT EXISTS idx_dms_participants_id ON dms (sender, receiver, id DESC);
+CREATE INDEX IF NOT EXISTS idx_dms_receiver_id ON dms (receiver, id DESC);
+CREATE INDEX IF NOT EXISTS idx_profile_images_norm_username ON profile_images (LOWER(TRIM(LEADING '@' FROM username)));
 CREATE INDEX IF NOT EXISTS idx_neighborhood_posts_id_desc ON neighborhood_posts (id DESC);
+CREATE INDEX IF NOT EXISTS idx_neighborhood_posts_username_ts ON neighborhood_posts (username, timestamp);
 CREATE INDEX IF NOT EXISTS idx_neighborhood_comments_post_id ON neighborhood_comments (post_id, id ASC);
 CREATE INDEX IF NOT EXISTS idx_users_username ON users (username);
 

@@ -26,6 +26,29 @@
 
     /* Older Kindle Chromium does not understand max-content, min(), or aspect-ratio. */
     #input-bar-container { height: auto; }
+    .discord-channel-bar {
+      display: flex;
+      align-items: center;
+      padding: 6px 8px;
+      background: #eee;
+      border-bottom: var(--border);
+    }
+
+    .discord-channel-bar label {
+      font-family: monospace;
+      font-size: 11px;
+      font-weight: bold;
+      margin-right: 8px;
+      white-space: nowrap;
+    }
+
+    #discord-channel {
+      width: 220px;
+      min-height: 34px;
+      height: 34px;
+      padding: 4px 6px;
+      cursor: pointer;
+    }
     #scrshare, #send {
       width: 48px;
       min-width: 48px;
@@ -56,20 +79,22 @@
 
     .message-container {
       width: 100%;
-      margin-bottom: 10px;
+      margin-bottom: 14px;
       clear: both;
       display: block;
       position: relative;
+      overflow: hidden;
     }
 
     .message {
       border: var(--border);
       padding: 6px 10px;
-      max-width: 75%;
+      max-width: 78%;
       width: auto;
       position: relative;
       background: white;
       box-shadow: 2px 2px 0px black;
+      box-sizing: border-box;
     }
 
     .message-meta {
@@ -100,11 +125,16 @@
     }
 
     .message-reply-button {
-      display: block;
-      clear: both;
-      margin: 2px 0 4px;
-      min-height: 48px;
+      display: inline-block;
+      margin: 4px 0 0;
+      min-height: 32px;
+      min-width: 40px;
+      padding: 4px 8px;
       font-size: 10px;
+    }
+
+    .message-container .message-reply-button {
+      vertical-align: top;
     }
 
     #input-bar-container {
@@ -346,6 +376,14 @@
       background: rgba(255, 255, 255);
       border: var(--border);
       box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    #modal-overlay .info-body {
+      flex: 1 1 auto;
+      min-height: 0;
       overflow-y: auto;
     }
 
@@ -565,7 +603,7 @@
   <div class='window'>
     <div class='title-bar'>
       <div class='title-stripes'></div>
-      <button class='paper-btn' id='back-btn' onclick="window.location.href = 'index.html'">
+      <button class='paper-btn' id='back-btn' onclick="window.location.href = '../index/index.html'">
         ◀ HOME
       </button>
       <div class='title-text'>un-reader BBS - un-cord - Discord client</div>
@@ -593,6 +631,10 @@
         </div>
       </div>
       <div id='chat-cell'>
+        <div class='discord-channel-bar'>
+          <label for='discord-channel'>CHANNEL</label>
+          <select id='discord-channel' class='paper-input' onchange='changeDiscordChannel()'><option value='general'>General</option><option value='memes'>Memes</option><option value='announcements'>Announcements (read-only)</option></select>
+        </div>
         <div id='chat-scroll-wrapper'></div>
 
         <div id='input-bar-container'>
@@ -633,7 +675,7 @@
       var myUsername = localStorage.getItem("username");
       var unreadDMs = [];
       var currentMode = "discord";
-      var currentTarget = "";
+      var currentTarget = "general";
       var socket = null;
       var isRegisterMode = false;
       var currentHistoryIndex = 0;
@@ -752,7 +794,7 @@
             if (isAdminUser(data.userRoles)) {
               show('#kick-all-btn')
             }
-            socket.send(JSON.stringify({ type: 'switch_context', mode: 'discord', target: '' }));
+            socket.send(JSON.stringify({ type: 'switch_context', mode: 'discord', target: currentTarget }));
             loadDiscordHistory();
             return;
           }
@@ -778,7 +820,7 @@
             return;
           }
           if (data.type === "discord_message") {
-            appendMessage(data.message)
+            if ((data.message.channel || 'general') === currentTarget) appendMessage(data.message);
             return;
           }
           if (data.type === 'discord_send_success') {
@@ -810,12 +852,24 @@
         }
       }
 
+      function changeDiscordChannel() {
+        currentTarget = document.getElementById('discord-channel').value;
+        clearDiscordReplyTarget();
+        document.getElementById('chat-scroll-wrapper').innerHTML = '';
+        document.getElementById('content').disabled = currentTarget === 'announcements';
+        document.getElementById('send').disabled = currentTarget === 'announcements';
+        document.getElementById('emoji-toggle').disabled = currentTarget === 'announcements';
+        if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ type: 'switch_context', mode: 'discord', target: currentTarget }));
+        loadDiscordHistory();
+      }
+
       function loadDiscordHistory() {
+        var requestedChannel = currentTarget;
         var xhr = new XMLHttpRequest();
-        xhr.open('GET', BACKEND_URL + '/discord-history', true);
+        xhr.open('GET', BACKEND_URL + '/discord-history?channel=' + encodeURIComponent(requestedChannel), true);
         xhr.setRequestHeader('Authorization', 'Bearer ' + token);
         xhr.onreadystatechange = function () {
-          if (xhr.readyState !== 4 || xhr.status !== 200) return;
+          if (xhr.readyState !== 4 || xhr.status !== 200 || requestedChannel !== currentTarget) return;
           var wrapper = document.getElementById('chat-scroll-wrapper');
           wrapper.innerHTML = '';
           var messages = JSON.parse(xhr.responseText);
@@ -928,7 +982,7 @@
         }
         (data.mentioned_users || []).forEach(rememberDiscordUser);
         msgDiv.dataset.username = effectiveUsername;
-        var isMe = data.isMe ?? effectiveUsername === myUsername;
+        var isMe = data.isMe !== undefined ? data.isMe : effectiveUsername === myUsername;
         msgDiv.style.float = isMe ? "right" : "left";
 
         var styleClass = "message ";
@@ -1001,7 +1055,7 @@
         containerDiv.appendChild(msgDiv);
         containerDiv._discordMessageData = data;
         containerDiv._discordMessageElement = msgDiv;
-        if (data.id) addDiscordReplyButton(containerDiv, data, isMe);
+        if (data.id && currentTarget !== 'announcements') addDiscordReplyButton(containerDiv, data, isMe);
         // if (!data.is_deleted) renderMessageReactions(containerDiv, data, socket);
         chatWrapper.appendChild(containerDiv);
         chatWrapper.scrollTop = chatWrapper.scrollHeight;
@@ -1046,7 +1100,7 @@
       function sendMessage() {
         var input = document.getElementById("content");
         var text = input.value.trim();
-        if (!text || !socket || socket.readyState !== WebSocket.OPEN) return;
+        if (!text || currentTarget === 'announcements' || !socket || socket.readyState !== WebSocket.OPEN) return;
 
         log("Sending message:", text);
         var clientMessageId = Date.now().toString(36) + Math.random().toString(36).slice(2);
@@ -1058,6 +1112,7 @@
         socket.send(
           JSON.stringify({
             type: "discord_message",
+            channel: currentTarget,
             content: text,
             client_message_id: clientMessageId,
             reply_to_id: replyTarget ? replyTarget.id : null,
@@ -1169,11 +1224,12 @@
         var replyButton = document.createElement('button');
         replyButton.type = 'button';
         replyButton.className = 'paper-btn message-reply-button';
-        replyButton.textContent = 'REPLY';
-        replyButton.style.float = isMe ? 'right' : 'left';
+        replyButton.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" style="vertical-align:middle" aria-hidden="true" focusable="false"><path d="M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z"/></svg>';
+        replyButton.title = 'Reply';
+        replyButton.setAttribute('aria-label', 'Reply');
         replyButton.onclick = function () { setDiscordReplyTarget(data); };
         container._discordReplyButton = replyButton;
-        container.appendChild(replyButton);
+        (container._discordMessageElement || container).appendChild(replyButton);
       }
 
       function markDiscordMessageSent(result) {
@@ -1400,8 +1456,10 @@
           if (xhr.readyState === 4) {
             var res = JSON.parse(xhr.responseText);
             if (xhr.status === 200 && res.success) {
-              await unAlert("Password updated!");
-              closeInfoModal();
+              localStorage.setItem("token", res.token);
+              token = res.token;
+              window.location.reload();
+              return;
             } else await unAlert(res.error || "Failed to update password.");
           }
         };
