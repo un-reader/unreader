@@ -20,7 +20,7 @@ go to: https://unreader-2lz0.onrender.com, https://unreader.netlify.app (Broken,
 - **Profile Picture Editor**: Draw or import custom profile pictures with a built-in editor.
 - **Message Backgrounds**: Pick a greyscale pattern (dots, graph, ruled, stripes, checkerboard, crosshatch, confetti) for your own message bubbles, and switch everyone else's off with one setting if you want plain paper.
 - **ROT13 Encrypter**: A tiny e-ink-friendly encoder that rotates letters 13 places, with live output and a copy button.
-- **Screensaver (prototype)**: Leave the Kindle on and it becomes a clock, the local weather and a quote that changes every hour. No animation, one repaint a minute. Prototype: built and tested in a desktop browser, not yet on real Kindle hardware — expect rough edges.
+- **Screensaver (prototype)**: Leave the Kindle on and it becomes your display — 13 widgets (clock, weather, quote, moon, calendar, countdown, to-do, world clock, sunrise/sunset, latest commit, notes, pictures), your own pattern or picture backgrounds, and setups you can publish for other people to apply. No animation; repaints only when the text changes. Prototype: tested in a desktop browser, not yet on real Kindle hardware — expect rough edges.
 - **Portal-Inspired 2D Platformer**: A mini-game that runs directly in the browser, complete with physics and level progression. (`portal-2d` table, `/api/portal2d/*`)
 
 ---

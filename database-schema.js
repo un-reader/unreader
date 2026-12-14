@@ -108,6 +108,20 @@ CREATE TABLE IF NOT EXISTS pet_pack_installs (
 CREATE INDEX IF NOT EXISTS pet_pack_installs_root_idx ON pet_pack_installs (pack_root_id);
 DELETE FROM pet_pack_installs i
  WHERE NOT EXISTS (SELECT 1 FROM pet_packs p WHERE p.id = i.pack_root_id);
+CREATE TABLE IF NOT EXISTS screensaver_setups (
+  id SERIAL PRIMARY KEY,
+  owner_username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+  name VARCHAR(80) NOT NULL DEFAULT 'My screensaver',
+  description VARCHAR(240) NOT NULL DEFAULT '',
+  data TEXT NOT NULL,
+  published BOOLEAN NOT NULL DEFAULT false,
+  source_id INTEGER,
+  uses INTEGER NOT NULL DEFAULT 0,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS screensaver_setups_owner_idx ON screensaver_setups (owner_username, published, updated_at DESC);
+CREATE INDEX IF NOT EXISTS screensaver_setups_gallery_idx ON screensaver_setups (published, uses DESC, updated_at DESC);
 UPDATE pet_pack_installs i SET version_id = i.pack_root_id
  WHERE NOT EXISTS (SELECT 1 FROM pet_packs p WHERE p.id = i.version_id)
    AND EXISTS (SELECT 1 FROM pet_packs p WHERE p.id = i.pack_root_id);

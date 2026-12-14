@@ -4491,6 +4491,378 @@ app.get('/api/weather', async (req, res) => {
   }
 });
 
+// --- Customizable screensaver setups ----------------------------------------
+// A setup is JSON: a background (whitelisted pattern id, or an image reference)
+// plus an ordered list of widgets from a fixed type allowlist. Like message
+// backgrounds, nothing a user saves is ever trusted as-is: every field is
+// re-normalised here into known keys, enum values and length caps, so a profile
+// can never inject markup, CSS or a 50 MB data blob into someone else's screen.
+// Publishing stores a snapshot copy with personal widget contents (notes, to-dos,
+// countdowns) emptied, so applying a stranger's setup never inherits their list.
+const SCREENSAVER_WIDGET_LIMIT = 16;
+const SCREENSAVER_PUBLISH_LIMIT = 25;
+const SCREENSAVER_IMAGE_MAX_CHARS = 350000;
+const SCREENSAVER_SETUP_MAX_CHARS = 900000;
+const SCREENSAVER_WIDGET_TYPES = [
+  'clock', 'date', 'weather', 'quote', 'moon', 'calendar', 'countdown',
+  'note', 'todo', 'worldclock', 'sun', 'commits', 'image',
+];
+const SCREENSAVER_QUOTE_CATEGORIES = ['all', 'reading', 'code', 'calm', 'unreader'];
+const SCREENSAVER_WORLD_OFFSETS = [
+  -720, -660, -600, -540, -480, -420, -360, -300, -240, -180, -120, -60, 0,
+  60, 120, 180, 240, 300, 330, 360, 420, 480, 540, 600, 660, 720, 780, 840,
+];
+
+function screensaverText(value, max) {
+  if (typeof value !== 'string') return '';
+  return sanitize(value).slice(0, max);
+}
+
+function screensaverEnum(value, allowed, fallback) {
+  const v = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return allowed.includes(v) ? v : fallback;
+}
+
+function screensaverImageRef(value) {
+  if (typeof value !== 'string') return '';
+  const v = value.trim();
+  if (/^data:image\/(png|jpeg);base64,[a-z0-9+/=\s]+$/i.test(v)) {
+    const cleaned = v.replace(/\s+/g, '');
+    return cleaned.length <= SCREENSAVER_IMAGE_MAX_CHARS ? cleaned : '';
+  }
+  // Hotlinked backgrounds must be https: the deployed site is https, and an
+  // http image would be blocked as mixed content on a real Kindle anyway.
+  if (/^https:\/\/[^\s"'<>]{1,490}$/i.test(v)) return v;
+  return '';
+}
+
+function screensaverWidgetSettings(type, raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  switch (type) {
+    case 'clock':
+      return { format: screensaverEnum(src.format, ['12', '24'], '12') };
+    case 'date':
+      return { style: screensaverEnum(src.style, ['long', 'short', 'weekday'], 'long') };
+    case 'weather':
+      return {
+        city: screensaverText(src.city, 64),
+        unit: screensaverEnum(src.unit, ['global', 'c', 'f'], 'global'),
+      };
+    case 'quote':
+      return { category: screensaverEnum(src.category, SCREENSAVER_QUOTE_CATEGORIES, 'all') };
+    case 'countdown': {
+      let date = screensaverText(src.date, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        const parts = date.split('-').map(Number);
+        const parsed = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+        if (
+          parsed.getUTCFullYear() !== parts[0] ||
+          parsed.getUTCMonth() !== parts[1] - 1 ||
+          parsed.getUTCDate() !== parts[2]
+        ) date = '';
+      } else {
+        date = '';
+      }
+      return { label: screensaverText(src.label, 40) || 'COUNTDOWN', date };
+    }
+    case 'note':
+      return { title: screensaverText(src.title, 40), text: screensaverText(src.text, 600) };
+    case 'todo': {
+      const items = [];
+      if (Array.isArray(src.items)) {
+        for (const item of src.items.slice(0, 10)) {
+          if (!item || typeof item !== 'object') continue;
+          const t = screensaverText(item.t, 80);
+          if (t) items.push({ t, done: item.done === true });
+        }
+      }
+      return { items };
+    }
+    case 'worldclock': {
+      const offset = Number(src.offset);
+      return {
+        label: screensaverText(src.label, 40) || 'WORLD CLOCK',
+        offset: SCREENSAVER_WORLD_OFFSETS.includes(offset) ? offset : 0,
+      };
+    }
+    case 'sun':
+      return { city: screensaverText(src.city, 64) };
+    case 'image':
+      return { image: screensaverImageRef(src.image) };
+    default: // moon, calendar, commits take no settings
+      return {};
+  }
+}
+
+function normalizeScreensaverWidget(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const type = typeof raw.type === 'string' ? raw.type.trim().toLowerCase() : '';
+  if (!SCREENSAVER_WIDGET_TYPES.includes(type)) return null;
+  return {
+    id: typeof raw.id === 'string' && /^[a-zA-Z0-9_-]{1,40}$/.test(raw.id)
+      ? raw.id
+      : randomUUID().slice(0, 12),
+    type,
+    size: screensaverEnum(raw.size, ['s', 'm', 'l'], 'm'),
+    settings: screensaverWidgetSettings(type, raw.settings),
+  };
+}
+
+function normalizeScreensaverSetup(raw, options = {}) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (raw.widgets !== undefined && !Array.isArray(raw.widgets)) return null;
+  const rawWidgets = Array.isArray(raw.widgets) ? raw.widgets : [];
+  if (rawWidgets.length > SCREENSAVER_WIDGET_LIMIT) return null;
+
+  const widgets = [];
+  for (const rawWidget of rawWidgets) {
+    const widget = normalizeScreensaverWidget(rawWidget);
+    if (widget) widgets.push(widget);
+  }
+
+  const bgRaw = raw.background && typeof raw.background === 'object' ? raw.background : {};
+  const bgType = screensaverEnum(bgRaw.type, ['none', 'pattern', 'image'], 'none');
+  let background = {
+    type: 'none',
+    pattern: 'none',
+    image: '',
+    ink: screensaverEnum(bgRaw.ink, ['auto', 'black', 'white'], 'auto'),
+  };
+  if (bgType === 'pattern') {
+    const pattern = normalizeMessageBackground(bgRaw.pattern);
+    if (pattern && pattern !== 'none') background = { ...background, type: 'pattern', pattern };
+  }
+  if (bgType === 'image') {
+    const image = screensaverImageRef(bgRaw.image);
+    if (image) background = { ...background, type: 'image', image };
+  }
+
+  const globalsRaw = raw.globals && typeof raw.globals === 'object' ? raw.globals : {};
+  const setup = {
+    version: 1,
+    background,
+    globals: {
+      night: screensaverEnum(globalsRaw.night, ['auto', 'on', 'off'], 'auto'),
+      unit: screensaverEnum(globalsRaw.unit, ['c', 'f'], 'c'),
+    },
+    widgets,
+  };
+
+  if (options.stripPersonal) {
+    for (const widget of setup.widgets) {
+      if (widget.type === 'todo') widget.settings = { items: [] };
+      if (widget.type === 'note') widget.settings = { title: '', text: '' };
+      if (widget.type === 'countdown') widget.settings = { label: 'COUNTDOWN', date: '' };
+    }
+  }
+
+  if (JSON.stringify(setup).length > SCREENSAVER_SETUP_MAX_CHARS) return null;
+  return setup;
+}
+
+function screensaverSetupShape(row) {
+  if (!row) return null;
+  let data = null;
+  try {
+    data = JSON.parse(row.data);
+  } catch (err) {
+    data = null;
+  }
+  if (!data) data = normalizeScreensaverSetup({ widgets: [] });
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description || '',
+    owner: row.owner_username,
+    published: row.published === true,
+    uses: Number(row.uses || 0),
+    created_at: Number(row.created_at),
+    updated_at: Number(row.updated_at),
+    data,
+  };
+}
+
+async function findMyScreensaverSetup(username) {
+  const result = await db.query(
+    'SELECT * FROM screensaver_setups WHERE owner_username = $1 AND published = false ORDER BY updated_at DESC LIMIT 1;',
+    [username],
+  );
+  return result.rows[0] || null;
+}
+
+async function saveMyScreensaverSetup(username, name, data) {
+  const now = Date.now();
+  const existing = await findMyScreensaverSetup(username);
+  if (existing) {
+    const result = await db.query(
+      'UPDATE screensaver_setups SET name = $2, data = $3, updated_at = $4 WHERE id = $1 RETURNING *;',
+      [existing.id, name, JSON.stringify(data), now],
+    );
+    return result.rows[0];
+  }
+  const result = await db.query(
+    'INSERT INTO screensaver_setups (owner_username, name, description, data, published, source_id, uses, created_at, updated_at) VALUES ($1, $2, $3, $4, false, NULL, 0, $5, $5) RETURNING *;',
+    [username, name, '', JSON.stringify(data), now],
+  );
+  return result.rows[0];
+}
+
+app.get('/api/screensaver/mine', authenticateToken, async (req, res) => {
+  try {
+    const row = await findMyScreensaverSetup(req.user.username);
+    res.json({ setup: screensaverSetupShape(row) });
+  } catch (err) {
+    log('Screensaver mine read failed:', err.message);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+app.put('/api/screensaver/mine', authenticateToken, async (req, res) => {
+  const body = req.body || {};
+  const data = normalizeScreensaverSetup(body.data);
+  if (!data) {
+    return res.status(400).json({ error: 'That setup could not be read. Keep it under 16 widgets and use a smaller background image.' });
+  }
+  try {
+    const existing = await findMyScreensaverSetup(req.user.username);
+    const name = screensaverText(body.name, 80) || (existing && existing.name) || 'My screensaver';
+    const row = await saveMyScreensaverSetup(req.user.username, name, data);
+    res.json({ setup: screensaverSetupShape(row) });
+  } catch (err) {
+    log('Screensaver save failed:', err.message);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+app.post('/api/screensaver/publish', authenticateToken, async (req, res) => {
+  const body = req.body || {};
+  try {
+    let data = normalizeScreensaverSetup(body.data, { stripPersonal: true });
+    let sourceId = null;
+    if (!data) {
+      const mine = await findMyScreensaverSetup(req.user.username);
+      if (!mine) {
+        return res.status(404).json({ error: 'Save a setup first, then publish it.' });
+      }
+      data = normalizeScreensaverSetup(JSON.parse(mine.data), { stripPersonal: true });
+      sourceId = mine.id;
+    }
+    if (!data) {
+      return res.status(400).json({ error: 'That setup could not be read. Keep it under 16 widgets and use a smaller background image.' });
+    }
+    const counted = await db.query(
+      'SELECT COUNT(*) AS total FROM screensaver_setups WHERE owner_username = $1 AND published = true;',
+      [req.user.username],
+    );
+    if (Number(counted.rows[0].total) >= SCREENSAVER_PUBLISH_LIMIT) {
+      return res.status(429).json({ error: 'You already have 25 published setups. Delete one to publish another.' });
+    }
+    const now = Date.now();
+    const inserted = await db.query(
+      'INSERT INTO screensaver_setups (owner_username, name, description, data, published, source_id, uses, created_at, updated_at) VALUES ($1, $2, $3, $4, true, $5, 0, $6, $6) RETURNING *;',
+      [
+        req.user.username,
+        screensaverText(body.name, 80) || 'Untitled setup',
+        screensaverText(body.description, 240),
+        JSON.stringify(data),
+        sourceId,
+        now,
+      ],
+    );
+    res.status(201).json({ setup: screensaverSetupShape(inserted.rows[0]) });
+  } catch (err) {
+    log('Screensaver publish failed:', err.message);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+app.get('/api/screensaver/gallery', authenticateToken, async (req, res) => {
+  const q = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 100) : '';
+  const page = Math.max(1, Math.floor(Number(req.query.page)) || 1);
+  const limit = Math.min(50, Math.max(1, Math.floor(Number(req.query.limit)) || 20));
+  const filters = ['published = true'];
+  const params = [];
+  if (q) {
+    params.push('%' + q.replace(/[%_\\]/g, '\\$&') + '%');
+    filters.push('(name ILIKE $1 OR description ILIKE $1 OR owner_username ILIKE $1)');
+  }
+  const where = filters.join(' AND ');
+  try {
+    const counted = await db.query('SELECT COUNT(*) AS total FROM screensaver_setups WHERE ' + where + ';', params);
+    params.push(limit, (page - 1) * limit);
+    const listed = await db.query(
+      'SELECT * FROM screensaver_setups WHERE ' + where + ' ORDER BY uses DESC, updated_at DESC LIMIT $' + (params.length - 1) + ' OFFSET $' + params.length + ';',
+      params,
+    );
+    const setups = listed.rows.map((row) => {
+      const shape = screensaverSetupShape(row);
+      return {
+        id: shape.id,
+        name: shape.name,
+        description: shape.description,
+        owner: shape.owner,
+        uses: shape.uses,
+        created_at: shape.created_at,
+        updated_at: shape.updated_at,
+        widget_count: Array.isArray(shape.data.widgets) ? shape.data.widgets.length : 0,
+        background_type: shape.data.background ? shape.data.background.type : 'none',
+      };
+    });
+    res.json({ setups, total: Number(counted.rows[0].total), page, limit });
+  } catch (err) {
+    log('Screensaver gallery read failed:', err.message);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+app.get('/api/screensaver/gallery/:id', authenticateToken, async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) return res.status(404).json({ error: 'No published setup with that id.' });
+  try {
+    const result = await db.query('SELECT * FROM screensaver_setups WHERE id = $1 AND published = true;', [id]);
+    if (!result.rows[0]) return res.status(404).json({ error: 'No published setup with that id.' });
+    res.json({ setup: screensaverSetupShape(result.rows[0]) });
+  } catch (err) {
+    log('Screensaver gallery item read failed:', err.message);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+app.post('/api/screensaver/gallery/:id/apply', authenticateToken, async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) return res.status(404).json({ error: 'No published setup with that id.' });
+  try {
+    const result = await db.query('SELECT * FROM screensaver_setups WHERE id = $1 AND published = true;', [id]);
+    const source = result.rows[0];
+    if (!source) return res.status(404).json({ error: 'No published setup with that id.' });
+    const data = normalizeScreensaverSetup(JSON.parse(source.data), { stripPersonal: true });
+    if (!data) return res.status(400).json({ error: 'That setup could not be read.' });
+    const name = (source.name + ' (copy)').slice(0, 80);
+    await db.query('UPDATE screensaver_setups SET uses = uses + 1 WHERE id = $1;', [id]);
+    const row = await saveMyScreensaverSetup(req.user.username, name, data);
+    res.json({ setup: screensaverSetupShape(row) });
+  } catch (err) {
+    log('Screensaver apply failed:', err.message);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
+app.delete('/api/screensaver/gallery/:id', authenticateToken, async (req, res) => {
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id)) return res.status(404).json({ error: 'No published setup with that id.' });
+  try {
+    const deleted = await db.query(
+      'DELETE FROM screensaver_setups WHERE id = $1 AND owner_username = $2 AND published = true;',
+      [id, req.user.username],
+    );
+    if (!deleted.rowCount) return res.status(404).json({ error: 'No published setup with that id.' });
+    res.json({ success: true });
+  } catch (err) {
+    log('Screensaver gallery delete failed:', err.message);
+    res.status(500).json({ error: 'Server error.' });
+  }
+});
+
 let wikipediaIndex = null
 app.get('/api/wikipedia/:page', async (req, res) => {
   let name = req.params.page
