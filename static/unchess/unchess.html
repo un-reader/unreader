@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>un-chess</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f4f4f4;
+      --ink: #000000;
+      --muted: #333333;
+      --line: #000000;
+      --sq-light: #ffffff;
+      --sq-dark: #bdbdbd;
+      --sq-selected: #8a8a8a;
+      --sq-last: #dcdcdc;
+      --hint-dot: #000000;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px;
+      gap: 14px;
+    }
+
+    header {
+      text-align: center;
+      border-bottom: 2px solid var(--line);
+      padding-bottom: 8px;
+      width: 100%;
+      max-width: 960px;
+    }
+
+    header h1 {
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+    }
+
+    header p {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: flex-start;
+      gap: 18px;
+      width: 100%;
+      max-width: 960px;
+    }
+
+    .board-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      width: min(92vw, 464px);
+      height: min(92vw, 464px);
+      border: 3px solid var(--line);
+      background: var(--bg);
+      user-select: none;
+    }
+
+    .square {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(28px, 7vw, 42px);
+      cursor: pointer;
+    }
+
+    .square.light {
+      background: var(--sq-light);
+    }
+
+    .square.dark {
+      background: var(--sq-dark);
+    }
+
+    .square.last-move {
+      background: var(--sq-last);
+    }
+
+    .square.selected {
+      background: var(--sq-selected);
+      outline: 3px solid var(--ink);
+      outline-offset: -3px;
+    }
+
+    .square.hint::after {
+      content: "";
+      position: absolute;
+      width: 30%;
+      height: 30%;
+      border-radius: 50%;
+      background: var(--hint-dot);
+      border: 2px solid var(--bg);
+      z-index: 3;
+    }
+
+    .piece {
+      position: relative;
+      z-index: 2;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .piece.white {
+      color: #ffffff;
+      -webkit-text-stroke: 1.6px #000000;
+      text-shadow:
+        -1px -1px 0 #000,
+         1px -1px 0 #000,
+        -1px  1px 0 #000,
+         1px  1px 0 #000;
+    }
+
+    .piece.black {
+      color: #000000;
+    }
+
+    .coord {
+      position: absolute;
+      font-size: 10px;
+      font-weight: 800;
+      color: #000000;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    .coord.rank {
+      top: 2px;
+      left: 3px;
+    }
+
+    .coord.file {
+      bottom: 1px;
+      right: 3px;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 2px solid var(--line);
+      padding: 14px;
+      width: min(92vw, 390px);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    label {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    input, select, button {
+      background: var(--bg);
+      color: var(--ink);
+      border: 2px solid var(--line);
+      padding: 9px 10px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      border-radius: 0;
+    }
+
+    input:focus, select:focus {
+      outline: 3px solid var(--ink);
+      outline-offset: -3px;
+    }
+
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 800;
+      min-height: 42px;
+    }
+
+    button.primary {
+      background: var(--ink);
+      color: var(--bg);
+      border: 2px solid var(--ink);
+    }
+
+    button.secondary {
+      background: var(--bg);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+    }
+
+    .status-box {
+      background: var(--bg);
+      border: 2px solid var(--line);
+      border-left: 6px solid var(--ink);
+      padding: 9px 10px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      min-height: 42px;
+      display: flex;
+      align-items: center;
+    }
+
+    .log-box {
+      background: var(--bg);
+      border: 2px solid var(--line);
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      min-height: 52px;
+      max-height: 110px;
+      overflow-y: auto;
+      line-height: 1.35;
+    }
+
+    .pgn-box {
+      background: var(--bg);
+      border: 2px solid var(--line);
+      padding: 8px 10px;
+      font-family: monospace;
+      font-size: 0.8rem;
+      height: 96px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>un-chess</h1>
+    <p>Pick your bot at the start, set ELO (max 3200), and tap squares to play.</p>
+  </header>
+
+  <div class="container">
+    <div class="board-box">
+      <div id="board" class="board"></div>
+    </div>
+
+    <div class="panel">
+      <div class="field">
+        <label for="botChoice">Choose bot at start</label>
+        <select id="botChoice">
+          <option value="chatgpt">ChatGPT</option>
+          <option value="qwen">Qwen</option>
+        </select>
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="eloInput">Bot ELO (max 3200)</label>
+          <input type="number" id="eloInput" min="100" max="3200" step="50" value="1800" />
+        </div>
+
+        <div class="field">
+          <label for="playerColor">Your side</label>
+          <select id="playerColor">
+            <option value="w">White (You move first)</option>
+            <option value="b">Black (Bot moves first)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row-2">
+        <button class="primary" id="startBtn">Start / New Game</button>
+        <button class="secondary" id="undoBtn">Undo Move</button>
+      </div>
+
+      <div class="status-box" id="statusBox">Pick a bot and ELO (max 3200), then tap Start.</div>
+
+      <div class="field">
+        <label>Bot note &amp; move log:</label>
+        <div class="log-box" id="logBox">Ready for high-contrast Kindle E-Ink play.</div>
+      </div>
+
+      <div class="field">
+        <label>PGN record:</label>
+        <div class="pgn-box" id="pgnBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY_PARTS = [
+      "Z3NrX0hkN1F1eGR1ZUlwU1djc05QdWZh",
+      "V0dkeWIzRlkzOFZ3MVZiNE5xcGluVXRS",
+      "Z3FSREZuUEs="
+    ];
+
+    function getDecodedApiKey() {
+      const joined = KEY_PARTS.join("").replace(/\s+/g, "");
+      if (!joined) return "";
+      try {
+        return atob(joined).trim();
+      } catch (e) {
+        return "";
+      }
+    }
+
+    const BOT_CONFIG = {
+      chatgpt: {
+        name: "ChatGPT",
+        model: "openai/gpt-oss-120b"
+      },
+      qwen: {
+        name: "Qwen",
+        model: "qwen/qwen3.8-27b"
+      }
+    };
+
+    const PIECES = {
+      wP: "♙", wN: "♘", wB: "♗", wR: "♖", wQ: "♕", wK: "♔",
+      bP: "♟", bN: "♞", bB: "♝", bR: "♜", bQ: "♛", bK: "♚"
+    };
+
+    const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    const RANKS = ["8", "7", "6", "5", "4", "3", "2", "1"];
+
+    let game = new Chess();
+    let playerColor = "w";
+    let selectedSquare = null;
+    let legalTargets = [];
+    let lastMove = null;
+    let aiBusy = false;
+    let matchId = 0;
+
+    const boardEl = document.getElementById("board");
+    const botChoiceEl = document.getElementById("botChoice");
+    const eloInputEl = document.getElementById("eloInput");
+    const playerColorEl = document.getElementById("playerColor");
+    const statusBoxEl = document.getElementById("statusBox");
+    const logBoxEl = document.getElementById("logBox");
+    const pgnBoxEl = document.getElementById("pgnBox");
+
+    function getClampedElo() {
+      let val = parseInt(eloInputEl.value, 10);
+      if (Number.isNaN(val)) val = 1800;
+      if (val < 100) val = 100;
+      if (val > 3200) val = 3200;
+      eloInputEl.value = String(val);
+      return val;
+    }
+
+    eloInputEl.addEventListener("change", getClampedElo);
+
+    function eloToTemperature(elo) {
+      const normalized = Math.max(0, Math.min(1, (elo - 100) / (3200 - 100)));
+      return Number((1.15 - normalized * 1.0).toFixed(2));
+    }
+
+    function getSelectedBot() {
+      return BOT_CONFIG[botChoiceEl.value] || BOT_CONFIG.chatgpt;
+    }
+
+    function renderBoard() {
+      boardEl.innerHTML = "";
+      const ranksOrder = playerColor === "w" ? RANKS : [...RANKS].reverse();
+      const filesOrder = playerColor === "w" ? FILES : [...FILES].reverse();
+
+      ranksOrder.forEach((rank, rIdx) => {
+        filesOrder.forEach((file, fIdx) => {
+          const sq = file + rank;
+          const fileIndex = FILES.indexOf(file);
+          const rankIndex = RANKS.indexOf(rank);
+          const isLight = (fileIndex + rankIndex) % 2 === 0;
+
+          const cell = document.createElement("div");
+          cell.className = `square ${isLight ? "light" : "dark"}`;
+
+          if (lastMove && (lastMove.from === sq || lastMove.to === sq)) {
+            cell.classList.add("last-move");
+          }
+          if (selectedSquare === sq) {
+            cell.classList.add("selected");
+          }
+          if (legalTargets.includes(sq)) {
+            cell.classList.add("hint");
+          }
+
+          if (fIdx === 0) {
+            const rankSpan = document.createElement("span");
+            rankSpan.className = "coord rank";
+            rankSpan.textContent = rank;
+            cell.appendChild(rankSpan);
+          }
+          if (rIdx === 7) {
+            const fileSpan = document.createElement("span");
+            fileSpan.className = "coord file";
+            fileSpan.textContent = file;
+            cell.appendChild(fileSpan);
+          }
+
+          const piece = game.get(sq);
+          if (piece) {
+            const pSpan = document.createElement("span");
+            pSpan.className = `piece ${piece.color === "w" ? "white" : "black"}`;
+            pSpan.textContent = PIECES[piece.color + piece.type.toUpperCase()];
+            cell.appendChild(pSpan);
+          }
+
+          cell.addEventListener("click", () => onSquareClick(sq));
+          boardEl.appendChild(cell);
+        });
+      });
+
+      pgnBoxEl.textContent = game.pgn() || "(no moves yet)";
+      pgnBoxEl.scrollTop = pgnBoxEl.scrollHeight;
+    }
+
+    function updateStatus() {
+      if (game.in_checkmate()) {
+        const winner = game.turn() === "w" ? "Black" : "White";
+        statusBoxEl.textContent = `CHECKMATE! ${winner} wins.`;
+        return;
+      }
+      if (game.in_draw()) {
+        statusBoxEl.textContent = "DRAW!";
+        return;
+      }
+      const checkSuffix = game.in_check() ? " — CHECK!" : "";
+      if (game.turn() === playerColor) {
+        statusBoxEl.textContent = `Your turn${checkSuffix}`;
+      } else {
+        const bot = getSelectedBot();
+        const elo = getClampedElo();
+        statusBoxEl.textContent = `${bot.name} (${elo} ELO) thinking...${checkSuffix}`;
+      }
+    }
+
+    function onSquareClick(sq) {
+      if (aiBusy || game.game_over() || game.turn() !== playerColor) return;
+
+      if (selectedSquare && legalTargets.includes(sq)) {
+        const move = game.move({
+          from: selectedSquare,
+          to: sq,
+          promotion: "q"
+        });
+        if (move) {
+          lastMove = { from: move.from, to: move.to };
+          selectedSquare = null;
+          legalTargets = [];
+          renderBoard();
+          updateStatus();
+          if (!game.game_over()) {
+            requestBotMove(matchId);
+          }
+          return;
+        }
+      }
+
+      const piece = game.get(sq);
+      if (piece && piece.color === playerColor) {
+        selectedSquare = sq;
+        legalTargets = game.moves({ square: sq, verbose: true }).map(m => m.to);
+      } else {
+        selectedSquare = null;
+        legalTargets = [];
+      }
+      renderBoard();
+    }
+
+    async function requestBotMove(currentMatchId) {
+      if (currentMatchId !== matchId || game.game_over() || aiBusy) return;
+
+      const apiKey = getDecodedApiKey();
+      if (!apiKey) {
+        statusBoxEl.textContent = "Invalid or missing API key inside <script>.";
+        return;
+      }
+
+      const bot = getSelectedBot();
+      const elo = getClampedElo();
+      const temp = eloToTemperature(elo);
+      const sideName = game.turn() === "w" ? "White" : "Black";
+      const legalMoves = game.moves();
+
+      aiBusy = true;
+      updateStatus();
+
+      let badMoves = [];
+
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        if (currentMatchId !== matchId) {
+          aiBusy = false;
+          return;
+        }
+
+        const retryWarning = badMoves.length > 0
+          ? `\nPrevious illegal move(s): ${badMoves.join(", ")}. Pick ONLY from legal moves.`
+          : "";
+
+        const prompt = `Play chess as ${sideName} at approximately ${elo} ELO strength (scale up to 3200 max ELO).
+FEN: ${game.fen()}
+PGN: ${game.pgn() || "start"}
+Legal moves: ${legalMoves.join(", ")}${retryWarning}
+
+Return ONLY JSON:
+{"move": "SAN_from_legal_moves", "note": "short English comment max 10 words"}`;
+
+        try {
+          const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${apiKey}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+              model: bot.model,
+              messages: [
+                { role: "system", content: "Output strict valid JSON only." },
+                { role: "user", content: prompt }
+              ],
+              temperature: temp,
+              response_format: { type: "json_object" }
+            })
+          });
+
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error(errJson.error?.message || `HTTP ${res.status}`);
+          }
+
+          const data = await res.json();
+          const parsed = JSON.parse(data.choices[0].message.content);
+          const candidate = (parsed.move || "").trim();
+          const applied = game.move(candidate);
+
+          if (applied) {
+            if (currentMatchId !== matchId) {
+              aiBusy = false;
+              return;
+            }
+            lastMove = { from: applied.from, to: applied.to };
+            logBoxEl.textContent = `[${bot.name} | ${elo} ELO] played ${applied.san}: ${parsed.note || "Your move."}`;
+            aiBusy = false;
+            renderBoard();
+            updateStatus();
+            return;
+          } else {
+            badMoves.push(candidate);
+            logBoxEl.textContent = `Attempt ${attempt}/3: illegal move "${candidate}", retrying...`;
+          }
+        } catch (err) {
+          aiBusy = false;
+          statusBoxEl.textContent = `Error: ${err.message}`;
+          logBoxEl.textContent = err.message;
+          return;
+        }
+      }
+
+      const fallbackMove = legalMoves[Math.floor(Math.random() * legalMoves.length)];
+      const fb = game.move(fallbackMove);
+      lastMove = { from: fb.from, to: fb.to };
+      logBoxEl.textContent = `Bot blundered 3x, forced legal move: ${fb.san}`;
+      aiBusy = false;
+      renderBoard();
+      updateStatus();
+    }
+
+    function startMatch() {
+      matchId += 1;
+      const activeId = matchId;
+      const bot = getSelectedBot();
+      const elo = getClampedElo();
+      playerColor = playerColorEl.value;
+      game = new Chess();
+      selectedSquare = null;
+      legalTargets = [];
+      lastMove = null;
+      aiBusy = false;
+
+      logBoxEl.textContent = `Match started: ${bot.name} (${elo}/3200 ELO). Good luck!`;
+      renderBoard();
+      updateStatus();
+
+      if (playerColor === "b") {
+        requestBotMove(activeId);
+      }
+    }
+
+    document.getElementById("startBtn").addEventListener("click", startMatch);
+
+    document.getElementById("undoBtn").addEventListener("click", () => {
+      if (aiBusy) return;
+      game.undo();
+      game.undo();
+      selectedSquare = null;
+      legalTargets = [];
+      lastMove = null;
+      renderBoard();
+      updateStatus();
+    });
+
+    renderBoard();
+  </script>
+</body>
+</html>
