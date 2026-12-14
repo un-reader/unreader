@@ -4085,6 +4085,199 @@ app.delete('/api/suggestions/:id', authenticateToken, async (req, res) => {
   }
 });
 
+// --- Screensaver weather proxy ----------------------------------------------
+// `static/screensaver/screensaver.html` sits on a Kindle for hours and repaints
+// only when the text on screen changes, so it asks this route instead of calling
+// Open-Meteo itself: old Kindle WebKit is unreliable with a second TLS host, and
+// one server-side answer per city per 10 minutes keeps the display cheap. The
+// upstream host is fixed (no user URL, so no SSRF surface) and no key is needed.
+const WEATHER_CACHE_TTL_MS = 10 * 60 * 1000;
+const WEATHER_CACHE_MAX_CITIES = 200;
+const WEATHER_UPSTREAM_TIMEOUT_MS = 8000;
+const WEATHER_IP_WINDOW_MS = 60 * 60 * 1000;
+const WEATHER_IP_MAX_REQUESTS = 120;
+const weatherCache = new Map();
+const weatherInflight = new Map();
+const weatherIpHits = new Map();
+
+const WEATHER_CODES = {
+  0: ['CLEAR SKY', 'sun'],
+  1: ['MAINLY CLEAR', 'sun'],
+  2: ['PARTLY CLOUDY', 'partly'],
+  3: ['OVERCAST', 'cloud'],
+  45: ['FOG', 'fog'],
+  48: ['FREEZING FOG', 'fog'],
+  51: ['LIGHT DRIZZLE', 'drizzle'],
+  53: ['DRIZZLE', 'drizzle'],
+  55: ['HEAVY DRIZZLE', 'drizzle'],
+  56: ['FREEZING DRIZZLE', 'drizzle'],
+  57: ['FREEZING DRIZZLE', 'drizzle'],
+  61: ['LIGHT RAIN', 'rain'],
+  63: ['RAIN', 'rain'],
+  65: ['HEAVY RAIN', 'rain'],
+  66: ['FREEZING RAIN', 'rain'],
+  67: ['FREEZING RAIN', 'rain'],
+  71: ['LIGHT SNOW', 'snow'],
+  73: ['SNOW', 'snow'],
+  75: ['HEAVY SNOW', 'snow'],
+  77: ['SNOW GRAINS', 'snow'],
+  80: ['RAIN SHOWERS', 'rain'],
+  81: ['RAIN SHOWERS', 'rain'],
+  82: ['VIOLENT SHOWERS', 'rain'],
+  85: ['SNOW SHOWERS', 'snow'],
+  86: ['SNOW SHOWERS', 'snow'],
+  95: ['THUNDERSTORM', 'storm'],
+  96: ['THUNDERSTORM, HAIL', 'storm'],
+  99: ['THUNDERSTORM, HAIL', 'storm'],
+};
+
+function describeWeather(code) {
+  return WEATHER_CODES[Number(code)] || ['UNKNOWN SKY', 'cloud'];
+}
+
+function weatherIpAllowed(ip) {
+  const key = String(ip || 'unknown');
+  const now = Date.now();
+  const entry = weatherIpHits.get(key);
+  if (!entry || now - entry.start >= WEATHER_IP_WINDOW_MS) {
+    // Prune before growing: the map must not become a slow memory leak on a
+    // process that is expected to stay up for weeks.
+    if (weatherIpHits.size > 5000) {
+      for (const [hitIp, hit] of weatherIpHits) {
+        if (now - hit.start >= WEATHER_IP_WINDOW_MS) weatherIpHits.delete(hitIp);
+      }
+    }
+    weatherIpHits.set(key, { start: now, count: 1 });
+    return true;
+  }
+  if (entry.count >= WEATHER_IP_MAX_REQUESTS) return false;
+  entry.count += 1;
+  return true;
+}
+
+function rememberWeather(cityKey, payload) {
+  weatherCache.delete(cityKey);
+  weatherCache.set(cityKey, { at: Date.now(), payload });
+  while (weatherCache.size > WEATHER_CACHE_MAX_CITIES) {
+    weatherCache.delete(weatherCache.keys().next().value);
+  }
+}
+
+async function fetchWeatherJson(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WEATHER_UPSTREAM_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        accept: 'application/json',
+        'user-agent': 'unreader-screensaver/1.0',
+      },
+    });
+    if (!response.ok) throw new Error(`Open-Meteo answered ${response.status}`);
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function loadWeather(city) {
+  const geocoded = await fetchWeatherJson(
+    'https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&format=json&name=' +
+    encodeURIComponent(city),
+  );
+  const place = geocoded && Array.isArray(geocoded.results) ? geocoded.results[0] : null;
+  if (!place) {
+    const notFound = new Error('No place by that name.');
+    notFound.status = 404;
+    throw notFound;
+  }
+  const query = [
+    'latitude=' + encodeURIComponent(place.latitude),
+    'longitude=' + encodeURIComponent(place.longitude),
+    'timezone=auto',
+    'forecast_days=1',
+    'temperature_unit=celsius',
+    'wind_speed_unit=kmh',
+    'current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m',
+    'daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset',
+  ].join('&');
+  const forecast = await fetchWeatherJson('https://api.open-meteo.com/v1/forecast?' + query);
+  const current = forecast.current || {};
+  const daily = forecast.daily || {};
+  const now = describeWeather(current.weather_code);
+  const todayCode = Array.isArray(daily.weather_code) ? daily.weather_code[0] : current.weather_code;
+  const today = describeWeather(todayCode);
+  const first = (value) => (Array.isArray(value) ? value[0] : null);
+  return {
+    city: place.name,
+    region: place.admin1 || '',
+    country: place.country_code || '',
+    latitude: place.latitude,
+    longitude: place.longitude,
+    timezone: forecast.timezone || place.timezone || 'UTC',
+    fetched_at: Date.now(),
+    current: {
+      temp_c: current.temperature_2m,
+      feels_c: current.apparent_temperature,
+      humidity: current.relative_humidity_2m,
+      wind_kmh: current.wind_speed_10m,
+      is_day: current.is_day === 1,
+      code: current.weather_code,
+      label: now[0],
+      icon: now[1],
+    },
+    today: {
+      high_c: first(daily.temperature_2m_max),
+      low_c: first(daily.temperature_2m_min),
+      sunrise: first(daily.sunrise) || '',
+      sunset: first(daily.sunset) || '',
+      code: todayCode,
+      label: today[0],
+      icon: today[1],
+    },
+  };
+}
+
+app.get('/api/weather', async (req, res) => {
+  const city = String(req.query.city || '').trim().slice(0, 64);
+  if (!city) {
+    return res.status(400).json({ error: 'Add a city name, for example ?city=Reykjavik.' });
+  }
+  if (!weatherIpAllowed(req.ip || (req.socket && req.socket.remoteAddress))) {
+    return res.status(429).json({ error: 'Too many weather lookups for now; the last answer is still on screen.' });
+  }
+  const cityKey = city.toLowerCase();
+  const cached = weatherCache.get(cityKey);
+  if (cached && Date.now() - cached.at < WEATHER_CACHE_TTL_MS) {
+    res.set('Cache-Control', 'public, max-age=600');
+    return res.json(cached.payload);
+  }
+  try {
+    let pending = weatherInflight.get(cityKey);
+    if (!pending) {
+      // One upstream request per city even when several screens ask at once.
+      pending = loadWeather(city);
+      weatherInflight.set(cityKey, pending);
+      pending.then(
+        () => weatherInflight.delete(cityKey),
+        () => weatherInflight.delete(cityKey),
+      );
+    }
+    const payload = await pending;
+    rememberWeather(cityKey, payload);
+    res.set('Cache-Control', 'public, max-age=600');
+    res.json(payload);
+  } catch (err) {
+    log('Weather lookup failed for', city + ':', err.message);
+    res.status(err.status === 404 ? 404 : 502).json({
+      error: err.status === 404
+        ? 'I could not find a place with that name.'
+        : 'The weather service is not answering right now.',
+    });
+  }
+});
+
 let wikipediaIndex = null
 app.get('/api/wikipedia/:page', async (req, res) => {
   let name = req.params.page

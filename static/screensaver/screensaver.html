@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Un-Reader Screensaver</title>
+  <style type="text/css">
+    /* E-ink rules: no transitions, no animation, no flex `gap` (Chrome 84),
+       no min()/max()/clamp()/inset, 48 px touch targets, no emoji glyphs. */
+    * {
+      box-sizing: border-box;
+      transition: none !important;
+      animation: none !important;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    :root {
+      --ink: #000000;
+      --paper: #ffffff;
+      --dim: #555555;
+    }
+
+    body.night {
+      --ink: #ffffff;
+      --paper: #000000;
+      --dim: #b4b4b4;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: "Courier New", Courier, monospace;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .frame {
+      min-height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 14px 10px 14px;
+    }
+
+    /* ---- top: where + what ---- */
+    .top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      border-bottom: 3px solid var(--ink);
+      padding-bottom: 8px;
+    }
+
+    .where {
+      min-width: 0;
+      padding-right: 10px;
+    }
+
+    .place {
+      font-size: 15px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+    }
+
+    .details {
+      font-size: 11px;
+      letter-spacing: 1px;
+      line-height: 1.6;
+      margin-top: 5px;
+      text-transform: uppercase;
+    }
+
+    .now {
+      display: flex;
+      align-items: center;
+      flex: 0 0 auto;
+    }
+
+    .temp {
+      font-size: 32px;
+      font-weight: bold;
+      line-height: 1;
+      margin-left: 10px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ---- centre: the clock ---- */
+    .stage {
+      text-align: center;
+      padding: 12px 0;
+    }
+
+    .clock {
+      font-size: 19vmin;
+      font-weight: bold;
+      line-height: 1;
+      letter-spacing: 1px;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+
+    .clock .ampm {
+      font-size: 4.6vmin;
+      letter-spacing: 3px;
+      margin-left: 8px;
+      vertical-align: 0.9em;
+    }
+
+    .today {
+      font-size: 14px;
+      letter-spacing: 3px;
+      margin-top: 12px;
+      text-transform: uppercase;
+    }
+
+    /* ---- quote ---- */
+    .quote {
+      max-width: 680px;
+      margin: 0 auto;
+      text-align: center;
+      padding: 6px 0;
+    }
+
+    .quote p {
+      margin: 0 0 8px;
+      font-size: 18px;
+      line-height: 1.45;
+      font-style: italic;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+    }
+
+    .quote cite {
+      font-style: normal;
+      font-size: 12px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    /* ---- controls ---- */
+    .bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      border-top: 3px solid var(--ink);
+      padding-top: 8px;
+    }
+
+    .bar button,
+    .bar a {
+      min-height: 48px;
+      min-width: 62px;
+      padding: 0 10px;
+      margin: 0 8px 8px 0;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .bar button:active,
+    .bar a:active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .status {
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: var(--dim);
+      min-height: 14px;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
+    .hint {
+      display: none;
+      text-align: center;
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--dim);
+      margin-top: 6px;
+    }
+
+    body.clean .bar,
+    body.clean .status {
+      display: none;
+    }
+
+    body.clean .hint {
+      display: block;
+    }
+
+    /* ---- city editor ---- */
+    .editor {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(0, 0, 0, 0.55);
+    }
+
+    .editor form {
+      width: 100%;
+      max-width: 420px;
+      border: 3px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      padding: 16px;
+    }
+
+    .editor h2 {
+      margin: 0 0 6px;
+      font-size: 15px;
+      letter-spacing: 2px;
+    }
+
+    .editor p {
+      margin: 0 0 12px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .editor input {
+      -webkit-user-select: text;
+      user-select: text;
+      width: 100%;
+      min-height: 48px;
+      padding: 8px;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 16px;
+      margin-bottom: 10px;
+    }
+
+    .editor .row {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    /* ---- weather glyphs: filled shapes, no images, no emoji ---- */
+    .icon {
+      position: relative;
+      width: 54px;
+      height: 54px;
+      flex: 0 0 auto;
+    }
+
+    .icon b {
+      position: absolute;
+      display: block;
+    }
+
+    .i-sun {
+      left: 10px;
+      top: 6px;
+      width: 28px;
+      height: 28px;
+      border: 5px solid var(--ink);
+      border-radius: 50%;
+    }
+
+    .i-moon {
+      left: 12px;
+      top: 8px;
+      width: 28px;
+      height: 28px;
+      background: var(--ink);
+      border-radius: 50%;
+    }
+
+    .i-moon:after {
+      content: '';
+      position: absolute;
+      left: 10px;
+      top: -6px;
+      width: 28px;
+      height: 28px;
+      background: var(--paper);
+      border-radius: 50%;
+    }
+
+    .i-cloud {
+      left: 6px;
+      top: 24px;
+      width: 42px;
+      height: 15px;
+      background: var(--ink);
+      border-radius: 8px;
+    }
+
+    .i-cloud:before {
+      content: '';
+      position: absolute;
+      left: 4px;
+      top: -11px;
+      width: 22px;
+      height: 22px;
+      background: var(--ink);
+      border-radius: 50%;
+    }
+
+    .i-cloud:after {
+      content: '';
+      position: absolute;
+      left: 21px;
+      top: -7px;
+      width: 15px;
+      height: 15px;
+      background: var(--ink);
+      border-radius: 50%;
+    }
+
+    .i-sun-back {
+      left: 0;
+      top: 0;
+      width: 18px;
+      height: 18px;
+      border-width: 4px;
+    }
+
+    .i-moon-back {
+      left: 0;
+      top: 0;
+      width: 18px;
+      height: 18px;
+    }
+
+    .i-moon-back:after {
+      left: 7px;
+      top: -4px;
+      width: 18px;
+      height: 18px;
+    }
+
+    .i-drop {
+      top: 42px;
+      width: 4px;
+      height: 10px;
+      background: var(--ink);
+    }
+
+    .d1 {
+      left: 14px;
+    }
+
+    .d2 {
+      left: 25px;
+    }
+
+    .d3 {
+      left: 36px;
+    }
+
+    .i-flake {
+      top: 42px;
+      width: 7px;
+      height: 7px;
+      background: var(--ink);
+      border-radius: 50%;
+    }
+
+    .f1 {
+      left: 13px;
+    }
+
+    .f2 {
+      left: 24px;
+    }
+
+    .f3 {
+      left: 35px;
+    }
+
+    .i-bolt {
+      left: 24px;
+      top: 38px;
+      width: 8px;
+      height: 16px;
+      background: var(--ink);
+      -webkit-transform: skewX(-18deg);
+      transform: skewX(-18deg);
+    }
+
+    .i-line {
+      left: 6px;
+      width: 42px;
+      height: 4px;
+      background: var(--ink);
+    }
+
+    .l1 {
+      top: 22px;
+    }
+
+    .l2 {
+      top: 32px;
+    }
+
+    .l3 {
+      top: 42px;
+    }
+
+    /* Wide screens: a little more air, never a smaller target. */
+    @media (min-width: 720px) {
+      .clock {
+        font-size: 16vmin;
+      }
+
+      .quote p {
+        font-size: 21px;
+      }
+    }
+  </style>
+</head>
+
+<body class="screensaver">
+  <div class="frame" id="frame">
+    <div class="top">
+      <div class="where">
+        <div class="place" id="place">NO CITY YET</div>
+        <div class="details" id="details">TAP CITY BELOW TO PICK YOUR WEATHER</div>
+      </div>
+      <div class="now" id="now">
+        <div class="icon" id="wicon" aria-hidden="true"></div>
+        <div class="temp" id="temp">--</div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="clock" id="clock"><span id="clock-time">--:--</span><span class="ampm" id="ampm"></span></div>
+      <div class="today" id="today">&nbsp;</div>
+    </div>
+
+    <div class="quote">
+      <p id="quote-text">Loading a good line...</p>
+      <cite id="quote-by"></cite>
+    </div>
+
+    <div>
+      <div class="status" id="status" role="status">TAP CITY TO SET YOUR WEATHER</div>
+      <div class="bar" id="bar">
+        <button type="button" id="next-quote">NEXT QUOTE</button>
+        <button type="button" id="city-btn">CITY</button>
+        <button type="button" id="unit-btn">CELSIUS</button>
+        <button type="button" id="night-btn">NIGHT</button>
+        <a href="/index/index.html">HOME</a>
+      </div>
+      <div class="hint">TAP ANYWHERE FOR CONTROLS</div>
+    </div>
+  </div>
+
+  <div class="editor" id="editor" hidden>
+    <form id="city-form">
+      <h2>WHERE ARE YOU?</h2>
+      <p>A city or town name is enough (for example <b>Reykjavik</b> or <b>Springfield</b>). The site asks
+        Open-Meteo for the rest; the name is the only thing stored on this Kindle.</p>
+      <input type="text" id="city-input" autocomplete="off" autocapitalize="words" spellcheck="false"
+        placeholder="City name" />
+      <div class="row">
+        <button type="submit">SAVE</button>
+        <button type="button" id="city-cancel">CANCEL</button>
+      </div>
+    </form>
+  </div>
+
+  <script type="text/javascript">
+    (function () {
+      var DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
+      var MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST',
+        'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+
+      // Short enough for a small screen, true attribution where it is not ours.
+      var QUOTES = [
+        { t: 'Any sufficiently advanced technology is indistinguishable from magic.', a: 'Arthur C. Clarke' },
+        { t: 'The best way to predict the future is to invent it.', a: 'Alan Kay' },
+        { t: 'Simplicity is a prerequisite for reliability.', a: 'Edsger W. Dijkstra' },
+        { t: 'The future is already here - it is just not evenly distributed.', a: 'William Gibson' },
+        { t: 'Talk is cheap. Show me the code.', a: 'Linus Torvalds' },
+        { t: 'Make it work, make it right, make it fast.', a: 'Kent Beck' },
+        { t: 'Programs must be written for people to read.', a: 'Harold Abelson' },
+        { t: 'Premature optimization is the root of all evil.', a: 'Donald Knuth' },
+        { t: 'Any fool can write code a computer understands. Good programmers write code humans understand.', a: 'Martin Fowler' },
+        { t: 'It is not that I am so smart, it is that I stay with problems longer.', a: 'Albert Einstein' },
+        { t: 'I have always imagined that Paradise will be a kind of library.', a: 'Jorge Luis Borges' },
+        { t: 'A room without books is like a body without a soul.', a: 'Cicero' },
+        { t: 'There is no friend as loyal as a book.', a: 'Ernest Hemingway' },
+        { t: 'A reader lives a thousand lives before he dies.', a: 'George R. R. Martin' },
+        { t: 'Books are a uniquely portable magic.', a: 'Stephen King' },
+        { t: 'The man who does not read has no advantage over the man who cannot read.', a: 'Mark Twain' },
+        { t: 'It is not down on any map; true places never are.', a: 'Herman Melville' },
+        { t: 'Not all those who wander are lost.', a: 'J. R. R. Tolkien' },
+        { t: 'Still round the corner there may wait a new road or a secret gate.', a: 'J. R. R. Tolkien' },
+        { t: 'The quieter you become, the more you are able to hear.', a: 'Ram Dass' },
+        { t: 'How we spend our days is, of course, how we spend our lives.', a: 'Annie Dillard' },
+        { t: 'Time is what we want most, but what we use worst.', a: 'William Penn' },
+        { t: 'Have nothing in your house that you do not know to be useful, or believe to be beautiful.', a: 'William Morris' },
+        { t: 'Perfection is achieved when there is nothing left to take away.', a: 'Antoine de Saint-Exupery' },
+        { t: 'Don\u0027t panic.', a: 'Douglas Adams' },
+        { t: 'The best time to plant a tree was twenty years ago. The second best time is now.', a: 'Proverb' },
+        { t: 'Slow is smooth, smooth is fast.', a: 'Proverb' },
+        { t: 'A page turned beats a feed refreshed.', a: 'Un-Reader' },
+        { t: 'The screen is a window, not a wall.', a: 'Un-Reader' },
+        { t: 'No notifications here. Go finish the chapter.', a: 'Un-Reader' }
+      ];
+
+      var WEATHER_REFRESH_MS = 15 * 60 * 1000;
+      var AUTO_CLEAN_MS = 2 * 60 * 1000;
+      var KEY_CITY = 'unreader-screensaver-city';
+      var KEY_UNIT = 'unreader-screensaver-unit';
+      var KEY_NIGHT = 'unreader-screensaver-night';
+      var KEY_24H = 'unreader-screensaver-24h';
+
+      var store = {
+        get: function (key, fallback) {
+          try {
+            var value = window.localStorage.getItem(key);
+            return value === null ? fallback : value;
+          } catch (err) {
+            return fallback;
+          }
+        },
+        set: function (key, value) {
+          try {
+            window.localStorage.setItem(key, value);
+          } catch (err) { }
+        }
+      };
+
+      var el = {
+        place: document.getElementById('place'),
+        details: document.getElementById('details'),
+        now: document.getElementById('now'),
+        icon: document.getElementById('wicon'),
+        temp: document.getElementById('temp'),
+        clock: document.getElementById('clock'),
+        clockTime: document.getElementById('clock-time'),
+        ampm: document.getElementById('ampm'),
+        today: document.getElementById('today'),
+        quoteText: document.getElementById('quote-text'),
+        quoteBy: document.getElementById('quote-by'),
+        status: document.getElementById('status'),
+        editor: document.getElementById('editor'),
+        cityForm: document.getElementById('city-form'),
+        cityInput: document.getElementById('city-input'),
+        unitBtn: document.getElementById('unit-btn'),
+        nightBtn: document.getElementById('night-btn')
+      };
+
+      var state = {
+        city: String(store.get(KEY_CITY, '')).trim(),
+        unit: store.get(KEY_UNIT, 'c') === 'f' ? 'f' : 'c',
+        night: store.get(KEY_NIGHT, 'off') === 'on',
+        h24: store.get(KEY_24H, 'off') === 'on',
+        weather: null,
+        updatedAt: 0,
+        retryAfter: 0,
+        errorText: '',
+        fetching: false,
+        quoteIndex: 0,
+        quoteManual: false,
+        lastStatus: ''
+      };
+
+      var ICONS = {
+        sun: '<b class="i-sun"></b>',
+        moon: '<b class="i-moon"></b>',
+        cloud: '<b class="i-cloud"></b>',
+        partly: '<b class="i-sun i-sun-back"></b><b class="i-cloud"></b>',
+        partlyNight: '<b class="i-moon i-moon-back"></b><b class="i-cloud"></b>',
+        drizzle: '<b class="i-cloud"></b><b class="i-drop d1"></b><b class="i-drop d3"></b>',
+        rain: '<b class="i-cloud"></b><b class="i-drop d1"></b><b class="i-drop d2"></b><b class="i-drop d3"></b>',
+        snow: '<b class="i-cloud"></b><b class="i-flake f1"></b><b class="i-flake f2"></b><b class="i-flake f3"></b>',
+        storm: '<b class="i-cloud"></b><b class="i-bolt"></b>',
+        fog: '<b class="i-line l1"></b><b class="i-line l2"></b><b class="i-line l3"></b>'
+      };
+
+      function pad(value) {
+        return value < 10 ? '0' + value : '' + value;
+      }
+
+      function setStatus(text) {
+        if (state.lastStatus === text) return;
+        state.lastStatus = text;
+        el.status.textContent = text;
+      }
+
+      // ---- clock: touching the DOM only when the visible text changes keeps an
+      // e-ink panel from flashing once a second for no reason.
+      function tick() {
+        var now = new Date();
+        var hour = now.getHours();
+        var hourText;
+        var ampmText;
+        if (state.h24) {
+          hourText = pad(hour);
+          ampmText = '';
+        } else {
+          var hour12 = hour % 12;
+          if (hour12 === 0) hour12 = 12;
+          hourText = '' + hour12;
+          ampmText = hour < 12 ? 'AM' : 'PM';
+        }
+        var text = hourText + ':' + pad(now.getMinutes());
+        if (el.clockTime.textContent !== text) el.clockTime.textContent = text;
+        if (el.ampm.textContent !== ampmText) el.ampm.textContent = ampmText;
+
+        var dateText = DAYS[now.getDay()] + ' ' + now.getDate() + ' ' +
+          MONTHS[now.getMonth()] + ' ' + now.getFullYear();
+        if (el.today.textContent !== dateText) el.today.textContent = dateText;
+
+        if (!state.quoteManual) {
+          var index = Math.floor(Date.now() / 3600000) % QUOTES.length;
+          if (index !== state.quoteIndex) renderQuote(index);
+        }
+        renderStatus();
+        if (state.city && Date.now() - state.updatedAt > WEATHER_REFRESH_MS &&
+            Date.now() > state.retryAfter) {
+          fetchWeather(false);
+        }
+      }
+
+      function renderQuote(index) {
+        state.quoteIndex = index;
+        var quote = QUOTES[index];
+        el.quoteText.textContent = '"' + quote.t + '"';
+        el.quoteBy.textContent = '\u2014 ' + quote.a;
+      }
+
+      function renderStatus() {
+        if (state.errorText) {
+          setStatus(state.errorText);
+          return;
+        }
+        if (!state.weather) {
+          setStatus(state.city ? 'ASKING THE SKY...' : 'TAP CITY TO SET YOUR WEATHER');
+          return;
+        }
+        var minutes = Math.floor((Date.now() - state.updatedAt) / 60000);
+        var when = minutes < 1 ? 'JUST NOW' : minutes === 1 ? '1 MIN AGO' : minutes + ' MIN AGO';
+        setStatus('WEATHER UPDATED ' + when);
+      }
+
+      function formatTemp(celsius) {
+        if (celsius === null || celsius === undefined || isNaN(celsius)) return '--';
+        var value = state.unit === 'f' ? Math.round(celsius * 9 / 5 + 32) : Math.round(celsius);
+        return value + '\u00b0';
+      }
+
+      function iconNameFor(weather) {
+        var icon = weather.current.icon;
+        if (!weather.current.is_day) {
+          if (icon === 'sun') return 'moon';
+          if (icon === 'partly') return 'partlyNight';
+        }
+        return ICONS[icon] ? icon : 'cloud';
+      }
+
+      function renderWeather(weather) {
+        state.weather = weather;
+        state.errorText = '';
+        state.retryAfter = 0;
+        var where = weather.city + (weather.region ? ', ' + weather.region : '');
+        el.place.textContent = where.toUpperCase();
+        el.temp.textContent = formatTemp(weather.current.temp_c);
+        el.icon.innerHTML = ICONS[iconNameFor(weather)] || ICONS.cloud;
+
+        var bits = [weather.current.label];
+        if (weather.today.high_c !== null && weather.today.high_c !== undefined) {
+          bits.push('HI ' + formatTemp(weather.today.high_c));
+        }
+        if (weather.today.low_c !== null && weather.today.low_c !== undefined) {
+          bits.push('LO ' + formatTemp(weather.today.low_c));
+        }
+        var line2 = [];
+        if (weather.current.feels_c !== null && weather.current.feels_c !== undefined) {
+          line2.push('FEELS ' + formatTemp(weather.current.feels_c));
+        }
+        if (weather.current.wind_kmh !== null && weather.current.wind_kmh !== undefined) {
+          line2.push('WIND ' + Math.round(weather.current.wind_kmh) + ' KM/H');
+        }
+        if (weather.current.humidity !== null && weather.current.humidity !== undefined) {
+          line2.push('HUMIDITY ' + Math.round(weather.current.humidity) + '%');
+        }
+        el.details.textContent = bits.join(' \u00b7 ') + (line2.length ? '\n' + line2.join(' \u00b7 ') : '');
+        el.details.style.whiteSpace = 'pre-line';
+        renderStatus();
+      }
+
+      function fetchWeather(force) {
+        if (!state.city) {
+          renderStatus();
+          return;
+        }
+        if (state.fetching) return;
+        if (!force && state.weather && Date.now() - state.updatedAt < WEATHER_REFRESH_MS) return;
+        state.fetching = true;
+        setStatus(state.weather ? 'CHECKING THE SKY...' : 'ASKING THE SKY...');
+
+        var request = new XMLHttpRequest();
+        request.open('GET', '/api/weather?city=' + encodeURIComponent(state.city), true);
+        request.timeout = 12000;
+        request.onreadystatechange = function () {
+          if (request.readyState !== 4) return;
+          state.fetching = false;
+          var body = null;
+          try {
+            body = JSON.parse(request.responseText);
+          } catch (err) {
+            body = null;
+          }
+          if (request.status === 200 && body && body.current) {
+            state.updatedAt = Date.now();
+            renderWeather(body);
+            return;
+          }
+          // Keep whatever was on screen; say why the new answer is missing and
+          // do not ask again for two minutes (a stuck fetch must not become a
+          // request every five seconds for the rest of the night).
+          var reason = body && body.error ? String(body.error) : 'Weather is unreachable right now.';
+          state.errorText = reason.toUpperCase();
+          state.retryAfter = Date.now() + 2 * 60 * 1000;
+          setStatus(state.errorText);
+          if (!state.weather) {
+            el.place.textContent = state.city.toUpperCase();
+            el.details.textContent = 'NO WEATHER YET \u00b7 TAP THE GLYPH TO RETRY';
+          }
+        };
+        request.send();
+      }
+
+      // ---- preferences ----
+      function setNight(on) {
+        state.night = on;
+        document.body.classList.toggle('night', on);
+        store.set(KEY_NIGHT, on ? 'on' : 'off');
+      }
+
+      function setUnit(unit) {
+        state.unit = unit === 'f' ? 'f' : 'c';
+        store.set(KEY_UNIT, state.unit);
+        el.unitBtn.textContent = state.unit === 'f' ? 'FAHRENHEIT' : 'CELSIUS';
+        if (state.weather) renderWeather(state.weather);
+      }
+
+      function setH24(on) {
+        state.h24 = on;
+        store.set(KEY_24H, on ? 'on' : 'off');
+        tick();
+      }
+
+      // ---- city editor ----
+      function openEditor() {
+        el.cityInput.value = state.city;
+        el.editor.hidden = false;
+        setClean(false);
+        window.setTimeout(function () {
+          try {
+            el.cityInput.focus();
+          } catch (err) { }
+        }, 60);
+      }
+
+      function closeEditor() {
+        el.editor.hidden = true;
+      }
+
+      // ---- clean mode: the page behaves like a screensaver ----
+      var idleTimer = null;
+      function setClean(clean) {
+        // Always (re)start the idle timer, including at boot, so the controls
+        // leave the screen on their own and the page looks like a screensaver.
+        if (document.body.classList.contains('clean') !== clean) {
+          document.body.classList.toggle('clean', clean);
+        }
+        if (idleTimer) {
+          window.clearTimeout(idleTimer);
+          idleTimer = null;
+        }
+        if (!clean) {
+          idleTimer = window.setTimeout(function () {
+            setClean(true);
+          }, AUTO_CLEAN_MS);
+        }
+      }
+
+      // ---- wiring ----
+      document.getElementById('next-quote').onclick = function (event) {
+        event.stopPropagation();
+        state.quoteManual = true;
+        renderQuote((state.quoteIndex + 1) % QUOTES.length);
+      };
+      document.getElementById('city-btn').onclick = function (event) {
+        event.stopPropagation();
+        openEditor();
+      };
+      el.unitBtn.onclick = function (event) {
+        event.stopPropagation();
+        setUnit(state.unit === 'f' ? 'c' : 'f');
+      };
+      el.nightBtn.onclick = function (event) {
+        event.stopPropagation();
+        setNight(!state.night);
+      };
+      el.clock.onclick = function (event) {
+        event.stopPropagation();
+        setH24(!state.h24);
+      };
+      el.now.onclick = function (event) {
+        event.stopPropagation();
+        fetchWeather(true);
+      };
+
+      el.cityForm.onsubmit = function (event) {
+        event.preventDefault();
+        var value = String(el.cityInput.value || '').trim().slice(0, 64);
+        closeEditor();
+        if (!value) {
+          state.city = '';
+          state.weather = null;
+          state.updatedAt = 0;
+          state.errorText = '';
+          state.retryAfter = 0;
+          store.set(KEY_CITY, '');
+          el.place.textContent = 'NO CITY YET';
+          el.details.textContent = 'TAP CITY BELOW TO PICK YOUR WEATHER';
+          el.temp.textContent = '--';
+          el.icon.innerHTML = '';
+          renderStatus();
+          return;
+        }
+        state.city = value;
+        store.set(KEY_CITY, value);
+        state.errorText = '';
+        state.retryAfter = 0;
+        el.place.textContent = value.toUpperCase();
+        fetchWeather(true);
+      };
+
+      document.getElementById('city-cancel').onclick = function (event) {
+        event.stopPropagation();
+        closeEditor();
+      };
+
+      document.body.addEventListener('click', function (event) {
+        var target = event.target;
+        if (!target || !target.closest) return;
+        if (target.closest('#bar') || target.closest('.editor') || target.closest('#clock') || target.closest('#now')) return;
+        setClean(!document.body.classList.contains('clean'));
+      });
+
+      // ---- boot ----
+      setNight(state.night);
+      el.unitBtn.textContent = state.unit === 'f' ? 'FAHRENHEIT' : 'CELSIUS';
+      renderQuote(Math.floor(Date.now() / 3600000) % QUOTES.length);
+      tick();
+      window.setInterval(tick, 5000);
+      if (state.city) {
+        el.place.textContent = state.city.toUpperCase();
+        fetchWeather(true);
+      }
+      setClean(false);
+    })();
+  </script>
+</body>
+
+</html>
