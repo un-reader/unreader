@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>Your Only Move Is E Ink</title>
+<link rel="stylesheet" href="/css/styles.css">
+<link rel="stylesheet" href="/css/theme.css">
 <style>
 :root{--paper:#e9e9e7;--card:#fff;--ink:#151515;--muted:#4d4d4d;--line:#151515;--soft:#e6e6e6;--accent:#181818;--accent-text:#fff;--poster:#151515;--poster-ink:#fff;--poster-accent:#f3f3f3;--slot:#cfcfcf}
 body.color{--paper:#eee3c9;--card:#fff4dc;--ink:#242319;--muted:#574c3c;--line:#302a22;--soft:#ead8b7;--accent:#1f554e;--accent-text:#fff9dc;--poster:#232721;--poster-ink:#fff0c1;--poster-accent:#ffcc74;--slot:#d4bd92}
@@ -95,9 +97,27 @@ canvas{display:block;width:100%;height:auto;background:var(--card)}
 @media(max-width:650px){header,main{padding-left:10px;padding-right:10px}.panel{padding:8px}.arena{padding:0}.controls{grid-template-columns:minmax(0,1fr) 112px;gap:6px}.move-grid button{font-size:.79rem}.setup{grid-template-columns:1fr 1fr}.setup button{align-self:end}.duel{gap:10px}.tabs button{padding:3px 4px}.hero{gap:2px;padding-right:12px}.hero p{font-size:.75rem}}
 @media(max-width:415px){.mast{gap:7px}.mode{margin-left:0}.hero{grid-template-columns:1.25fr .9fr}.hero p{max-width:20ch}}
 @media(max-width:370px){.move-grid{grid-template-columns:1fr}.controls{grid-template-columns:minmax(0,1fr) 95px}.setup select{font-size:.78rem}.hero h1{font-size:28px}.hero button{font-size:.76rem}}
+body{background:#e5e5e5;font-family:'Geneva','Verdana',sans-serif;height:100dvh;overflow:hidden}
+.window{height:calc(100vh - 24px);height:calc(100dvh - 24px);width:calc(100vw - 24px);max-width:1020px;margin:0 auto;overflow:hidden}
+.window>header{max-width:none;padding:0 10px}
+.window>header .mast{min-height:40px;padding:5px 0;margin:0;border-bottom:2px solid var(--line)}
+.window>main{max-width:none;height:calc(100% - 76px);overflow-y:auto;padding:10px}
+.wordmark{font-size:16px}
+.hero{margin:0 0 10px;padding:18px}
+.window>header .mast{justify-content:flex-end}
+.hero h1{font-size:56px}
+#setup{margin-bottom:8px;box-shadow:3px 3px 0 var(--line)}
+.board-panel{margin-top:0}
+.controls{margin-bottom:8px}
+@media(max-width:650px){.window{width:calc(100vw - 12px);height:calc(100dvh - 12px)}.window>header{padding:0 6px}.window>main{padding:6px}.wordmark{display:none}.mast{justify-content:flex-end}.hero h1{font-size:38px}.hero{padding:12px}.controls{grid-template-columns:minmax(0,1fr) 112px}}
 </style>
 </head>
 <body class="title-screen">
+<div class="window">
+  <div class="title-bar">
+    <button id="back-btn" type="button" onclick="window.location.href='/index/index.html'">&larr; HOME</button>
+    <div class="title-text">YOUR ONLY MOVE IS E-INK</div>
+  </div>
 <header>
   <div class="mast">
     <button id="home" class="wordmark" type="button" aria-label="Your Only Move Is E Ink title screen">Your Only Move Is E Ink</button>
@@ -178,6 +198,7 @@ canvas{display:block;width:100%;height:auto;background:var(--card)}
   <p class="perk"><b>Win.</b> Take the opponent to zero health or lead when the match reaches 360 frames. Save any match after the first turn and step through it in Replays.</p>
 </section>
 </main>
+</div>
 <script>
 var fighters = [
   { name:'Rivet', role:'Grappler', perk:'Throws carry the target. Rivet earns Grip when he grabs and spends it on wall throws.', mark:'R', moves:`
