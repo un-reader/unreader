@@ -77,40 +77,40 @@
       background-size: cover;
     }
 
-    #bgLayer.bg-pattern-dots {
+    .bg-pattern-dots {
       background-image: radial-gradient(var(--bg-ink) 1px, transparent 1.5px);
       background-size: 8px 8px;
     }
 
-    #bgLayer.bg-pattern-graph {
+    .bg-pattern-graph {
       background-image: linear-gradient(var(--bg-ink) 1px, transparent 1px),
         linear-gradient(90deg, var(--bg-ink) 1px, transparent 1px);
       background-size: 10px 10px;
     }
 
-    #bgLayer.bg-pattern-ruled {
+    .bg-pattern-ruled {
       background-image: linear-gradient(var(--bg-ink) 1px, transparent 1px);
       background-size: 100% 12px;
     }
 
-    #bgLayer.bg-pattern-stripes {
+    .bg-pattern-stripes {
       background-image: repeating-linear-gradient(45deg, var(--bg-ink) 0 3px, transparent 3px 8px);
     }
 
-    #bgLayer.bg-pattern-checker {
+    .bg-pattern-checker {
       background-image: linear-gradient(45deg, var(--bg-ink) 25%, transparent 25%, transparent 75%, var(--bg-ink) 75%),
         linear-gradient(45deg, var(--bg-ink) 25%, transparent 25%, transparent 75%, var(--bg-ink) 75%);
       background-size: 12px 12px;
       background-position: 0 0, 6px 6px;
     }
 
-    #bgLayer.bg-pattern-cross {
+    .bg-pattern-cross {
       background-image: linear-gradient(45deg, transparent 45%, var(--bg-ink) 45%, var(--bg-ink) 55%, transparent 55%),
         linear-gradient(-45deg, transparent 45%, var(--bg-ink) 45%, var(--bg-ink) 55%, transparent 55%);
       background-size: 14px 14px;
     }
 
-    #bgLayer.bg-pattern-confetti {
+    .bg-pattern-confetti {
       background-image: radial-gradient(var(--bg-ink) 1.5px, transparent 1.6px),
         radial-gradient(var(--bg-ink) 1.2px, transparent 1.3px);
       background-size: 16px 16px, 9px 9px;
@@ -462,30 +462,38 @@
       left: 0;
       z-index: 50;
       overflow-y: auto;
-      background: rgba(0, 0, 0, 0.55);
-      padding: 12px;
+      background: var(--paper);
+      padding: 0;
     }
 
     .editor-sheet {
       width: 100%;
-      max-width: 580px;
+      max-width: 640px;
       margin: 0 auto;
-      border: 3px solid var(--ink);
       background: var(--paper);
       color: var(--ink);
-      padding: 14px;
+      padding: 10px 12px 40px 12px;
       -webkit-user-select: text;
       user-select: text;
     }
 
-    .editor-sheet h2 {
-      margin: 0 0 6px;
+    .ed-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 3px solid var(--ink);
+      padding-bottom: 6px;
+      margin-bottom: 8px;
+    }
+
+    .ed-head h2 {
+      margin: 0;
       font-size: 17px;
       letter-spacing: 2px;
     }
 
     .editor-sheet h3 {
-      margin: 18px 0 8px;
+      margin: 20px 0 8px;
       font-size: 13px;
       letter-spacing: 2px;
       border-bottom: 2px solid var(--ink);
@@ -494,24 +502,25 @@
 
     .ed-note {
       font-size: 12px;
-      line-height: 1.55;
+      line-height: 1.5;
       margin: 0 0 10px;
+      color: var(--dim);
     }
 
     .editor-sheet label {
       display: block;
       font-weight: bold;
-      font-size: 12px;
+      font-size: 11px;
       letter-spacing: 1px;
-      margin: 10px 0 4px 0;
+      margin: 8px 0 3px 0;
     }
 
     .editor-sheet input[type="text"],
     .editor-sheet select,
     .editor-sheet textarea {
       width: 100%;
-      min-height: 48px;
-      padding: 8px;
+      min-height: 44px;
+      padding: 6px 8px;
       border: 2px solid var(--ink);
       background: var(--paper);
       color: var(--ink);
@@ -520,15 +529,15 @@
     }
 
     .editor-sheet textarea {
-      min-height: 84px;
+      min-height: 72px;
       resize: vertical;
     }
 
     .editor-sheet input[type="file"] {
       width: 100%;
-      min-height: 48px;
+      min-height: 44px;
       font-family: inherit;
-      font-size: 13px;
+      font-size: 12px;
       color: var(--ink);
       padding-top: 12px;
     }
@@ -537,20 +546,20 @@
       width: 24px;
       height: 24px;
       vertical-align: middle;
-      margin-right: 8px;
+      margin-right: 6px;
     }
 
     button.ed,
     a.ed {
       min-height: 48px;
       min-width: 48px;
-      padding: 0 12px;
-      margin: 0 8px 8px 0;
+      padding: 0 10px;
+      margin: 0 6px 6px 0;
       border: 2px solid var(--ink);
       background: var(--paper);
       color: var(--ink);
       font-family: inherit;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: bold;
       letter-spacing: 1px;
       text-decoration: none;
@@ -568,31 +577,134 @@
       color: var(--paper);
     }
 
+    button.ed.small {
+      min-height: 40px;
+      min-width: 40px;
+      padding: 0 8px;
+      margin: 0 4px 4px 0;
+    }
+
     .row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      margin-top: 10px;
+      margin-top: 8px;
+    }
+
+    /* ---- one widget = one collapsible row ---- */
+    .wrow {
+      border: 2px solid var(--ink);
+      margin-bottom: 8px;
+    }
+
+    .wrow-main {
+      display: flex;
+      align-items: center;
+      min-height: 48px;
+    }
+
+    .wrow-open-btn {
+      flex: 1 1 auto;
+      min-height: 48px;
+      padding: 6px 10px;
+      border: none;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .wrow.open .wrow-open-btn {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .wrow-name {
+      display: block;
+      font-weight: bold;
+      font-size: 12px;
+      letter-spacing: 2px;
+    }
+
+    .wrow-summary {
+      display: block;
+      font-size: 11px;
+      margin-top: 2px;
+      overflow-wrap: break-word;
+      word-wrap: break-word;
+    }
+
+    .wrow-tools {
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      padding-right: 6px;
+    }
+
+    .wrow-settings {
+      border-top: 2px solid var(--ink);
+      padding: 8px 10px 10px 10px;
+    }
+
+    /* ---- chip grids: palette and background swatches ---- */
+    .palette-grid {
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      display: flex;
+      align-items: center;
+      min-height: 48px;
+      padding: 4px 10px 4px 4px;
+      margin: 0 6px 6px 0;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: bold;
+      letter-spacing: 1px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .chip:active,
+    .chip.active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .swatch {
+      width: 44px;
+      height: 36px;
+      flex: 0 0 auto;
+      margin-right: 8px;
+      border: 2px solid var(--ink);
+      background-color: var(--paper);
+    }
+
+    .chip.active .swatch {
+      border-color: var(--paper);
+    }
+
+    .swatch.plain {
+      background-image: none;
+    }
+
+    .bg-preview-photo {
+      display: block;
+      max-width: 100%;
+      max-height: 160px;
+      border: 2px solid var(--ink);
+      margin: 6px 0 4px 0;
+      -webkit-filter: grayscale(1);
+      filter: grayscale(1);
     }
 
     .wedit {
-      border: 2px solid var(--ink);
-      padding: 10px;
-      margin-bottom: 10px;
-    }
-
-    .wedit-head {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      margin-bottom: 6px;
-    }
-
-    .wedit-name {
-      font-weight: bold;
-      letter-spacing: 2px;
-      font-size: 13px;
-      margin-right: 10px;
+      padding: 0;
     }
 
     .wedit .todo-edit-row {
@@ -604,6 +716,7 @@
     .wedit .todo-edit-row input[type="text"] {
       flex: 1 1 auto;
       width: auto;
+      margin-right: 6px;
     }
 
     .wedit img.preview {
@@ -611,15 +724,16 @@
       max-height: 120px;
       display: block;
       border: 2px solid var(--ink);
-      margin-bottom: 8px;
+      margin: 6px 0;
       -webkit-filter: grayscale(1);
       filter: grayscale(1);
     }
 
+    /* ---- community list ---- */
     .gallery-item {
       border: 2px solid var(--ink);
-      padding: 10px;
-      margin-bottom: 10px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
     }
 
     .gallery-name {
@@ -631,7 +745,7 @@
       font-size: 11px;
       color: var(--dim);
       letter-spacing: 1px;
-      margin: 3px 0 8px 0;
+      margin: 3px 0 6px 0;
       text-transform: uppercase;
     }
 
@@ -643,6 +757,47 @@
       text-transform: uppercase;
     }
 
+    /* ---- preview mode: the panel hides, a small EDIT button stays -------- */
+    #editFloat {
+      position: fixed;
+      right: 10px;
+      bottom: 10px;
+      z-index: 60;
+      min-height: 48px;
+      min-width: 64px;
+      padding: 0 14px;
+      border: 3px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    #editFloat:active {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    body.previewing #editFloat {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* On a phone-width sheet the header tools stack instead of squeezing. */
+    @media (max-width: 380px) {
+      .ed-head {
+        display: block;
+      }
+
+      .ed-head .row {
+        margin-top: 4px;
+      }
+    }
     /* ---- weather glyphs: filled shapes, no images, no emoji ---- */
     .icon {
       position: relative;
@@ -848,10 +1003,17 @@
 
   <div id="editorPanel" hidden>
     <div class="editor-sheet">
-      <h2>MAKE IT YOURS</h2>
-      <p class="ed-note">Arrange widgets, pick a background, save. Logged in, your setup is
-        saved to your account and follows you to any Kindle. Notes, to-dos and countdowns are
-        emptied when a setup is published or applied, so nobody inherits your private bits.</p>
+      <div class="ed-head">
+        <h2>MAKE IT YOURS</h2>
+        <div class="row">
+          <button type="button" class="ed" id="previewToggle">PREVIEW</button>
+          <button type="button" class="ed" id="closeEditorBtn">CLOSE</button>
+        </div>
+      </div>
+      <p class="ed-note">Arrange widgets, then tap PREVIEW to see it full-screen without leaving
+        the editor. SAVE keeps it; CLOSE forgets what you did not save. Logged in, your setup
+        follows your account, and notes, to-dos and countdowns are emptied whenever a setup is
+        published or applied.</p>
 
       <label for="setupNameInput">SETUP NAME</label>
       <input type="text" id="setupNameInput" autocomplete="off" maxlength="80" placeholder="My screensaver" />
@@ -859,8 +1021,18 @@
       <label for="setupDescInput">DESCRIPTION (SHOWN WHEN PUBLISHED)</label>
       <input type="text" id="setupDescInput" autocomplete="off" maxlength="240" placeholder="Short and sweet" />
 
+      <h3>WIDGETS <span id="widgetCount"></span></h3>
+      <div id="widgetList"></div>
+      <div class="row">
+        <button type="button" class="ed" id="paletteToggle">+ ADD WIDGET</button>
+      </div>
+      <div id="paletteWrap" hidden>
+        <div class="palette-grid" id="palette"></div>
+      </div>
+      <div class="ed-status" id="fitStatus" role="status"></div>
+
       <h3>BACKGROUND</h3>
-      <div id="bgPatterns"></div>
+      <div class="palette-grid" id="bgPatterns"></div>
       <label for="bgInk">TEXT INK</label>
       <select id="bgInk">
         <option value="auto">Auto (follow night)</option>
@@ -868,27 +1040,20 @@
         <option value="white">Always white on dark</option>
       </select>
       <label for="bgImageFile">YOUR OWN PICTURE</label>
+      <img class="bg-preview-photo" id="bgPreview" hidden alt="" />
       <input type="file" id="bgImageFile" accept="image/*" />
       <label for="bgImageUrl">...OR AN IMAGE URL (HTTPS)</label>
       <input type="text" id="bgImageUrl" autocomplete="off" spellcheck="false" placeholder="https://example.com/photo.jpg" />
       <div class="row">
         <button type="button" class="ed" id="bgUrlBtn">USE URL</button>
-        <button type="button" class="ed" id="bgRemoveBtn">REMOVE PICTURE</button>
+        <button type="button" class="ed" id="bgRemoveBtn">NO PICTURE</button>
       </div>
 
-      <h3>WIDGETS</h3>
-      <div id="widgetList"></div>
-
-      <h3>ADD A WIDGET</h3>
-      <div id="palette"></div>
-
-      <div class="ed-status" id="fitStatus" role="status"></div>
-
+      <h3>FINISH</h3>
       <div class="row">
         <button type="button" class="ed" id="saveBtn">SAVE</button>
         <button type="button" class="ed" id="publishBtn">PUBLISH</button>
-        <button type="button" class="ed" id="resetBtn">RESET TO DEFAULT</button>
-        <button type="button" class="ed" id="closeEditorBtn">CLOSE</button>
+        <button type="button" class="ed" id="resetBtn">RESET</button>
       </div>
       <div class="ed-status" id="editorStatus" role="status"></div>
 
@@ -901,6 +1066,8 @@
       <div id="galleryList"></div>
     </div>
   </div>
+
+  <button type="button" id="editFloat" hidden>BACK TO EDITOR</button>
 
   <script type="text/javascript">
     (function () {
@@ -1067,7 +1234,13 @@
         fitStatus: document.getElementById('fitStatus'),
         editorStatus: document.getElementById('editorStatus'),
         galleryNote: document.getElementById('galleryNote'),
-        galleryList: document.getElementById('galleryList')
+        galleryList: document.getElementById('galleryList'),
+        paletteToggle: document.getElementById('paletteToggle'),
+        paletteWrap: document.getElementById('paletteWrap'),
+        previewToggle: document.getElementById('previewToggle'),
+        editFloat: document.getElementById('editFloat'),
+        bgPreview: document.getElementById('bgPreview'),
+        widgetCount: document.getElementById('widgetCount')
       };
 
       var state = {
@@ -1088,6 +1261,12 @@
         commitsRetry: 0,
         updaters: {},          // widget id -> function(force)
         quoteManual: {},       // widget id -> index within its filtered list
+        savedSetup: null,
+        savedName: '',
+        savedDesc: '',
+        editorDirty: false,
+        expandedId: null,
+        paletteOpen: false,
         token: function () {
           return store.get('token', '') || '';
         },
@@ -1777,8 +1956,16 @@
       function renderWidgets() {
         el.widgets.innerHTML = '';
         state.updaters = {};
-        state.quoteManual = {};
         var widgets = state.setup.widgets;
+        // Keep manual quote positions for widgets that survive the re-render,
+        // so a live preview does not jump back to the hourly quote.
+        var keptQuotes = {};
+        for (var q = 0; q < widgets.length; q++) {
+          if (state.quoteManual[widgets[q].id] !== undefined) {
+            keptQuotes[widgets[q].id] = state.quoteManual[widgets[q].id];
+          }
+        }
+        state.quoteManual = keptQuotes;
         for (var i = 0; i < widgets.length; i++) {
           var builder = BUILDERS[widgets[i].type];
           if (!builder) continue;
@@ -1975,6 +2162,12 @@
       /* ---------- editor ---------- */
       function openEditor() {
         state.draft = clone(state.setup);
+        state.savedSetup = clone(state.setup);
+        state.savedName = state.setupName;
+        state.savedDesc = state.setupDesc;
+        state.editorDirty = false;
+        state.expandedId = null;
+        state.paletteOpen = false;
         state.editorOpen = true;
         if (idleTimer) {
           window.clearTimeout(idleTimer);
@@ -1985,11 +2178,11 @@
         el.bgInk.value = state.draft.background.ink;
         el.bgImageUrl.value = '';
         el.editorPanel.hidden = false;
+        el.previewToggle.textContent = 'PREVIEW';
+        document.body.classList.remove('previewing');
+        el.editFloat.hidden = true;
         setClean(false);
-        renderBgControls();
-        renderWidgetList();
-        renderPalette();
-        updateFitStatus(null);
+        renderEditor();
         if (state.token()) {
           el.galleryNote.textContent = 'Other people\u2019s screensavers, ready to steal with APPLY. Yours appear for people who are logged in.';
           loadGallery(el.gallerySearch ? el.gallerySearch.value : '');
@@ -2000,10 +2193,54 @@
         setEditorStatus(state.token() ? 'Editing. SAVE keeps it on your account.' : 'Editing. SAVE keeps it on this Kindle.');
       }
 
-      function closeEditor() {
+      function closeEditor(force) {
+        if (!force && state.editorDirty) {
+          setEditorStatus('UNSAVED CHANGES. TAP CLOSE AGAIN TO DISCARD THEM.');
+          state.editorDirty = false; // the second tap goes through
+          return;
+        }
+        if (state.savedSetup) {
+          state.setup = state.savedSetup;
+          state.setupName = state.savedName;
+          state.setupDesc = state.savedDesc;
+        }
         state.editorOpen = false;
         el.editorPanel.hidden = true;
+        el.editFloat.hidden = true;
+        document.body.classList.remove('previewing');
+        renderAll();
+        refreshStale(false);
         setClean(false);
+      }
+
+      function setPreviewMode(previewing) {
+        document.body.classList.toggle('previewing', previewing);
+        el.editorPanel.hidden = previewing;
+        el.editFloat.hidden = !previewing;
+        el.previewToggle.textContent = previewing ? 'BACK TO EDITOR' : 'PREVIEW';
+        if (previewing) setClean(false);
+      }
+
+      // One render pass shows the draft on the page behind the panel and
+      // measures it. This replaces the old render-render-restore dance.
+      function previewPage() {
+        state.setup = normalizeClientSetup(state.draft);
+        renderAll();
+        var fits = !state.tooTall;
+        el.fitStatus.textContent = fits
+          ? 'FIT: OK \u2014 this setup fits the screen.'
+          : 'FIT: TOO TALL \u2014 remove a widget or shrink one (S/M/L).';
+        state.editorDirty = true;
+        return fits;
+      }
+
+      function renderEditor() {
+        var scroll = el.editorPanel.scrollTop || 0;
+        renderWidgetList();
+        renderPalette();
+        renderBgControls();
+        previewPage();
+        el.editorPanel.scrollTop = scroll;
       }
 
       function renderBgControls() {
@@ -2012,7 +2249,13 @@
           (function (pattern) {
             var active = (state.draft.background.type === 'pattern' && state.draft.background.pattern === pattern) ||
               (pattern === 'none' && state.draft.background.type === 'none');
-            var button = makeBtn(pattern.toUpperCase(), 'ed' + (active ? ' active' : ''), function () {
+            var chip = makeEl('button', 'chip' + (active ? ' active' : ''));
+            chip.type = 'button';
+            var swatch = makeEl('span', 'swatch ' + (pattern === 'none' ? 'plain' : 'bg-pattern-' + pattern));
+            chip.appendChild(swatch);
+            chip.appendChild(document.createTextNode(pattern.toUpperCase()));
+            chip.onclick = function (event) {
+              event.stopPropagation();
               if (pattern === 'none') {
                 state.draft.background.type = 'none';
                 state.draft.background.pattern = 'none';
@@ -2022,17 +2265,27 @@
                 state.draft.background.pattern = pattern;
               }
               renderBgControls();
-              updateFitStatus(null);
-            });
-            el.bgPatterns.appendChild(button);
+              previewPage();
+            };
+            el.bgPatterns.appendChild(chip);
           })(PATTERNS[i]);
         }
+        var image = state.draft.background.type === 'image' ? state.draft.background.image : '';
+        el.bgPreview.hidden = !image;
+        if (image && el.bgPreview.getAttribute('src') !== image) el.bgPreview.setAttribute('src', image);
+        if (!image) el.bgPreview.removeAttribute('src');
       }
 
-      function fieldInput(spec, widget, index) {
+      function fieldInput(spec, widget) {
         var wrap = makeEl('div');
         wrap.appendChild(makeEl('label', null, spec.label));
         var input;
+        function changed() {
+          if (spec.type === 'zone') widget.settings[spec.k] = Number(input.value);
+          else widget.settings[spec.k] = input.value;
+          previewPage();
+          refreshRowSummary(widget);
+        }
         if (spec.type === 'select' || spec.type === 'zone') {
           input = document.createElement('select');
           var options = spec.type === 'zone' ? WORLD_ZONES : spec.options;
@@ -2047,17 +2300,13 @@
             }
             input.appendChild(opt);
           }
-          var current = widget.settings[spec.k];
-          input.value = '' + current;
-          input.onchange = function () {
-            if (spec.type === 'zone') widget.settings[spec.k] = Number(input.value);
-            else widget.settings[spec.k] = input.value;
-          };
+          input.value = '' + widget.settings[spec.k];
+          input.onchange = changed;
         } else if (spec.type === 'textarea') {
           input = document.createElement('textarea');
           input.value = widget.settings[spec.k] || '';
           input.maxLength = spec.k === 'text' ? 600 : 80;
-          input.onchange = function () { widget.settings[spec.k] = input.value; };
+          input.onchange = changed;
         } else {
           input = document.createElement('input');
           input.type = 'text';
@@ -2065,14 +2314,14 @@
           input.placeholder = spec.ph || '';
           input.maxLength = 80;
           input.autocomplete = 'off';
-          input.onchange = function () { widget.settings[spec.k] = input.value; };
+          input.onchange = changed;
         }
         wrap.appendChild(input);
         return wrap;
       }
 
-      function todoEditor(widget, index) {
-        var wrap = makeEl('div');
+      function todoEditor(widget) {
+        var wrap = makeEl('div', 'wedit');
         wrap.appendChild(makeEl('label', null, 'ITEMS'));
         var items = widget.settings.items || [];
         for (var i = 0; i < items.length; i++) {
@@ -2081,16 +2330,22 @@
             var check = document.createElement('input');
             check.type = 'checkbox';
             check.checked = items[itemIndex].done === true;
-            check.onchange = function () { items[itemIndex].done = check.checked; };
+            check.onchange = function () {
+              items[itemIndex].done = check.checked;
+              previewPage();
+            };
             var text = document.createElement('input');
             text.type = 'text';
             text.value = items[itemIndex].t;
             text.maxLength = 80;
-            text.onchange = function () { items[itemIndex].t = text.value; };
-            var del = makeBtn('X', 'ed', function () {
+            text.onchange = function () {
+              items[itemIndex].t = text.value;
+              previewPage();
+            };
+            var del = makeBtn('X', 'ed small', function () {
               items.splice(itemIndex, 1);
               widget.settings.items = items;
-              renderWidgetList();
+              renderEditor();
             });
             row.appendChild(check);
             row.appendChild(text);
@@ -2103,12 +2358,12 @@
         addInput.type = 'text';
         addInput.placeholder = 'New item...';
         addInput.maxLength = 80;
-        var addBtn = makeBtn('ADD ITEM', 'ed', function () {
+        var addBtn = makeBtn('ADD', 'ed small', function () {
           var value = addInput.value.trim();
           if (!value) return;
           items.push({ t: value, done: false });
           widget.settings.items = items;
-          renderWidgetList();
+          renderEditor();
         });
         addRow.appendChild(addInput);
         addRow.appendChild(addBtn);
@@ -2117,7 +2372,7 @@
       }
 
       function imageEditor(widget) {
-        var wrap = makeEl('div');
+        var wrap = makeEl('div', 'wedit');
         if (widget.settings.image) {
           var preview = document.createElement('img');
           preview.className = 'preview';
@@ -2137,7 +2392,7 @@
               return;
             }
             widget.settings.image = dataUrl;
-            renderWidgetList();
+            renderEditor();
           });
         };
         wrap.appendChild(file);
@@ -2154,146 +2409,158 @@
             return;
           }
           widget.settings.image = cleaned;
-          renderWidgetList();
+          renderEditor();
         }));
         row.appendChild(makeBtn('REMOVE', 'ed', function () {
           widget.settings.image = '';
-          renderWidgetList();
+          renderEditor();
         }));
         wrap.appendChild(url);
         wrap.appendChild(row);
         return wrap;
       }
 
+      function widgetSummary(widget) {
+        var st = widget.settings || {};
+        var zoneOffset = function (minutes) {
+          var sign = minutes < 0 ? '-' : '+';
+          var abs = Math.abs(minutes);
+          return 'UTC' + sign + Math.floor(abs / 60) + (abs % 60 ? ':' + pad(abs % 60) : '');
+        };
+        switch (widget.type) {
+          case 'weather':
+          case 'sun':
+            return st.city ? st.city.toUpperCase() : 'NO CITY YET';
+          case 'clock':
+            return st.format === '24' ? '24-HOUR' : '12-HOUR';
+          case 'date':
+            return String(st.style || 'long').toUpperCase();
+          case 'quote':
+            return String(st.category || 'all').toUpperCase();
+          case 'countdown':
+            return (st.label || 'COUNTDOWN') + ' \u00b7 ' + (st.date || 'NO DATE');
+          case 'note':
+            return st.title ? st.title : (st.text ? st.text.slice(0, 30) : 'EMPTY');
+          case 'todo':
+            return (st.items || []).length + ' ITEM(S)';
+          case 'worldclock':
+            return (st.label || 'WORLD CLOCK') + ' \u00b7 ' + zoneOffset(Number(st.offset) || 0);
+          case 'image':
+            return st.image ? 'PICTURE SET' : 'NO PICTURE';
+          default:
+            return '';
+        }
+      }
+
+      function refreshRowSummary(widget) {
+        var row = el.widgetList.querySelector('.wrow[data-wid="' + widget.id + '"] .wrow-summary');
+        if (row) row.textContent = widgetSummary(widget);
+      }
+
       function renderWidgetList() {
         el.widgetList.innerHTML = '';
         var widgets = state.draft.widgets;
+        el.widgetCount.textContent = '(' + widgets.length + '/' + MAX_WIDGETS + ')';
         if (!widgets.length) {
           el.widgetList.appendChild(makeEl('p', 'ed-note', 'No widgets yet. Add some below.'));
-          updateFitStatus(null);
           return;
         }
         widgets.forEach(function (widget, index) {
-          var box = makeEl('div', 'wedit');
-          var head = makeEl('div', 'wedit-head');
-          head.appendChild(makeEl('span', 'wedit-name', WIDGET_META[widget.type].label.toUpperCase()));
-          head.appendChild(makeBtn('UP', 'ed', function () {
+          var open = state.expandedId === widget.id;
+          var row = makeEl('div', 'wrow' + (open ? ' open' : ''));
+          row.setAttribute('data-wid', widget.id);
+          var main = makeEl('div', 'wrow-main');
+
+          var openBtn = makeEl('button', 'wrow-open-btn');
+          openBtn.type = 'button';
+          openBtn.appendChild(makeEl('span', 'wrow-name', WIDGET_META[widget.type].label.toUpperCase()));
+          openBtn.appendChild(makeEl('span', 'wrow-summary', widgetSummary(widget)));
+          openBtn.onclick = function (event) {
+            event.stopPropagation();
+            state.expandedId = open ? null : widget.id;
+            renderWidgetList();
+          };
+          main.appendChild(openBtn);
+
+          var tools = makeEl('div', 'wrow-tools');
+          tools.appendChild(makeBtn(widget.size.toUpperCase(), 'ed small', function () {
+            widget.size = widget.size === 's' ? 'm' : widget.size === 'm' ? 'l' : 's';
+            renderEditor();
+          }));
+          tools.appendChild(makeBtn('\u2191', 'ed small', function () {
             if (index <= 0) return;
             var tmp = widgets[index - 1];
             widgets[index - 1] = widgets[index];
             widgets[index] = tmp;
-            renderWidgetList();
+            renderEditor();
           }));
-          head.appendChild(makeBtn('DOWN', 'ed', function () {
+          tools.appendChild(makeBtn('\u2193', 'ed small', function () {
             if (index >= widgets.length - 1) return;
             var tmp = widgets[index + 1];
             widgets[index + 1] = widgets[index];
             widgets[index] = tmp;
-            renderWidgetList();
+            renderEditor();
           }));
-          head.appendChild(makeBtn('SIZE: ' + widget.size.toUpperCase(), 'ed', function () {
-            widget.size = widget.size === 's' ? 'm' : widget.size === 'm' ? 'l' : 's';
-            renderWidgetList();
-          }));
-          head.appendChild(makeBtn('DELETE', 'ed', function () {
+          tools.appendChild(makeBtn('X', 'ed small', function () {
             widgets.splice(index, 1);
-            renderWidgetList();
+            if (state.expandedId === widget.id) state.expandedId = null;
+            renderEditor();
           }));
-          box.appendChild(head);
+          main.appendChild(tools);
+          row.appendChild(main);
 
-          var specs = FIELD_SPECS[widget.type] || [];
-          for (var s = 0; s < specs.length; s++) {
-            box.appendChild(fieldInput(specs[s], widget, index));
+          if (open) {
+            var settings = makeEl('div', 'wrow-settings');
+            var specs = FIELD_SPECS[widget.type] || [];
+            for (var s = 0; s < specs.length; s++) {
+              settings.appendChild(fieldInput(specs[s], widget));
+            }
+            if (widget.type === 'todo') settings.appendChild(todoEditor(widget));
+            if (widget.type === 'image') settings.appendChild(imageEditor(widget));
+            settings.appendChild(makeBtn('DONE', 'ed', function () {
+              state.expandedId = null;
+              renderWidgetList();
+            }));
+            row.appendChild(settings);
           }
-          if (widget.type === 'todo') box.appendChild(todoEditor(widget, index));
-          if (widget.type === 'image') box.appendChild(imageEditor(widget));
-          el.widgetList.appendChild(box);
+          el.widgetList.appendChild(row);
         });
-        updateFitStatus(null);
       }
 
       function renderPalette() {
         el.palette.innerHTML = '';
+        el.paletteWrap.hidden = !state.paletteOpen;
+        el.paletteToggle.textContent = state.paletteOpen ? '- HIDE WIDGET LIST' : '+ ADD WIDGET';
         var types = Object.keys(WIDGET_META);
         for (var i = 0; i < types.length; i++) {
           (function (type) {
-            el.palette.appendChild(makeBtn(WIDGET_META[type].label.toUpperCase(), 'ed', function (event) {
+            var chip = makeEl('button', 'chip');
+            chip.type = 'button';
+            chip.setAttribute('data-type', type);
+            chip.appendChild(makeEl('span', 'swatch', WIDGET_META[type].label.slice(0, 2).toUpperCase()));
+            chip.appendChild(document.createTextNode(WIDGET_META[type].label.toUpperCase()));
+            chip.title = WIDGET_META[type].desc;
+            chip.onclick = function (event) {
               event.stopPropagation();
               if (state.draft.widgets.length >= MAX_WIDGETS) {
                 setEditorStatus('That is ' + MAX_WIDGETS + ' widgets. Delete one to add another.');
                 return;
               }
-              state.draft.widgets.push(defaultWidget(type));
-              setEditorStatus(WIDGET_META[type].label + ' added. ' + WIDGET_META[type].desc + '.');
-              renderWidgetList();
-            }));
+              var widget = defaultWidget(type);
+              state.draft.widgets.push(widget);
+              state.expandedId = widget.id;
+              state.paletteOpen = false;
+              renderEditor();
+              setEditorStatus(WIDGET_META[type].label + ' added \u2014 ' + WIDGET_META[type].desc + '. Fill it in below.');
+              var row = el.widgetList.querySelector('.wrow[data-wid="' + widget.id + '"]');
+              if (row && row.scrollIntoView) row.scrollIntoView();
+            };
+            el.palette.appendChild(chip);
           })(types[i]);
         }
       }
 
-      function updateFitStatus(setupToMeasure) {
-        var setup = setupToMeasure || state.draft || state.setup;
-        if (!setup) return true;
-        var saved = state.setup;
-        state.setup = normalizeClientSetup(setup);
-        renderWidgets();
-        var fits = !state.tooTall;
-        state.setup = saved;
-        renderWidgets();
-        el.fitStatus.textContent = fits ?
-          'FIT: OK — this setup fits the screen.' :
-          'FIT: TOO TALL — remove a widget or shrink one (S/M/L).';
-        return fits;
-      }
-
-      function saveDraft(publishAfter) {
-        state.setup = normalizeClientSetup(state.draft);
-        state.setupName = String(el.setupNameInput.value || '').trim().slice(0, 80) || 'MY SCREENSAVER';
-        state.setupDesc = String(el.setupDescInput.value || '').trim().slice(0, 240);
-        persistLocal();
-        renderAll();
-        refreshStale(true);
-
-        if (!state.token()) {
-          setEditorStatus('Saved on this Kindle.');
-          if (publishAfter) setEditorStatus('Saved on this Kindle. Log in on the dashboard to publish it for everyone.');
-          return;
-        }
-        api('PUT', '/api/screensaver/mine', { name: state.setupName, data: state.setup }, function (status, json) {
-          if (status === 200 && json && json.setup) {
-            state.setup = normalizeClientSetup(json.setup.data);
-            state.setupName = json.setup.name || state.setupName;
-            persistLocal();
-            renderAll();
-            refreshStale(true);
-            setEditorStatus(publishAfter ? 'Saved. Publishing...' : 'Saved to your account.');
-            if (publishAfter) publishDraft();
-          } else {
-            setEditorStatus('Saved on this Kindle, but the server refused the account copy (status ' + status + '). It will sync next time you save while logged in.');
-          }
-        });
-      }
-
-      function publishDraft() {
-        if (!state.token()) {
-          setEditorStatus('Log in on the dashboard first — publishing needs an account.');
-          return;
-        }
-        var name = String(el.setupNameInput.value || '').trim().slice(0, 80) || state.setupName || 'Untitled setup';
-        var description = String(el.setupDescInput.value || '').trim().slice(0, 240);
-        var data = stripPersonalCopy(state.setup);
-        api('POST', '/api/screensaver/publish', { name: name, description: description, data: data }, function (status, json) {
-          if (status === 201 && json && json.setup) {
-            setEditorStatus('Published as "' + json.setup.name + '". Find it under COMMUNITY SETUPS.');
-            loadGallery('');
-          } else {
-            var reason = json && json.error ? json.error : 'Publishing failed (status ' + status + ').';
-            setEditorStatus(reason);
-          }
-        });
-      }
-
-      function loadGallery(query) {
+              function loadGallery(query) {
         el.galleryList.innerHTML = '';
         if (!state.token()) {
           el.galleryList.appendChild(makeEl('p', 'ed-note', 'Log in on the dashboard to browse community setups.'));
@@ -2431,10 +2698,61 @@
         tick(true);
       };
 
+      function saveDraft(publishAfter) {
+        state.setup = normalizeClientSetup(state.draft);
+        state.setupName = String(el.setupNameInput.value || '').trim().slice(0, 80) || 'MY SCREENSAVER';
+        state.setupDesc = String(el.setupDescInput.value || '').trim().slice(0, 240);
+        persistLocal();
+        renderAll();
+        refreshStale(true);
+        state.savedSetup = clone(state.setup);
+        state.savedName = state.setupName;
+        state.savedDesc = state.setupDesc;
+        state.editorDirty = false;
+
+        if (!state.token()) {
+          setEditorStatus(publishAfter
+            ? 'Saved on this Kindle. Log in on the dashboard to publish it for everyone.'
+            : 'Saved on this Kindle.');
+          return;
+        }
+        setEditorStatus('Saving to your account...');
+        api('PUT', '/api/screensaver/mine', { name: state.setupName, data: state.setup }, function (status, json) {
+          if (status === 200 && json && json.setup) {
+            state.setup = normalizeClientSetup(json.setup.data);
+            state.setupName = json.setup.name || state.setupName;
+            persistLocal();
+            renderAll();
+            setEditorStatus(publishAfter ? 'Saved. Publishing...' : 'Saved to your account.');
+            if (publishAfter) publishDraft();
+          } else {
+            setEditorStatus('Saved on this Kindle, but the server refused the account copy (status ' + status + '). It will sync next time you save while logged in.');
+          }
+        });
+      }
+
+      function publishDraft() {
+        if (!state.token()) {
+          setEditorStatus('Log in on the dashboard first \u2014 publishing needs an account.');
+          return;
+        }
+        var name = String(el.setupNameInput.value || '').trim().slice(0, 80) || state.setupName || 'Untitled setup';
+        var description = String(el.setupDescInput.value || '').trim().slice(0, 240);
+        var data = stripPersonalCopy(state.setup);
+        api('POST', '/api/screensaver/publish', { name: name, description: description, data: data }, function (status, json) {
+          if (status === 201 && json && json.setup) {
+            setEditorStatus('Published as "' + json.setup.name + '". Find it under COMMUNITY SETUPS.');
+            loadGallery('');
+          } else {
+            var reason = json && json.error ? json.error : 'Publishing failed (status ' + status + ').';
+            setEditorStatus(reason);
+          }
+        });
+      }
+
       document.getElementById('saveBtn').onclick = function (event) {
         event.stopPropagation();
         saveDraft(false);
-        closeEditor();
       };
       document.getElementById('publishBtn').onclick = function (event) {
         event.stopPropagation();
@@ -2443,20 +2761,33 @@
       document.getElementById('resetBtn').onclick = function (event) {
         event.stopPropagation();
         state.draft = defaultSetup();
+        state.expandedId = null;
         el.setupNameInput.value = 'MY SCREENSAVER';
         el.bgInk.value = state.draft.background.ink;
-        renderBgControls();
-        renderWidgetList();
+        renderEditor();
         setEditorStatus('Back to the starter setup. SAVE to keep it.');
-        updateFitStatus(state.draft);
       };
       document.getElementById('closeEditorBtn').onclick = function (event) {
         event.stopPropagation();
-        closeEditor();
+        closeEditor(false);
+      };
+      el.previewToggle.onclick = function (event) {
+        event.stopPropagation();
+        setPreviewMode(el.editorPanel.hidden === false);
+      };
+      el.editFloat.onclick = function (event) {
+        event.stopPropagation();
+        setPreviewMode(false);
+      };
+      el.paletteToggle.onclick = function (event) {
+        event.stopPropagation();
+        state.paletteOpen = !state.paletteOpen;
+        renderPalette();
       };
 
       el.bgInk.onchange = function () {
         state.draft.background.ink = el.bgInk.value;
+        previewPage();
       };
       el.bgImageFile.onchange = function () {
         if (!el.bgImageFile.files || !el.bgImageFile.files[0]) return;
@@ -2468,7 +2799,8 @@
           state.draft.background.type = 'image';
           state.draft.background.image = dataUrl;
           renderBgControls();
-          setEditorStatus('Picture will be the background once you SAVE.');
+          previewPage();
+          setEditorStatus('Picture is the background now. SAVE to keep it.');
         });
       };
       document.getElementById('bgUrlBtn').onclick = function (event) {
@@ -2481,7 +2813,8 @@
         state.draft.background.type = 'image';
         state.draft.background.image = cleaned;
         renderBgControls();
-        setEditorStatus('URL picture set. SAVE to keep it.');
+        previewPage();
+        setEditorStatus('URL picture is the background now. SAVE to keep it.');
       };
       document.getElementById('bgRemoveBtn').onclick = function (event) {
         event.stopPropagation();
@@ -2490,6 +2823,7 @@
         state.draft.background.image = '';
         el.bgImageUrl.value = '';
         renderBgControls();
+        previewPage();
       };
       document.getElementById('galleryGoBtn').onclick = function (event) {
         event.stopPropagation();
