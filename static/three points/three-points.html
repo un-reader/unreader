@@ -1,4 +1,1540 @@
-};
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Three Points, a turn-based pixel-art climbing game for E Ink.">
+<title>Three Points — E Ink Climbing Game</title>
+<style>
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden}
+body{background:#efefed;color:#141414;font:16px/1.4 Arial,sans-serif}
+[hidden]{display:none!important}
+.shell{display:flex;flex-direction:column;width:100%;height:100vh;height:100dvh;max-width:1120px;margin:0 auto;padding:12px 18px 14px}
+.mast,.board-head,.theme,.stats,.controls,.game-layout,.actions,.gear-row{display:flex}
+.mast,.board-head,.stats{justify-content:space-between;align-items:center}
+.mast,.route-bar,.board-head,.route-meter,.stats,.controls,.sidebar{flex-shrink:0}
+.mast{padding-bottom:7px;margin-bottom:8px;border-bottom:2px solid #141414}
+.brand,.theme button,.board-head,.stats,.controls button,.restart,.help-title{font-family:'Courier New',monospace;font-weight:bold}
+.brand{margin:0;letter-spacing:.08em;font-size:20px;white-space:nowrap}
+.brand-mark{display:inline-block;vertical-align:-3px;width:21px;height:17px;margin-right:8px;background:#151515;clip-path:polygon(0 100%,30% 42%,45% 60%,68% 0,100% 100%)}
+.theme{border:2px solid #171717;background:#fff}
+button{appearance:none;-webkit-appearance:none;border-radius:0;background:#fff;color:#111;cursor:pointer;font:inherit;touch-action:manipulation}
+button:focus{outline:2px dashed #555;outline-offset:2px}
+button[aria-pressed=true]{background:#171717;color:#fff}
+.theme button{border:0;min-height:33px;padding:4px 11px;font-size:13px;white-space:nowrap}
+.theme button+button{border-left:1px solid #111}
+.route-bar{display:flex;align-items:center;justify-content:space-between;margin:0 0 9px;border:2px solid #111;background:#fff;padding:4px 9px 4px 12px;font:700 14px/1.2 'Courier New',monospace}
+.route-bar button{font:inherit;background:#161616;color:#fff;border:2px solid #111;min-height:35px;padding:4px 9px;white-space:nowrap}
+.route-settings{flex:1;min-width:0}
+.difficulty{display:flex;align-items:center;min-height:23px;white-space:nowrap}
+.difficulty>span{width:10ch}
+.difficulty input{width:41%;max-width:290px;min-width:46px;margin:0 8px;accent-color:#222;cursor:pointer}
+.difficulty output{min-width:8ch}
+.game-layout{flex:1;min-height:0;gap:12px;align-items:stretch}
+.game{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.sidebar{width:29%;min-width:218px;max-width:318px}
+.frame,.panel{background:#fff;border:2px solid #111}
+.frame{display:flex;flex:1;flex-direction:column;min-height:0;overflow:hidden}
+.board-head{min-height:29px;padding:3px 9px;background:#171717;color:#fff;font-size:13px;letter-spacing:.04em}
+.route-meter{display:flex;align-items:center;min-height:25px;padding:3px 8px;border-bottom:2px solid #111;font:700 13px 'Courier New',monospace}
+.route-meter progress{flex:1;width:50%;height:12px;margin-right:7px;appearance:none;-webkit-appearance:none;border:1px solid #111;background:#fff;color:#111}
+.route-meter progress::-webkit-progress-bar{background:#fff}
+.route-meter progress::-moz-progress-bar{background:#111}
+.route-meter progress::-webkit-progress-value{background:#111}
+.effort-meter{border-top:2px solid #111;border-bottom:0;min-height:23px}
+.effort-meter progress{height:10px;margin-left:7px}
+.board-space{flex:1;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#d8d8d8}
+.board{position:relative;width:100%;aspect-ratio:4/3;flex:none;line-height:0}
+.board canvas,.board .overlay,.board .tiles{position:absolute;top:0;left:0;display:block;width:100%;height:100%;image-rendering:crisp-edges;image-rendering:pixelated}
+.board .overlay{cursor:crosshair;touch-action:manipulation}
+.board .overlay:focus{outline:2px dashed #111;outline-offset:-3px}
+.stats{border-top:2px solid #111;padding:3px 8px;font-size:13px;min-height:33px;white-space:nowrap}
+#wait-turn,#stretch{border:1px solid #111;padding:2px 7px;min-height:27px;font:inherit}
+#wait-turn:disabled,#stretch:disabled,.gear-row button:disabled,.restart:disabled{color:#555;border-color:#888;cursor:default}
+.turn-actions{display:flex}
+.turn-actions button+button{margin-left:5px}
+.controls{margin:6px -3px 0}
+.controls button{flex:1;min-width:0;margin:0 3px;border:2px solid #111;min-height:39px;padding:3px 2px;font-size:14px;text-align:center;white-space:nowrap}
+.controls .short{display:none}
+.controls button[data-loose=true]{border-style:dashed;text-decoration:underline}
+.panel{padding:10px 11px;margin-bottom:7px}
+.panel h2{font:700 14px/1.15 'Courier New',monospace;letter-spacing:.07em;text-transform:uppercase;margin:0 0 6px}
+.status{margin:0;min-height:4em;font-size:15px;line-height:1.3}
+.status-slot{position:relative}
+.grip-tip{position:absolute;top:0;right:0;left:0;min-height:0!important;height:auto!important}
+.status-obscured{visibility:hidden}
+.gear-row{flex-wrap:wrap;margin:8px -3px 0;font:700 13px/1.2 'Courier New',monospace}
+.gear-row span,.gear-row button{display:inline-flex;align-items:center;margin:2px 3px;border:1px solid #111;min-height:27px;padding:3px 6px;white-space:nowrap}
+.gear-row button{font:inherit}
+.actions{gap:5px}
+.restart{padding:4px 5px;min-height:34px;border:2px solid #111;font-size:13px;white-space:nowrap}
+.actions .restart{flex:1;min-width:0}
+.actions #show-help{flex:2.8;white-space:normal}
+.side-note{font-size:12px;margin:5px 0 0}
+.grip-key{margin:7px 0 0;padding:7px 9px;border:2px solid #111;background:#fff}
+.grip-key h2{margin:0 0 5px;font:700 13px 'Courier New',monospace;text-transform:uppercase}
+.key-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 6px;font-size:12px}
+.key-grid .key{width:21px;height:17px;margin-right:5px;font-size:11px}
+.key-grid .legend-row{min-height:18px}
+.key-grid button{min-width:0;min-height:24px;padding:1px;border:1px solid transparent;text-align:left;line-height:1.15}
+.key-grid button[aria-expanded=true]{border-color:#111;text-decoration:underline}
+.help-overlay{position:fixed;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;padding:8px;background:rgba(0,0,0,.56);z-index:3}
+.help-dialog{width:100%;max-width:440px;padding:12px 14px;background:#fff;border:2px solid #111}
+.help-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.help-title h2{margin:0;font:700 19px/1.2 'Courier New',monospace}
+.help-tabs{display:flex;margin:0 0 10px}
+.help-tabs button{flex:1;min-height:33px;font:700 14px 'Courier New',monospace;border:1px solid #111}
+.help-sheet{min-height:150px;font-size:15px}
+.help-sheet ul{padding-left:19px;margin:0}
+.help-sheet li+li{margin-top:7px}
+.legend-row{display:flex;align-items:center;min-height:25px}
+.key{display:inline-flex;flex:none;align-items:center;justify-content:center;width:24px;height:19px;margin-right:8px;border:2px solid #111;background:#111;color:#fff;font:bold 13px 'Courier New',monospace}
+.key.ice,.key.open{background:#fff;color:#111}
+.key.open{border-style:dashed}
+.color{background:#eeece2;color:#231e1e}
+.color .board-space{background:#d2bfb1}
+.color .board-head,.color button[aria-pressed=true],.color .brand-mark{background:#292022}
+.color .panel,.color .frame,.color .theme,.color button[aria-pressed=false],.color .restart,.color .route-bar,.color .help-dialog,.color .grip-key{background:#fffaf0}
+.color button[aria-pressed=true]{color:#fffaf0}
+@media(max-width:720px) and (orientation:portrait), (max-width:500px){
+  .shell{padding:6px 8px 7px;max-width:540px}
+  .mast{padding-bottom:5px;margin-bottom:5px}
+  .route-bar{margin-bottom:6px}
+  .game-layout{flex-direction:column;gap:6px}
+  .sidebar{width:100%;min-width:0;max-width:none}
+  .panel{padding:5px 7px;margin-bottom:4px}
+  .panel h2{display:none}
+  .status{height:3.8em;min-height:0;font-size:13px}
+  .gear-row{margin:2px -3px 0}
+  .side-note{display:none}
+  .grip-key{margin-top:4px;padding:3px 6px}
+  .grip-key h2{margin-bottom:3px;font-size:12px}
+  .key-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 4px}
+}
+@media(max-height:520px){
+  .shell{padding-top:4px;padding-bottom:4px}
+  .mast{margin-bottom:4px;padding-bottom:4px}
+  .route-bar{padding-top:2px;padding-bottom:2px;margin-bottom:5px}
+  .route-settings .difficulty{min-height:21px}
+  .board-head{min-height:23px}
+  .route-meter{min-height:21px;padding-top:2px;padding-bottom:2px}
+  .effort-meter{min-height:19px}
+  .controls{margin-top:4px}
+  .controls button{min-height:34px}
+  .help-dialog{padding:9px 10px}
+  .help-title,.help-tabs{margin-bottom:6px}
+  .help-sheet{font-size:14px;min-height:0}
+  .grip-key h2{margin-bottom:2px}
+  .grip-key{padding-top:3px;padding-bottom:3px}
+}
+@media(max-width:420px){
+  .brand{font-size:15px}
+  .brand-mark{width:17px;margin-right:4px}
+  .theme button{font-size:12px;padding:3px 6px;min-height:30px}
+  .route-bar{padding-left:6px;padding-right:6px;font-size:12px}
+  .difficulty input{min-width:43px;margin:0 5px}
+  .difficulty output{min-width:6ch}
+  .controls button{font-size:13px}
+  .controls .long{display:none}
+  .controls .short{display:inline}
+  .board-head,.stats,.route-meter{font-size:12px}
+}
+@media(max-width:500px) and (max-height:560px){
+  .shell{padding:4px 5px 5px}
+  .mast{margin-bottom:4px;padding-bottom:3px}
+  .brand{font-size:13px;letter-spacing:.04em}
+  .theme button{font-size:11px;min-height:26px;padding:2px 5px}
+  .route-bar{margin-bottom:4px}
+  .route-bar button{font-size:11px;min-height:29px;padding:2px 5px}
+  .route-settings .difficulty{min-height:19px;font-size:11px}
+  .difficulty>span{width:9ch}
+  .difficulty input{flex:1;width:auto;min-width:33px}
+  .difficulty output{min-width:9ch}
+  .game-layout{gap:4px}
+  .frame{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto minmax(0,1fr) auto}
+  .board-head{display:none}
+  .climb-meter{grid-row:1;grid-column:1}
+  .effort-meter{grid-row:1;grid-column:2;border-top:0;border-left:1px solid #111;border-bottom:2px solid #111}
+  .board-space{grid-row:2;grid-column:1 / -1}
+  .stats{grid-row:3;grid-column:1 / -1;min-height:27px;padding:1px 5px}
+  #wait-turn,#stretch{min-height:23px;padding:1px 5px}
+  .controls button{min-height:28px;font-size:12px}
+  .panel{padding:3px 5px;margin-bottom:3px}
+  .status{height:3.6em;font-size:12px;line-height:1.2}
+  .gear-row{margin-top:1px;font-size:11px}
+  .gear-row span,.gear-row button{min-height:21px;margin-top:1px;margin-bottom:1px;padding:2px 5px}
+  .actions .restart{min-height:27px;padding:3px;font-size:11px}
+  .actions #show-help{flex:3.3}
+  .grip-key{display:flex;align-items:center;gap:5px;margin-top:3px;padding:3px 4px}
+  .grip-key h2{flex:none;width:4ch;font-size:11px;line-height:1.1;margin:0}
+  .key-grid{flex:1;min-width:0;gap:2px 3px;font-size:11px}
+  .key-grid .key{width:17px;height:15px;margin-right:3px}
+  .key-grid .legend-row{min-height:15px}
+  .key-grid button{min-height:18px;padding:0 1px}
+}
+@media(max-height:460px) and (min-width:501px) and (orientation:landscape){
+  .sidebar .panel{padding:5px 7px;margin-bottom:4px}
+  .sidebar .panel h2{display:none}
+  .status{height:4.6em;min-height:0;font-size:12px;line-height:1.2}
+  .gear-row{margin-top:2px;font-size:10px}
+  .gear-row span,.gear-row button{padding:2px 3px;min-height:20px;margin:1px 2px}
+  .actions .restart{padding:3px;min-height:26px;font-size:11px}
+  .grip-key{margin-top:4px;padding:3px 5px}
+  .grip-key h2{font-size:11px;margin-bottom:3px}
+  .key-grid{gap:2px 4px;font-size:11px;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .key-grid .key{width:17px;height:15px;margin-right:3px}
+  .key-grid .legend-row{min-height:15px}
+  .key-grid button{min-height:19px;padding:0 1px}
+  .side-note{display:none}
+}
+</style>
+</head>
+<body>
+<main class="shell">
+  <header class="mast">
+    <h1 class="brand"><span class="brand-mark" aria-hidden="true"></span>THREE POINTS</h1>
+    <div class="theme" role="group" aria-label="Kindle display mode">
+      <button type="button" id="paperwhite" aria-pressed="true">Paperwhite</button>
+      <button type="button" id="kindle-color" aria-pressed="false">Kindle Color</button>
+    </div>
+  </header>
+  <div class="route-bar">
+    <div class="route-settings">
+      <label class="difficulty" for="difficulty"><span>Difficulty</span><input type="range" id="difficulty" min="1" max="5" value="3" step="1" aria-label="Difficulty" aria-valuetext="Standard"><output id="difficulty-name" for="difficulty">Standard</output></label>
+      <label class="difficulty" for="climb-length"><span>Length</span><input type="range" id="climb-length" min="1" max="5" value="2" step="1" aria-label="Climb length" aria-valuetext="Tall"><output id="length-name" for="climb-length">Tall</output></label>
+    </div>
+    <button type="button" id="new-level">New climb</button>
+  </div>
+  <div class="game-layout">
+    <section class="game" aria-label="Climbing game">
+      <div class="frame">
+        <div class="board-head"><span>THE NORTH FACE</span><span id="route-id">SINGLEPLAYER</span></div>
+        <div class="route-meter climb-meter"><progress id="route-progress" value="0" max="100" aria-label="Climb progress"></progress><span id="height">0%</span></div>
+        <div class="board-space" id="board-space">
+          <div class="board" id="board-window">
+            <canvas id="terrain" width="360" height="270" aria-hidden="true"></canvas>
+            <canvas id="tiles" class="tiles" width="360" height="270" aria-hidden="true"></canvas>
+            <canvas id="cliff" class="overlay" width="360" height="270" tabindex="0" aria-label="Cliff grid. Select a limb, then tap an outlined hold. With a keyboard, use the arrow keys and Enter."></canvas>
+          </div>
+        </div>
+        <div class="route-meter effort-meter" id="effort-meter" hidden><span>ENERGY</span><progress id="grip-progress" max="12" value="12" aria-label="Grip energy"></progress><span id="grip-label">12/12</span></div>
+        <div class="stats"><span id="moves">TURNS 0</span><span id="contact">GRIP 4/4</span><div class="turn-actions"><button type="button" id="stretch" aria-pressed="false" hidden>Stretch</button><button type="button" id="wait-turn">Wait turn</button></div></div>
+      </div>
+      <div class="controls" id="controls" role="group" aria-label="Select a limb">
+        <button type="button" aria-label="Left hand" aria-pressed="false"><span class="long">Left hand</span><span class="short">L hand</span></button>
+        <button type="button" aria-label="Right hand" aria-pressed="false"><span class="long">Right hand</span><span class="short">R hand</span></button>
+        <button type="button" aria-label="Left foot" aria-pressed="false"><span class="long">Left foot</span><span class="short">L foot</span></button>
+        <button type="button" aria-label="Right foot" aria-pressed="false"><span class="long">Right foot</span><span class="short">R foot</span></button>
+      </div>
+    </section>
+    <aside class="sidebar">
+      <section class="panel">
+        <h2>Climb status</h2>
+        <div class="status-slot">
+          <p class="status" id="status" role="status" aria-live="polite">Tap a grip to use the nearest available limb, or select a limb first.</p>
+          <p class="status grip-tip" id="grip-tip" role="status" aria-live="polite" hidden><strong id="grip-tip-name"></strong><span id="grip-tip-text"></span></p>
+        </div>
+        <div class="gear-row" aria-label="Power-ups">
+          <span id="chalk-count" title="Chalk automatically prevents one slip">Chalk 0</span>
+          <span id="rope-count" title="A rope catches one fall">Rope 0</span>
+          <button type="button" id="use-piton" aria-pressed="false" disabled title="A piton guarantees your next regrip">Use piton (0)</button>
+        </div>
+      </section>
+      <div class="actions">
+        <button class="restart" type="button" id="restart" aria-label="Restart climb">Restart</button>
+        <button class="restart" type="button" id="undo" aria-label="Undo move" disabled>Undo</button>
+        <button class="restart" type="button" id="show-help" aria-haspopup="dialog" aria-expanded="false">I don't know how to play</button>
+      </div>
+      <section class="grip-key" aria-labelledby="grip-key-heading">
+        <h2 id="grip-key-heading">Grip key</h2>
+        <div class="key-grid">
+          <button class="legend-row" type="button" id="key-rock" aria-controls="grip-tip" aria-expanded="false"><span class="key" aria-hidden="true">●</span>Rock</button>
+          <button class="legend-row" type="button" id="key-ledge" aria-controls="grip-tip" aria-expanded="false"><span class="key" aria-hidden="true">⊏</span>Ledge</button>
+          <button class="legend-row" type="button" id="key-ice" aria-controls="grip-tip" aria-expanded="false"><span class="key ice" aria-hidden="true">///</span>Ice</button>
+          <button class="legend-row" type="button" id="key-fissure" aria-controls="grip-tip" aria-expanded="false"><span class="key ice" aria-hidden="true">›</span>Fissure</button>
+          <button class="legend-row" type="button" id="key-fragile" aria-controls="grip-tip" aria-expanded="false"><span class="key" aria-hidden="true">X</span>Fragile</button>
+          <button class="legend-row" type="button" id="key-reachable" aria-controls="grip-tip" aria-expanded="false"><span class="key open" aria-hidden="true"></span>Reachable</button>
+        </div>
+      </section>
+      <p class="side-note" id="save-note">Progress saves in this browser.</p>
+    </aside>
+  </div>
+</main>
+<div class="help-overlay" id="help-overlay" hidden>
+  <section class="help-dialog" role="dialog" aria-modal="true" aria-labelledby="help-heading">
+    <div class="help-title"><h2 id="help-heading">How to climb</h2><button class="restart" type="button" id="close-help">Close</button></div>
+    <div class="help-tabs" role="group" aria-label="Help topics">
+      <button type="button" id="help-climb" aria-pressed="true">Climb</button>
+      <button type="button" id="help-hazards" aria-pressed="false">Hazards</button>
+      <button type="button" id="help-gear" aria-pressed="false">Gear</button>
+    </div>
+    <div class="help-sheet" id="help-climb-sheet">
+      <ul>
+        <li>Tap a grip to move the nearest available limb. Select a hand or foot to see what it can reach.</li>
+        <li>Hand moves spend energy. Rest with both feet planted or move a foot onto a small ledge to recover.</li>
+        <li>Use Stretch for extra reach. Tap a hold marked ! twice to commit.</li>
+        <li>Grip one summit flag, then tap the other to finish.</li>
+      </ul>
+    </div>
+    <div class="help-sheet" id="help-hazards-sheet" hidden>
+      <ul>
+        <li>Platforms move each turn, even when you rest. Dashed marks preview their next position. Any hit sends you to the base.</li>
+        <li>A slipped hand hangs loose until you regrip. If your other hand slips too, you drop eight rows.</li>
+      </ul>
+      <div class="legend-row"><span class="key ice" aria-hidden="true">///</span>Ice, 18% slip chance</div>
+      <div class="legend-row"><span class="key ice" aria-hidden="true">›</span>Fissure, close-range grip</div>
+      <div class="legend-row"><span class="key" aria-hidden="true">X</span>Fragile, crumbles when released</div>
+    </div>
+    <div class="help-sheet" id="help-gear-sheet" hidden>
+      <ul>
+        <li>Land on a gear tile to collect it. <strong>C</strong> is chalk, <strong>R</strong> is rope, and <strong>P</strong> is a piton.</li>
+        <li>Chalk stops one slip. A rope catches an ordinary fall.</li>
+        <li>Tap Use piton to guarantee your next regrip.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  var SIZE = 30;
+  var VIEW_ROWS = 9;
+  var VIEW_HEIGHT = SIZE * VIEW_ROWS;
+  var SLIP_CHANCE = 0.0015;
+  var ICE_SLIP_CHANCE = 0.18;
+  var STRETCHED_ICE_SLIP_CHANCE = 0.26;
+  var TIRED_SLIP_CHANCE = 0.025;
+  var WIDE_PLATFORM_HALF_WIDTH = 28;
+  var WIDE_PLATFORM_HALF_HEIGHT = 12;
+  var names = ['Left hand', 'Right hand', 'Left foot', 'Right foot'];
+  var classic = [
+    '.....S.S....',
+    '....o.o.o...',
+    '...o.oi..o..',
+    '...o.=i.o...',
+    '..o.o.i.=o..',
+    '...o.o.o.o..',
+    '..o..i..o...',
+    '...o.i.o.o..',
+    '..o.=o.o....',
+    '...oo.o.o...',
+    '...o.o.o....',
+    '..o.o.o.o...'
+  ];
+  var rows, holds, pickups, platforms, effortCap, stretchChance, landings;
+  var gearNames = {C: 'Chalk', R: 'Safety rope', P: 'Piton'};
+
+  function loadMap(map) {
+    rows = map.rows;
+    pickups = map.pickups;
+    platforms = map.platforms || [];
+    landings = map.landings || {};
+    effortCap = map.effortCap || 0;
+    stretchChance = map.stretchChance || 0;
+    holds = [];
+    var obstacleHolds = [];
+    for (var y = 0; y < rows.length; y += 1) {
+      for (var x = 0; x < rows[y].length; x += 1) {
+        var kind = rows[y].charAt(x);
+        if ('o=S!'.indexOf(kind) >= 0) holds.push({x: x, y: y, kind: kind});
+        else if (kind === 'i' || kind === '#') obstacleHolds.push({x: x, y: y, kind: kind});
+      }
+    }
+    // Keep existing hold indices stable for saved poses, broken holds, and rope anchors.
+    holds = holds.concat(obstacleHolds);
+  }
+
+  function at(col, row) {
+    for (var i = 0; i < holds.length; i += 1) {
+      if (holds[i].x === col && holds[i].y === row) return i;
+    }
+    return -1;
+  }
+
+  function fresh() {
+    var base = rows.length - 1;
+    return {pose: [at(4, base - 2), at(6, base - 2), at(4, base), at(6, base)], loose: -1, moves: 0, won: false,
+      broken: {}, collected: {}, gear: {C: 0, R: 0, P: 0}, anchor: null, energy: effortCap};
+  }
+
+  function copy(source) {
+    var result = {};
+    for (var key in source) if (Object.prototype.hasOwnProperty.call(source, key)) result[key] = source[key];
+    return result;
+  }
+
+  function tileKey(hold) { return hold.x + ',' + hold.y; }
+
+  function release(position, limb) {
+    var broken = copy(position.broken);
+    var previous = holds[position.pose[limb]];
+    if (limb !== position.loose && previous.kind === '!') broken[position.pose[limb]] = true;
+    return broken;
+  }
+
+  function topHand(position) {
+    if (position.loose === 0) return 1;
+    if (position.loose === 1) return 0;
+    return holds[position.pose[0]].y <= holds[position.pose[1]].y ? 0 : 1;
+  }
+
+  function platformColumn(platform, turn) {
+    var stretch = platform.right - platform.left;
+    var step = (turn + platform.phase) % (2 * stretch);
+    return platform.left + (step <= stretch ? step : 2 * stretch - step);
+  }
+
+  function center(hold) { return {x: hold.x * SIZE + 15, y: hold.y * SIZE + 15}; }
+
+  function climberGeometry(position) {
+    var anchors = position.pose.map(function (index) { return center(holds[index]); });
+    var centerX = 0, centerY = 0, count = 0;
+    anchors.forEach(function (p, limb) {
+      if (limb === position.loose) return;
+      centerX += p.x; centerY += p.y; count += 1;
+    });
+    centerX = Math.round(centerX / count / 2) * 2;
+    centerY = Math.round(centerY / count / 2) * 2;
+    if (position.loose >= 0) {
+      var hanging = position.loose;
+      anchors[hanging] = {x: centerX + (hanging % 2 ? 18 : -18), y: centerY + (hanging < 2 ? 14 : 25)};
+    }
+    var segments = anchors.map(function (p, limb) {
+      var shoulderX = centerX + (limb % 2 ? 5 : -5);
+      var shoulderY = centerY + (limb < 2 ? -4 : 6);
+      var bendX = (p.x + shoulderX) / 2 + (limb % 2 ? 5 : -5);
+      var bendY = (p.y + shoulderY) / 2 + (limb < 2 ? -3 : 3);
+      return [shoulderX, shoulderY, bendX, bendY, p.x, p.y];
+    });
+    return {x: centerX, y: centerY, anchors: anchors, segments: segments};
+  }
+
+  function boxesTouch(a, b) {
+    return a.left <= b.right && a.right >= b.left && a.top <= b.bottom && a.bottom >= b.top;
+  }
+
+  function segmentTouches(box, x0, y0, x1, y1) {
+    // Match the pixel line's two-pixel grid and allow for its four-pixel outline.
+    x0 = Math.round(x0 / 2) * 2; y0 = Math.round(y0 / 2) * 2;
+    x1 = Math.round(x1 / 2) * 2; y1 = Math.round(y1 / 2) * 2;
+    var dx = x1 - x0, dy = y1 - y0;
+    var left = box.left - 4, right = box.right + 4;
+    var top = box.top - 4, bottom = box.bottom + 4;
+    if ((!dx && (x0 < left || x0 > right)) || (!dy && (y0 < top || y0 > bottom))) return false;
+    var nearX = dx ? Math.min((left - x0) / dx, (right - x0) / dx) : 0;
+    var farX = dx ? Math.max((left - x0) / dx, (right - x0) / dx) : 1;
+    var nearY = dy ? Math.min((top - y0) / dy, (bottom - y0) / dy) : 0;
+    var farY = dy ? Math.max((top - y0) / dy, (bottom - y0) / dy) : 1;
+    return Math.max(0, nearX, nearY) <= Math.min(1, farX, farY);
+  }
+
+  function widePlatformHits(platform, position, now, before) {
+    var geometry = climberGeometry(position);
+    var altitude = platform.row * SIZE + 15;
+    var box = {left: Math.min(now, before) * SIZE + 15 - WIDE_PLATFORM_HALF_WIDTH,
+      right: Math.max(now, before) * SIZE + 15 + WIDE_PLATFORM_HALF_WIDTH,
+      top: altitude - WIDE_PLATFORM_HALF_HEIGHT, bottom: altitude + WIDE_PLATFORM_HALF_HEIGHT};
+    var x = geometry.x, y = geometry.y;
+    if (boxesTouch(box, {left: x - 8, right: x + 8, top: y - 18, bottom: y - 5}) ||
+        boxesTouch(box, {left: x - 9, right: x + 9, top: y - 9, bottom: y + 11})) return true;
+    return geometry.segments.some(function (limb) {
+      return segmentTouches(box, limb[0], limb[1], limb[2], limb[3]) ||
+        segmentTouches(box, limb[2], limb[3], limb[4], limb[5]) ||
+        boxesTouch(box, {left: limb[4] - 5, right: limb[4] + 5, top: limb[5] - 5, bottom: limb[5] + 5});
+    });
+  }
+
+  function poseNearHeight(position, row) {
+    var highest = rows.length, lowest = 0;
+    for (var i = 0; i < position.pose.length; i += 1) {
+      if (i === position.loose) continue;
+      var y = holds[position.pose[i]].y;
+      highest = Math.min(highest, y); lowest = Math.max(lowest, y);
+    }
+    return row >= highest - 2 && row <= lowest + 2;
+  }
+
+  function platformHits(platform, position) {
+    var now = platformColumn(platform, position.moves);
+    var before = platformColumn(platform, Math.max(0, position.moves - 1));
+    if (platform.wide) return poseNearHeight(position, platform.row) && widePlatformHits(platform, position, now, before);
+    var left = Math.min(now, before) - 0.39;
+    var right = Math.max(now, before) + 0.39;
+    var sumX = 0, sumY = 0, count = 0;
+    for (var limb = 0; limb < position.pose.length; limb += 1) {
+      if (limb === position.loose) continue;
+      var grip = holds[position.pose[limb]];
+      if (grip.y === platform.row && grip.x >= left && grip.x <= right) return true;
+      sumX += grip.x; sumY += grip.y; count += 1;
+    }
+    return Math.abs(sumY / count - platform.row) <= 0.43 && sumX / count >= left && sumX / count <= right;
+  }
+
+  function afterPlatforms(position, result, pickup) {
+    for (var i = 0; i < platforms.length; i += 1) {
+      if (platformHits(platforms[i], position)) return {position: fresh(), result: 'platform fall'};
+    }
+    return {position: position, result: result, pickup: pickup};
+  }
+
+  function inReach(position, limb, target, stretch) {
+    var hold = holds[target];
+    if (position.broken[target]) return false;
+    if (limb >= 2 && hold.kind === 'S') return false;
+    // A planted summit hand lets the other swing up to the finish ledge.
+    if (limb < 2 && hold.kind === 'S' && position.loose !== 1 - limb &&
+        holds[position.pose[1 - limb]].kind === 'S' && position.pose[1 - limb] !== target) return true;
+    var handY = limb < 2 ? hold.y : rows.length;
+    var sumX = 0;
+    var sumY = 0;
+    var count = 0;
+    var i, other;
+    for (i = 0; i < names.length; i += 1) {
+      if (i === limb || i === position.loose) continue;
+      if (position.pose[i] === target) return false;
+      other = holds[position.pose[i]];
+      var spread = stretch ? 5 : 4;
+      if (Math.abs(hold.x - other.x) > spread || Math.abs(hold.y - other.y) > spread) return false;
+      if (i < 2) handY = Math.min(handY, other.y);
+      sumX += other.x;
+      sumY += other.y;
+      count += 1;
+    }
+    var dx = hold.x - sumX / count;
+    var dy = hold.y - sumY / count;
+    var reach = hold.kind === '#' ? 8.5 : hold.kind === '=' && limb < 2 ? 8.5 : 10.9;
+    if (stretch) reach += 5.1;
+    if (dx * dx + dy * dy > reach) return false;
+    for (i = 2; i < names.length; i += 1) {
+      if (i !== limb && i === position.loose) continue;
+      other = i === limb ? hold : holds[position.pose[i]];
+      if (other.y <= handY) return false;
+    }
+    return true;
+  }
+
+  function gripInfo(position, limb, target, allowStretch) {
+    var hold = holds[target];
+    var regrip = limb === position.loose;
+    var stretched = !inReach(position, limb, target);
+    if (stretched && (!effortCap || !allowStretch || limb > 1 || position.loose >= 0 || !inReach(position, limb, target, true))) return null;
+    var cost = 0;
+    if (effortCap && limb < 2 && !regrip && hold.kind !== 'S') {
+      var origin = holds[position.pose[limb]];
+      var travel = Math.abs(origin.x - hold.x) + Math.abs(origin.y - hold.y);
+      cost = (stretched ? 4 : travel >= 3 ? 2 : 1) + (hold.kind === 'i' ? 1 : 0);
+    }
+    var chance = hold.kind === 'i' ? ICE_SLIP_CHANCE : SLIP_CHANCE;
+    if (stretched) chance = hold.kind === 'i' ? STRETCHED_ICE_SLIP_CHANCE : stretchChance;
+    else if (cost && position.energy - cost <= 1) chance = Math.max(chance, TIRED_SLIP_CHANCE);
+    return {cost: cost, chance: chance, stretched: stretched};
+  }
+
+  function canMove(position, limb, target, allowStretch) {
+    if (!holds[target]) return false;
+    if (limb !== position.loose && target === position.pose[limb]) return false;
+    var grip = gripInfo(position, limb, target, allowStretch);
+    if (!grip || grip.cost > position.energy) return false;
+    if (grip.stretched) {
+      var stretchedPose = position.pose.slice();
+      stretchedPose[limb] = target;
+      var ifLoose = {pose: stretchedPose, loose: limb, broken: release(position, limb)};
+      for (var rest = 0; rest < holds.length; rest += 1) if (inReach(ifLoose, limb, rest)) return true;
+      return false;
+    }
+    if (position.loose < 0 || limb === position.loose || (position.loose >= 2 && limb === topHand(position))) return true;
+    var pose = position.pose.slice();
+    pose[limb] = target;
+    var next = {pose: pose, loose: position.loose, broken: release(position, limb)};
+    // Leave at least one reachable hold for the dangling limb on every turn.
+    for (var i = 0; i < holds.length; i += 1) {
+      if (inReach(next, next.loose, i)) return true;
+    }
+    return false;
+  }
+
+  function restRecovery(position) {
+    if (!effortCap || position.loose >= 2) return 0;
+    var left = holds[position.pose[2]].kind;
+    var right = holds[position.pose[3]].kind;
+    var gain = left === 'i' || right === 'i' ? 2 : left === '=' || right === '=' ? 5 : 4;
+    return Math.min(effortCap - position.energy, gain);
+  }
+
+  function restTurn(position) {
+    var next = copy(position);
+    var gain = restRecovery(position);
+    next.energy += gain;
+    next.moves += 1;
+    return afterPlatforms(next, gain ? 'rest' : 'wait');
+  }
+
+  function fall(position, reason) {
+    if (!position.gear.R) return {position: fresh(), result: reason};
+    var next = copy(position);
+    next.gear = copy(position.gear);
+    next.gear.R -= 1;
+    if (position.anchor) {
+      next.pose = position.anchor.pose.slice();
+      next.broken = copy(position.anchor.broken);
+    }
+    next.anchor = null;
+    next.loose = -1;
+    next.moves += 1;
+    return afterPlatforms(next, 'rope');
+  }
+
+  function dropEightRows(position, next) {
+    var start = holds[position.pose[topHand(position)]].y;
+    var base = rows.length - 3;
+    var row = Math.min(base, start + 8);
+    var landing = landings[row];
+    if (!landing) {
+      var fallback = fresh();
+      // The original 12-row cliff can only need a non-base landing on row eight.
+      if (rows === classic && row === 8) {
+        fallback.pose[0] = at(7, 8);
+      }
+      landing = fallback;
+    }
+    next.pose = landing.pose.slice();
+    next.broken = copy(landing.broken);
+    next.loose = -1;
+    next.anchor = null;
+    next.energy = Math.max(next.energy, Math.ceil(effortCap / 2));
+    return {position: next, result: 'double hang', dropped: holds[next.pose[topHand(next)]].y - start};
+  }
+
+  function move(position, limb, target, roll, usePiton, allowStretch) {
+    if (position.won || !canMove(position, limb, target, allowStretch)) return {position: position, result: 'blocked'};
+    var grip = gripInfo(position, limb, target, allowStretch);
+    if (position.loose >= 2 && limb === topHand(position)) return fall(position, 'fall');
+    var next = copy(position);
+    next.pose = position.pose.slice();
+    next.broken = release(position, limb);
+    next.gear = copy(position.gear);
+    next.moves += 1;
+    next.energy -= grip.cost;
+    next.pose[limb] = target;
+    var result = limb === position.loose ? 'regrip' : 'move';
+    if (usePiton && limb === position.loose && next.gear.P) {
+      next.gear.P -= 1;
+      result = 'piton';
+    } else if (roll < grip.chance) {
+      if (next.gear.C) {
+        next.gear.C -= 1;
+        result = 'chalk';
+      } else {
+        if (next.loose >= 0 && limb !== next.loose) {
+          if (limb < 2 && next.loose < 2) return dropEightRows(position, next);
+          return fall(position, 'second slip');
+        }
+        if (position.loose < 0) next.anchor = {pose: position.pose.slice(), broken: copy(position.broken)};
+        next.loose = limb;
+        return afterPlatforms(next, 'slip');
+      }
+    }
+    if (limb === next.loose) { next.loose = -1; next.anchor = null; }
+    if (effortCap && limb > 1 && holds[target].kind === '=') next.energy = Math.min(effortCap, next.energy + 1);
+    var key = tileKey(holds[target]);
+    var pickup = pickups[key];
+    if (pickup && !next.collected[key]) {
+      next.collected = copy(next.collected);
+      next.collected[key] = true;
+      next.gear[pickup] += 1;
+    } else pickup = null;
+    next.won = next.loose < 0 && holds[next.pose[0]].kind === 'S' && holds[next.pose[1]].kind === 'S';
+    return afterPlatforms(next, next.won ? 'summit' : result, pickup);
+  }
+
+  function finalHand(position, target) {
+    if (!holds[target] || holds[target].kind !== 'S' || position.won) return -1;
+    for (var hand = 0; hand < 2; hand += 1) {
+      var other = 1 - hand;
+      if (position.loose === other || (position.loose >= 2) || position.pose[other] === target) continue;
+      if (holds[position.pose[other]].kind === 'S' && canMove(position, hand, target)) return hand;
+    }
+    return -1;
+  }
+
+  var labels = ['Easy', 'Moderate', 'Standard', 'Steep', 'Hard'];
+  var lengthLabels = ['Short', 'Tall', 'Long', 'High', 'Expedition'];
+  var rowCounts = [12, 20, 30, 44, 60];
+  var spans = [[5,7],[4,8],[3,9],[3,9],[2,9],[3,9],[2,9],[3,9],[2,9],[3,9],[3,9],[2,9]];
+  var classicMap = {rows: classic, pickups: {'3,7':'C', '9,5':'R', '8,1':'P'}, route: []};
+
+  function randomFor(seed) {
+    return function () {
+      seed = seed * 16807 % 2147483647;
+      return seed / 2147483647;
+    };
+  }
+
+  function wallSpans(length) {
+    if (!length) return spans;
+    return Array.apply(null, {length: rowCounts[length - 1]}).map(function (_, row) {
+      return row < 3 ? spans[row] : [row % 5 < 2 ? 2 : 3, row % 7 === 3 ? 8 : 9];
+    });
+  }
+
+  function emptyGrid(fill, outline) {
+    return outline.map(function (span, row) {
+      var cells = '............'.split('');
+      for (var col = span[0]; col <= span[1]; col += 1) cells[col] = fill;
+      if (row === 0) { cells[5] = 'S'; cells[6] = '.'; cells[7] = 'S'; }
+      return cells;
+    });
+  }
+
+  function lines(grid) { return grid.map(function (line) { return line.join(''); }); }
+
+  function stage(position, from, to, row) {
+    var order = to > from ? [3, 2, 1, 0] : [2, 3, 0, 1];
+    var steps = [];
+    for (var i = 0; i < order.length; i += 1) {
+      var limb = order[i];
+      var col = (limb < 2 && row === 1 ? 6 : to) + (limb % 2 ? 1 : -1);
+      var height = row + (limb < 2 ? -1 : 1);
+      var turn = move(position, limb, at(col, height), 1);
+      if (turn.result === 'blocked') return null;
+      position = turn.position;
+      steps.push([limb, col, height]);
+    }
+    return {position: position, steps: steps};
+  }
+
+  function routeFor(random, difficulty) {
+    var position = fresh();
+    var route = [];
+    var middle = 5;
+    for (var row = rows.length - 3; row >= 1; row -= 1) {
+      var centers = (row <= 2 ? [5, 6, 7] : [4, 5, 6, 7, 8]).map(function (center) {
+        var sway = Math.abs(center - middle);
+        return {center: center, order: random() + (difficulty - 3) * Math.min(sway, 2) * 0.14};
+      });
+      centers.sort(function (a, b) { return b.order - a.order; });
+      var next = null;
+      for (var i = 0; i < centers.length && !next; i += 1) next = stage(position, middle, centers[i].center, row);
+      if (!next) return null;
+      route = route.concat(next.steps);
+      position = next.position;
+      middle = next.steps[0][1] + (next.steps[0][0] % 2 ? -1 : 1);
+    }
+    return position.won ? route : null;
+  }
+
+  function replayRoute(route, plan) {
+    var position = fresh();
+    var witness = [];
+    for (var i = 0; i < route.length; i += 1) {
+      var step = route[i];
+      var turn = move(position, step[0], at(step[1], step[2]), 1);
+      if (turn.result === 'blocked' && restRecovery(position)) {
+        var rest = restTurn(position);
+        if (rest.result === 'platform fall') return null;
+        position = rest.position;
+        witness.push(position);
+        if (plan) plan.push(null);
+        i -= 1;
+        continue;
+      }
+      if (turn.result === 'blocked' || turn.result === 'platform fall') return null;
+      position = turn.position;
+      witness.push(position);
+      if (plan) plan.push(step);
+    }
+    return position.won ? witness : null;
+  }
+
+  function routeIsPossible(route) { return !!replayRoute(route); }
+
+  function fullSweepAt(row, random, witness) {
+    var phaseCount = 22;
+    var start = Math.floor(random() * phaseCount);
+    var nearby = witness.filter(function (pose) { return poseNearHeight(pose, row); });
+    for (var offset = 0; offset < phaseCount; offset += 1) {
+      var platform = {row: row, left: 0, right: 11, phase: (start + offset) % phaseCount, wide: true};
+      if (!nearby.some(function (pose) { return platformHits(platform, pose); })) return platform;
+    }
+    return null;
+  }
+
+  function placePlatforms(random, witness, difficulty, wide, fullWidth) {
+    var result = [];
+    var stride = difficulty >= 4 ? 5 : 7;
+    for (var row = rows.length - 6; row >= 3; row -= stride) {
+      if (fullWidth) {
+        var crossing = fullSweepAt(row, random, witness) || fullSweepAt(row - 1, random, witness);
+        if (crossing) result.push(crossing);
+        continue;
+      }
+      var selected = null;
+      for (var trial = 0; trial < 36 && !selected; trial += 1) {
+        var left = trial < 24 ? 2 + Math.floor(random() * 5) : trial % 2 ? 0 : 9;
+        var right = left + (trial < 24 ? 2 + Math.floor(random() * 2) : 2);
+        var platform = {row: row, left: left, right: right, phase: Math.floor(random() * (right - left) * 2), wide: !!wide};
+        if (!witness.some(function (pose) { return platformHits(platform, pose); })) selected = platform;
+      }
+      if (selected) result.push(selected);
+    }
+    if (!result.length) {
+      if (!fullWidth) result.push({row: 2, left: 0, right: 1, phase: 0, wide: !!wide});
+      else {
+        // The witness only reaches the summit row in its last few turns.
+        var summitCrossing = fullSweepAt(0, random, witness);
+        if (!summitCrossing) throw new Error('No safe summit sweep phase');
+        result.push(summitCrossing);
+      }
+    }
+    return result;
+  }
+
+  function generate(seed, difficulty, length, challenge, wide, fullWidth) {
+    var random = randomFor(seed);
+    var outline = wallSpans(length);
+    var draft = {rows: lines(emptyGrid('o', outline)), pickups: {}};
+    loadMap(draft);
+    var route = null;
+    for (var attempt = 0; attempt < 12 && !route; attempt += 1) route = routeFor(random, difficulty);
+    if (!route) {
+      // The straight route is the deterministic fallback for route construction.
+      route = [];
+      var position = fresh();
+      for (var row = rows.length - 3; row >= 1; row -= 1) {
+        var next = stage(position, 5, 5, row);
+        route = route.concat(next.steps);
+        position = next.position;
+      }
+    }
+    var reserved = {};
+    var rock = emptyGrid('.', outline);
+    fresh().pose.forEach(function (index) { reserved[tileKey(holds[index])] = {hand: true, visits: 1}; });
+    route.forEach(function (step) {
+      var key = step[1] + ',' + step[2];
+      if (!reserved[key]) reserved[key] = {hand: false, visits: 0};
+      reserved[key].hand = reserved[key].hand || step[0] < 2;
+      reserved[key].visits += 1;
+    });
+
+    var extraChance = (length ? [0.24, 0.19, 0.14, 0.08, 0.03] : [0.82, 0.69, 0.50, 0.35, 0.19])[difficulty - 1];
+    var candidates = [[], [], []];
+    for (var y = 1; y < outline.length; y += 1) {
+      for (var x = outline[y][0]; x <= outline[y][1]; x += 1) {
+        var id = x + ',' + y;
+        var entry = reserved[id];
+        var roll = random();
+        if (entry) {
+          rock[y][x] = !entry.hand && roll < 0.3 + difficulty * 0.07 ? '=' :
+            entry.visits === 1 && y > 2 && y < outline.length - 3 && roll > 1 - difficulty * 0.045 ? '!' : 'o';
+        } else if (roll < extraChance) {
+          var texture = random();
+          rock[y][x] = texture < 0.16 ? '=' : texture > 0.89 - difficulty * 0.025 ? '!' : 'o';
+        } else if (!length || roll < extraChance + 0.08) {
+          rock[y][x] = random() < 0.55 ? 'i' : '#';
+        } else if (roll > 0.73) {
+          rock[y][x] = random() < 0.55 ? '~' : ':';
+        }
+        if (y < outline.length - 1 && 'o=!'.indexOf(rock[y][x]) >= 0) {
+          var band = length ? Math.floor((y - 1) * 3 / (outline.length - 2)) : Math.min(2, Math.floor((y - 1) / 3.4));
+          candidates[band].push({id: id, order: random() + (entry ? 0 : 1)});
+        }
+      }
+    }
+    var items = {};
+    ['P', 'R', 'C'].forEach(function (item, band) {
+      candidates[band].sort(function (a, b) { return b.order - a.order; });
+      items[candidates[band][0].id] = item;
+    });
+    var map = {rows: lines(rock), pickups: items, route: route, effortCap: challenge ? 13 - difficulty : 0,
+      stretchChance: challenge ? [0.05, 0.06, 0.07, 0.09, 0.11][difficulty - 1] : 0};
+    loadMap(map);
+    var witness = replayRoute(route);
+    if (!witness) {
+      // Preserve the generated obstacles off-route if an on-route decoration fails validation.
+      route.forEach(function (step) { if (step[2] > 0) rock[step[2]][step[1]] = 'o'; });
+      map.rows = lines(rock);
+      loadMap(map);
+      witness = replayRoute(route);
+      if (!witness) throw new Error('Generated route failed validation');
+    }
+    if (length) {
+      map.platforms = placePlatforms(random, witness, difficulty, wide, fullWidth);
+      loadMap(map);
+      map.plan = [];
+      witness = replayRoute(route, map.plan);
+      if (!witness) throw new Error('Platform timing failed validation');
+    }
+    // The successful replay supplies a recoverable four-contact pose at every height.
+    map.landings = landings = {};
+    witness.forEach(function (pose) {
+      var row = holds[pose.pose[topHand(pose)]].y;
+      landings[row] = {pose: pose.pose, broken: pose.broken};
+    });
+    return map;
+  }
+
+  // Display and input
+  var terrain = document.getElementById('terrain').getContext('2d');
+  var climbStatus = document.getElementById('status');
+  var gripTip = document.getElementById('grip-tip');
+  var chosenGripKey = null;
+  var boardSpace = document.getElementById('board-space');
+  var boardWindow = document.getElementById('board-window');
+  var tiles = document.getElementById('tiles').getContext('2d');
+  var cliff = document.getElementById('cliff');
+  var ink = cliff.getContext('2d');
+  var status = document.getElementById('status');
+  var controls = document.getElementById('controls').getElementsByTagName('button');
+  var paperButton = document.getElementById('paperwhite');
+  var colorButton = document.getElementById('kindle-color');
+  var slider = document.getElementById('difficulty');
+  var lengthSlider = document.getElementById('climb-length');
+  var waitButton = document.getElementById('wait-turn');
+  var stretchButton = document.getElementById('stretch');
+  var gripProgress = document.getElementById('grip-progress');
+  var progress = document.getElementById('route-progress');
+  var pitonButton = document.getElementById('use-piton');
+  var undoButton = document.getElementById('undo');
+  var saveKey = 'three-points-v2';
+  var seed = 0;
+  var difficulty = 3;
+  var length = 2;
+  var challenge = true;
+  var widePlatforms = true;
+  var fullWidth = true;
+  var cameraTop = -1;
+  var position;
+  var previousTurn = null;
+  var pitonArmed = false;
+  var stretchArmed = false;
+  var pendingTarget = -1;
+  var mode = 'paperwhite';
+  var active = -1;
+  var targets = [];
+  var cursor = null;
+  var dirty = null;
+  var nextDirty = null;
+  var anchors = [];
+  var palettes = {
+    paperwhite: {sky:'#f5f5f5', far:'#e1e1e1', ridge:'#c7c7c7', cloud:'#fff', edge:'#252525', rock:'#555', light:'#666', dark:'#424242', seam:'#323232', snow:'#eee', ice:'#c8c8c8', slash:'#4a4a4a', grip:'#fff', sprite:'#fff', accent:'#111', warning:'#fff'},
+    color: {sky:'#e9ddca', far:'#c8a99d', ridge:'#ac8b86', cloud:'#faf2dd', edge:'#2b2028', rock:'#674b51', light:'#795758', dark:'#513841', seam:'#3d2b34', snow:'#f1e8d8', ice:'#a9cdcb', slash:'#4b777f', grip:'#fff0c6', sprite:'#ffba61', accent:'#352334', warning:'#ffdf8d'}
+  };
+  var colors = palettes[mode];
+
+  function save() {
+    try {
+      localStorage.setItem(saveKey, JSON.stringify({position: position, mode: mode, seed: seed, difficulty: difficulty, length: length, challenge: challenge, widePlatforms: widePlatforms, fullWidth: fullWidth}));
+    } catch (error) {
+      document.getElementById('save-note').textContent = 'Progress lasts for this browser session.';
+    }
+  }
+
+  function restore() {
+    var saved;
+    try {
+      saved = JSON.parse(localStorage.getItem(saveKey));
+      if (!saved) {
+        var legacy = JSON.parse(localStorage.getItem('three-points-v1'));
+        if (legacy) saved = {seed: 0, difficulty: 3, mode: legacy.mode, position: legacy.position};
+      }
+    } catch (error) {
+      document.getElementById('save-note').textContent = 'Progress lasts for this browser session.';
+    }
+    seed = saved && saved.seed >= 0 && saved.seed < 2147483647 && saved.seed === Math.floor(saved.seed) ? saved.seed : newSeed();
+    if (saved && labels[saved.difficulty - 1]) difficulty = saved.difficulty;
+    if (saved) {
+      length = lengthLabels[saved.length - 1] ? saved.length : 0;
+      challenge = saved.challenge === true;
+      widePlatforms = saved.widePlatforms === true;
+      fullWidth = saved.fullWidth === true || (widePlatforms && saved.position && saved.position.moves === 0);
+    }
+    if (saved && saved.mode === 'color') mode = 'color';
+    if (seed) generate(seed, difficulty, length, challenge, widePlatforms, fullWidth);
+    else loadMap(classicMap);
+    position = fresh();
+    var p = saved && saved.position;
+    if (p && p.pose && p.pose.length === 4 && p.loose >= -1 && p.loose <= 3 &&
+        p.loose === Math.floor(p.loose) && p.moves >= 0 && p.moves === Math.floor(p.moves)) {
+      for (var i = 0; i < p.pose.length; i += 1) if (!holds[p.pose[i]]) return;
+      position = copy(position);
+      for (var key in position) if (Object.prototype.hasOwnProperty.call(p, key)) position[key] = p[key];
+    }
+  }
+
+  function newSeed() {
+    var next = 1 + Math.floor(Math.random() * 2147483646);
+    return next === seed ? next % 2147483646 + 1 : next;
+  }
+
+  function rect(ctx, fill, left, top, width, height) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(left, top, width, height);
+  }
+
+  function track(left, top, width, height) {
+    if (!nextDirty) nextDirty = [left, top, left + width, top + height];
+    else {
+      nextDirty[0] = Math.min(nextDirty[0], left);
+      nextDirty[1] = Math.min(nextDirty[1], top);
+      nextDirty[2] = Math.max(nextDirty[2], left + width);
+      nextDirty[3] = Math.max(nextDirty[3], top + height);
+    }
+  }
+
+  function mark(fill, left, top, width, height) {
+    rect(ink, fill, left, top, width, height);
+    track(left, top, width, height);
+  }
+
+  function pixelLine(fill, x0, y0, x1, y1, width) {
+    x0 = Math.round(x0 / 2); y0 = Math.round(y0 / 2);
+    x1 = Math.round(x1 / 2); y1 = Math.round(y1 / 2);
+    var dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
+    var sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    var error = dx + dy;
+    while (true) {
+      mark(fill, x0 * 2 - width / 2, y0 * 2 - width / 2, width, width);
+      if (x0 === x1 && y0 === y1) return;
+      var twice = error * 2;
+      if (twice >= dy) { error += dy; x0 += sx; }
+      if (twice <= dx) { error += dx; y0 += sy; }
+    }
+  }
+
+  function stairs(left, top, steps, fill) {
+    for (var i = 0; i < steps.length; i += 1) {
+      var start = top + steps[i] * 6;
+      rect(terrain, fill, left + i * 6, start, 6, cameraTop * SIZE + VIEW_HEIGHT - start);
+    }
+  }
+
+  function drawTerrain() {
+    var offset = cameraTop * SIZE;
+    rect(terrain, colors.sky, 0, offset, 360, VIEW_HEIGHT);
+    stairs(0, offset + 142, [1,1,2,3,2,1,0,-1,-2,-3,-2,-1,0,1,2,3,4,3,2,1,0,-1,-2,-3,-4,-3,-2,-1,0,1,2,1,0,-1,-2,-3,-4,-5,-6,-7,-8,-7,-6,-5,-5,-4,-3,-2,-1,0,1,0,-1,-2,-3,-4,-5,-6,-7,-8], colors.far);
+    stairs(0, offset + 200, [0,-1,-2,-1,0,1,2,3,4,5,4,3,2,1,0,-1,-2,-1,0,1,2,3,4,5,6,7,8,9,9,8,7,6,5,4,3,2,1,0,-1,0,1,2,3,4,5,6,5,4,3,2,1,0,-1,-2,-3,-4,-3,-2,-1,0], colors.ridge);
+    rect(terrain, colors.cloud, 9, offset + 36, 53, 4);
+    rect(terrain, colors.cloud, 22, offset + 32, 26, 4);
+    rect(terrain, colors.cloud, 295, offset + 74, 56, 4);
+    rect(terrain, colors.cloud, 315, offset + 70, 26, 4);
+
+    var outline = wallSpans(length);
+    var row, col, a, b, hash, fill;
+    for (row = Math.floor(offset / 4); row * 4 < offset + VIEW_HEIGHT; row += 1) {
+      var band = Math.floor(row / 7.5);
+      a = Math.floor((outline[band][0] * SIZE - 10 + (row % 5 - 2) * 2) / 4) * 4;
+      b = Math.floor(((outline[band][1] + 1) * SIZE + 12 + (row % 7 - 3) * 2) / 4) * 4;
+      rect(terrain, colors.edge, a - 4, row * 4, b - a + 8, 4);
+      for (col = a; col < b; col += 4) {
+        hash = (row * 113 + col * 31 + (row % 11) * (col % 17) * 19) % 89;
+        fill = colors.rock;
+        if ((col + Math.floor(row / 4) * 12) % 92 < 6) fill = colors.seam;
+        else if ((col + row * 4) % 68 < 20 || hash < 16) fill = colors.light;
+        else if ((col - row * 8 + 760) % 76 < 12 || hash > 76) fill = colors.dark;
+        if (row < 5 + ((col / 4) % 9) * 0.45) fill = colors.snow;
+        rect(terrain, fill, col, row * 4, 4, 4);
+      }
+    }
+    for (var r = cameraTop; r < cameraTop + VIEW_ROWS; r += 1) {
+      for (var c = 0; c < rows[r].length; c += 1) {
+        var tile = rows[r].charAt(c);
+        if (tile === '~' || tile === ':') {
+          for (var grain = 0; grain < 4; grain += 1) {
+            rect(terrain, tile === '~' ? colors.light : colors.seam, c * SIZE + 5 + grain * 4, r * SIZE + 10 + grain * 3, 8, 3);
+          }
+          continue;
+        }
+        if (tile === '#') {
+          var splitX = c * SIZE + 7, splitY = r * SIZE + 4;
+          for (var cut = 0; cut < 7; cut += 1) {
+            var notch = cut < 4 ? cut * 4 : (6 - cut) * 4;
+            rect(terrain, colors.edge, splitX + notch, splitY + cut * 3, 8, 4);
+            rect(terrain, colors.snow, splitX + notch + 6, splitY + cut * 3, 2, 3);
+          }
+          continue;
+        }
+        if (tile !== 'i') continue;
+        var iceX = c * SIZE + 4, iceY = r * SIZE + 6;
+        rect(terrain, colors.edge, iceX - 2, iceY, 22, 21);
+        rect(terrain, colors.ice, iceX + 1, iceY + 2, 17, 17);
+        for (var streak = 0; streak < 3; streak += 1) {
+          for (var step = 0; step < 4; step += 1) {
+            rect(terrain, colors.slash, iceX + streak * 5 + step * 2 - 1, iceY + 14 - step * 3, 2, 3);
+          }
+        }
+      }
+    }
+    holds.forEach(function (hold) {
+      if (hold.y < cameraTop || hold.y >= cameraTop + VIEW_ROWS) return;
+      if (hold.kind === 'i' || hold.kind === '#') return;
+      var p = center(hold);
+      if (hold.kind === 'S') {
+        rect(terrain, colors.edge, p.x - 8, p.y - 12, 17, 23);
+        rect(terrain, colors.grip, p.x - 3, p.y - 10, 2, 18);
+        rect(terrain, colors.grip, p.x - 1, p.y - 9, 7, 6);
+        rect(terrain, colors.grip, p.x + 6, p.y - 8, 2, 4);
+      } else if (hold.kind === '=') {
+        rect(terrain, colors.edge, p.x - 8, p.y - 5, 16, 12);
+        rect(terrain, colors.grip, p.x - 6, p.y - 2, 12, 3);
+        rect(terrain, colors.grip, p.x - 6, p.y + 1, 3, 4);
+      } else if (hold.kind === '!') {
+        rect(terrain, colors.edge, p.x - 7, p.y - 6, 14, 13);
+        for (var i = -4; i <= 4; i += 2) {
+          rect(terrain, colors.grip, p.x + i - 1, p.y + i, 3, 2);
+          rect(terrain, colors.grip, p.x - i - 1, p.y + i, 3, 2);
+        }
+      } else {
+        rect(terrain, colors.edge, p.x - 6, p.y - 5, 12, 11);
+        rect(terrain, colors.grip, p.x - 4, p.y - 3, 8, 7);
+        rect(terrain, colors.grip, p.x - 2, p.y - 5, 4, 11);
+        rect(terrain, colors.dark, p.x - 2, p.y + 2, 4, 2);
+      }
+    });
+  }
+
+  var glyphs = {C:['111','100','100','100','111'], R:['110','101','110','101','101'], P:['110','101','110','100','100']};
+
+  function refreshTiles(before) {
+    if (cameraTop < 0) return;
+    if (!before) tiles.clearRect(0, cameraTop * SIZE, 360, VIEW_HEIGHT);
+    holds.forEach(function (hold, index) {
+      if (hold.y < cameraTop || hold.y >= cameraTop + VIEW_ROWS) return;
+      var key = tileKey(hold);
+      var item = pickups[key];
+      var broken = !!position.broken[index];
+      var badge = item && !position.collected[key] && !broken;
+      if (before && broken === !!before.broken[index] && (!item || !!before.collected[key] === !!position.collected[key])) return;
+      if (!before && !broken && !badge) return;
+      var p = center(hold);
+      tiles.clearRect(p.x - 8, p.y - 15, 17, 24);
+      if (broken) {
+        rect(tiles, colors.dark, p.x - 7, p.y - 6, 14, 13);
+        rect(tiles, colors.edge, p.x - 5, p.y - 1, 4, 2);
+        rect(tiles, colors.light, p.x + 2, p.y + 2, 4, 3);
+      } else if (badge) {
+        rect(tiles, colors.edge, p.x - 5, p.y - 15, 11, 13);
+        rect(tiles, colors.warning, p.x - 4, p.y - 14, 9, 11);
+        glyphs[item].forEach(function (line, row) {
+          for (var col = 0; col < 3; col += 1) {
+            if (line.charAt(col) === '1') rect(tiles, '#111', p.x - 3 + col * 2, p.y - 13 + row * 2, 2, 2);
+          }
+        });
+      }
+    });
+  }
+
+  function outline(p, focused) {
+    var left = p.x - 12, top = p.y - 12;
+    var corner = focused ? 24 : 7;
+    mark(colors.edge, left - 1, top - 1, 26, 4);
+    mark(colors.edge, left - 1, top + 21, 26, 4);
+    mark(colors.edge, left - 1, top, 4, 24);
+    mark(colors.edge, left + 21, top, 4, 24);
+    for (var i = 0; i < 2; i += 1) {
+      var yy = top + i * 22;
+      var xx = left + i * 22;
+      mark(colors.grip, left, yy, corner, 2);
+      mark(colors.grip, left + 24 - corner, yy, corner, 2);
+      mark(colors.grip, xx, top, 2, corner);
+      mark(colors.grip, xx, top + 24 - corner, 2, corner);
+    }
+  }
+
+  function drawClimber() {
+    var geometry = climberGeometry(position);
+    var centerX = geometry.x, centerY = geometry.y;
+    anchors = geometry.anchors;
+    [8, 4].forEach(function (width) {
+      geometry.segments.forEach(function (s, i) {
+        var fill = width === 8 ? '#101010' : i === position.loose ? colors.snow : colors.sprite;
+        pixelLine(fill, s[0], s[1], s[2], s[3], width);
+        pixelLine(fill, s[2], s[3], s[4], s[5], width);
+      });
+    });
+    mark('#101010', centerX - 9, centerY - 9, 18, 20);
+    mark(colors.sprite, centerX - 6, centerY - 7, 12, 15);
+    mark(colors.accent, centerX - 4, centerY, 8, 3);
+    mark('#101010', centerX - 8, centerY - 18, 16, 13);
+    mark(colors.sprite, centerX - 5, centerY - 15, 10, 8);
+    mark('#101010', centerX - 3, centerY - 12, 6, 2);
+    anchors.forEach(function (p, i) {
+      mark('#101010', p.x - 5, p.y - 5, 10, 10);
+      mark(colors.sprite, p.x - 3, p.y - 3, 6, 6);
+      if (i === position.loose) {
+        mark('#101010', p.x - 4, p.y - 8, 8, 15);
+        mark(colors.warning, p.x - 1, p.y - 6, 2, 7);
+        mark(colors.warning, p.x - 1, p.y + 3, 2, 2);
+      }
+    });
+  }
+
+  function updateText(id, value) {
+    if (id === 'status') dismissGripTip();
+    var node = document.getElementById(id);
+    if (node.textContent !== value) node.textContent = value;
+  }
+
+  function percent(chance) { return Math.round(chance * 10000) / 100 + '%'; }
+
+  function dismissGripTip() {
+    if (!chosenGripKey) return;
+    chosenGripKey.setAttribute('aria-expanded', 'false');
+    gripTip.hidden = true;
+    climbStatus.className = 'status';
+    chosenGripKey = null;
+  }
+
+  function connectGripKey() {
+    var normal = percent(SLIP_CHANCE) + ' base slip risk.';
+    var entries = [
+      ['rock', 'Rock', 'Standard grip. ' + normal + ' A tired grip rises to ' + percent(TIRED_SLIP_CHANCE) + '.'],
+      ['ledge', 'Ledge', 'Easier with feet. Landing a foot restores 1 energy. ' + normal],
+      ['ice', 'Ice', percent(ICE_SLIP_CHANCE) + ' slip risk. Stretching to ice raises it to ' + percent(STRETCHED_ICE_SLIP_CHANCE) + '.'],
+      ['fissure', 'Fissure', 'Grip only from close by. ' + normal],
+      ['fragile', 'Fragile', 'Crumbles when you release it. ' + normal],
+      ['reachable', 'Reachable', 'Outlined holds are within reach. The ! marks higher slip risk.']
+    ];
+    entries.forEach(function (entry) {
+      var button = document.getElementById('key-' + entry[0]);
+      button.onclick = function () {
+        var wasOpen = button === chosenGripKey;
+        dismissGripTip();
+        if (wasOpen) return;
+        chosenGripKey = button;
+        button.setAttribute('aria-expanded', 'true');
+        climbStatus.className = 'status status-obscured';
+        gripTip.hidden = false;
+        updateText('grip-tip-name', entry[1] + '. ');
+        updateText('grip-tip-text', entry[2]);
+      };
+      button.onkeydown = function (event) {
+        if (event.key === 'Escape') dismissGripTip();
+      };
+    });
+  }
+
+  function fitBoard() {
+    var width = Math.floor(Math.min(boardSpace.clientWidth, boardSpace.clientHeight * 360 / VIEW_HEIGHT));
+    if (!(width > 0)) return;
+    var nextWidth = width + 'px';
+    var nextHeight = Math.floor(width * VIEW_HEIGHT / 360) + 'px';
+    if (boardWindow.style.width !== nextWidth) boardWindow.style.width = nextWidth;
+    if (boardWindow.style.height !== nextHeight) boardWindow.style.height = nextHeight;
+  }
+
+  function paintWindow() {
+    var offset = cameraTop * SIZE;
+    [terrain, tiles, ink].forEach(function (ctx) { ctx.setTransform(1, 0, 0, 1, 0, -offset); });
+    ink.clearRect(0, offset, 360, VIEW_HEIGHT);
+    dirty = null;
+    drawTerrain();
+    refreshTiles(null);
+  }
+
+  function followClimber() {
+    var lastWindow = rows.length - VIEW_ROWS;
+    var focus = holds[position.pose[topHand(position)]].y + 1;
+    var next = cameraTop;
+    if (cameraTop < 0 || position.moves === 0) next = Math.min(lastWindow, Math.max(0, focus - 4));
+    else if (focus < cameraTop + 2 || focus > cameraTop + 6) next = Math.min(lastWindow, Math.max(0, focus - 4));
+    if (next !== cameraTop) { cameraTop = next; paintWindow(); }
+  }
+
+  function drawPlatforms() {
+    platforms.forEach(function (platform) {
+      if (platform.row < cameraTop || platform.row >= cameraTop + VIEW_ROWS) return;
+      var here = center({x: platformColumn(platform, position.moves), y: platform.row});
+      var next = center({x: platformColumn(platform, position.moves + 1), y: platform.row});
+      var halfWidth = platform.wide ? WIDE_PLATFORM_HALF_WIDTH : 14;
+      var halfHeight = platform.wide ? WIDE_PLATFORM_HALF_HEIGHT : 7;
+      var edge = next.x - halfWidth + 1;
+      for (var stripe = 0; stripe < halfWidth * 2 - 1; stripe += 7) {
+        mark(colors.edge, edge + stripe, next.y - halfHeight - 1, 6, 3);
+        mark(colors.grip, edge + stripe + 1, next.y - halfHeight, 4, 1);
+        mark(colors.edge, edge + stripe, next.y + halfHeight - 1, 6, 3);
+        mark(colors.grip, edge + stripe + 1, next.y + halfHeight, 4, 1);
+      }
+      mark('#111', here.x - halfWidth, here.y - halfHeight, halfWidth * 2, halfHeight * 2 + 1);
+      mark(colors.warning, here.x - halfWidth + 2, here.y - halfHeight + 2, halfWidth * 2 - 4, halfHeight * 2 - 4);
+      for (var notch = 0; notch < halfWidth * 2 - 9; notch += 6) {
+        mark('#111', here.x - halfWidth + 3 + notch, here.y - halfHeight + 2, 3, halfHeight - 3);
+        mark('#111', here.x - halfWidth + 5 + notch, here.y - 1, 3, halfHeight - 3);
+      }
+    });
+  }
+
+  function riskBadge(p) {
+    mark('#111', p.x + 5, p.y - 14, 9, 13);
+    mark(colors.warning, p.x + 8, p.y - 12, 3, 6);
+    mark(colors.warning, p.x + 8, p.y - 4, 3, 2);
+  }
+
+  function render(message) {
+    followClimber();
+    if (dirty) ink.clearRect(dirty[0], dirty[1], dirty[2] - dirty[0], dirty[3] - dirty[1]);
+    nextDirty = null;
+    drawPlatforms();
+    targets = [];
+    if (active >= 0 && !position.won) {
+      holds.forEach(function (hold, index) {
+        if (!canMove(position, active, index, stretchArmed)) return;
+        targets.push(index);
+        if (hold.y < cameraTop || hold.y >= cameraTop + VIEW_ROWS) return;
+        var p = center(hold);
+        outline(p, pendingTarget === index);
+        if ((effortCap || hold.kind === 'i') && gripInfo(position, active, index, stretchArmed).chance > SLIP_CHANCE) riskBadge(p);
+      });
+    }
+    [at(5, 0), at(7, 0)].forEach(function (index) {
+      if (cameraTop === 0 && finalHand(position, index) >= 0 && targets.indexOf(index) < 0) outline(center(holds[index]), false);
+    });
+    if (cursor) outline(center(cursor), true);
+    drawClimber();
+    if (active >= 0) outline(anchors[active], true);
+    dirty = nextDirty;
+    for (var i = 0; i < controls.length; i += 1) {
+      var loose = i === position.loose;
+      controls[i].setAttribute('aria-pressed', i === active ? 'true' : 'false');
+      controls[i].setAttribute('data-loose', loose ? 'true' : 'false');
+      controls[i].setAttribute('aria-label', names[i] + (loose ? ', slipped, select to regrip' : ''));
+    }
+    var span = rows.length - 3;
+    var climb = span - holds[position.pose[topHand(position)]].y;
+    var percent = position.won ? 100 : Math.min(99, Math.max(0, Math.round(climb * 100 / span)));
+    updateText('moves', 'TURNS ' + position.moves);
+    updateText('height', percent + '%');
+    if (progress.value !== percent) progress.value = percent;
+    updateText('contact', 'GRIP ' + (position.loose < 0 ? '4' : '3') + '/4');
+    if (effortCap) {
+      if (gripProgress.max !== effortCap) gripProgress.max = effortCap;
+      if (gripProgress.value !== position.energy) gripProgress.value = position.energy;
+      updateText('grip-label', position.energy + '/' + effortCap);
+    }
+    updateText('chalk-count', 'Chalk ' + position.gear.C);
+    updateText('rope-count', 'Rope ' + position.gear.R);
+    updateText('use-piton', (pitonArmed ? 'Piton ready' : 'Use piton') + ' (' + position.gear.P + ')');
+    pitonButton.disabled = position.loose < 0 || !position.gear.P;
+    pitonButton.setAttribute('aria-pressed', pitonArmed ? 'true' : 'false');
+    undoButton.disabled = !previousTurn;
+    var recovery = restRecovery(position);
+    waitButton.disabled = (!platforms.length && !recovery) || position.won;
+    updateText('wait-turn', recovery ? 'Rest +' + recovery : 'Wait turn');
+    stretchButton.disabled = !effortCap || position.energy < 4 || position.won || position.loose >= 0;
+    stretchButton.setAttribute('aria-pressed', stretchArmed ? 'true' : 'false');
+    if (message) updateText('status', message);
+  }
+
+  function setMode(nextMode) {
+    mode = nextMode;
+    colors = palettes[mode];
+    document.body.className = mode === 'color' ? 'color' : '';
+    paperButton.setAttribute('aria-pressed', mode === 'paperwhite' ? 'true' : 'false');
+    colorButton.setAttribute('aria-pressed', mode === 'color' ? 'true' : 'false');
+    if (cameraTop >= 0) paintWindow();
+    render();
+  }
+
+  function select(limb) {
+    if (position.won) return;
+    pendingTarget = -1;
+    if (limb > 1) stretchArmed = false;
+    active = active === limb ? -1 : limb;
+    var message = 'Tap a grip, or select a hand or foot to plan your move.';
+    if (active === position.loose && active >= 0) message = names[limb] + ' slipped. Tap a marked hold to regrip.';
+    else if (active >= 0 && position.loose >= 2 && active === topHand(position)) message = 'Careful. Moving your highest hand while a foot is loose will make you fall.';
+    else if (active >= 0 && position.loose >= 0 && position.loose < 2 && active === topHand(position)) message = 'One hand is hanging. If this hand slips too, you drop eight rows.';
+    else if (active >= 0) message = names[limb] + ' selected. Tap a marked hold.';
+    render(message);
+    if (active >= 0 && targets.length === 0) updateText('status', effortCap && active < 2 && position.energy <= 1 ?
+      'Low energy. Rest with both feet planted or move a foot to a small ledge.' : names[limb] + ' has no reachable holds from this pose. Try another limb.');
+  }
+
+  function takeTurn(target) {
+    var limb = active;
+    if (!canMove(position, limb, target, stretchArmed)) return;
+    var grip = gripInfo(position, limb, target, stretchArmed);
+    if ((effortCap || holds[target].kind === 'i') && grip.chance > SLIP_CHANCE && pendingTarget !== target && !pitonArmed) {
+      pendingTarget = target;
+      var warning = (grip.stretched ? 'Stretch' : holds[target].kind === 'i' ? 'Icy grip' : 'Tired grip') + ': ' + percent(grip.chance) + ' slip chance.';
+      if (grip.cost) warning += ' Uses ' + grip.cost + ' energy.';
+      if (position.gear.C) warning += ' Chalk can catch the slip.';
+      render(warning + ' Tap the hold again to try it.');
+      return;
+    }
+    var turn = move(position, limb, target, Math.random(), pitonArmed, stretchArmed);
+    if (turn.result === 'blocked') return;
+    finishTurn(turn, limb);
+  }
+
+  function finishTurn(turn, limb) {
+    var before = position;
+    position = turn.position;
+    previousTurn = ['move', 'regrip', 'wait', 'rest'].indexOf(turn.result) >= 0 ? before : null;
+    if (position.loose < 0 || turn.result === 'piton' || turn.result === 'fall' || turn.result === 'second slip') pitonArmed = false;
+    active = -1;
+    cursor = null;
+    stretchArmed = false;
+    pendingTarget = -1;
+    var message = turn.result === 'wait' ? 'Turn waited. The platforms advanced.' : names[limb] + ' moved. Select your next limb.';
+    if (turn.result === 'rest') message = 'Recovered ' + (position.energy - before.energy) + ' energy. The platforms advanced.';
+    if (turn.result === 'platform fall') message = 'A moving platform hit you. Back at the base.';
+    if (turn.result === 'fall') message = 'You moved your highest gripping hand while a limb was loose. Back at the base.';
+    if (turn.result === 'double hang') message = turn.dropped === 8 ? 'Both hands slipped. You dropped eight rows and caught lower holds.' :
+      'Both hands slipped. You caught yourself at the base.';
+    if (turn.result === 'second slip') message = names[limb] + ' slipped while another limb was loose. Back at the base.';
+    if (turn.result === 'slip') message = position.loose < 2 ? names[limb] + ' is hanging. Regrip before the other hand slips, or keep climbing.' :
+      names[limb] + ' slipped. Regrip or keep your highest hand planted.';
+    if (turn.result === 'regrip') message = names[limb] + ' regripped. All four limbs are secure.';
+    if (turn.result === 'chalk') message = 'Your chalk prevented a slip.';
+    if (turn.result === 'rope') message = 'Your rope caught the fall and returned you to your last secure pose.';
+    if (turn.result === 'piton') message = 'Piton used. All four limbs are secure.';
+    if (turn.pickup) message += ' Picked up ' + gearNames[turn.pickup].toLowerCase() + '.';
+    if (!position.won && turn.result !== 'slip' && turn.result !== 'fall' && turn.result !== 'second slip') {
+      if (finalHand(position, at(5, 0)) >= 0 || finalHand(position, at(7, 0)) >= 0) message += ' Tap the other flag to finish.';
+    }
+    if (turn.result === 'summit') message = 'Summit reached in ' + position.moves + ' turns!';
+    refreshTiles(before);
+    render(message);
+    save();
+  }
+
+  function tap(col, row, point) {
+    if (position.won) return;
+    var target = at(col, row);
+    if (pendingTarget >= 0 && target !== pendingTarget) {
+      pendingTarget = -1;
+      render();
+    }
+    var finishing = finalHand(position, target);
+    if (finishing >= 0) {
+      active = finishing;
+      takeTurn(target);
+      return;
+    }
+    if (active >= 0 && targets.indexOf(target) >= 0) {
+      takeTurn(target);
+      return;
+    }
+    for (var i = 0; i < anchors.length; i += 1) {
+      var p = anchors[i];
+      if (Math.abs(point.x - p.x) <= 11 && Math.abs(point.y - p.y) <= 11) {
+        select(i);
+        return;
+      }
+    }
+    if (target < 0) {
+      if (active >= 0) updateText('status', 'Choose a marked grip.');
+      return;
+    }
+    if (active < 0 && tapGrip(target)) return;
+    var grip = active >= 0 && gripInfo(position, active, target, stretchArmed);
+    if (grip && grip.cost > position.energy) {
+      updateText('status', 'That move needs ' + grip.cost + ' energy. Rest or choose a closer grip.');
+      return;
+    }
+    updateText('status', position.broken[target] ? 'That hold crumbled. Try another grip.' :
+      'That grip is out of reach. Try a closer grip or select another limb.');
+  }
+
+  function tapGrip(target) {
+    var closest = -1;
+    var distance = Infinity;
+    var hold = holds[target];
+    for (var limb = 0; limb < names.length; limb += 1) {
+      if (position.loose >= 2 && limb === topHand(position)) continue;
+      if (!canMove(position, limb, target, stretchArmed)) continue;
+      if (limb === position.loose) { closest = limb; break; }
+      var from = holds[position.pose[limb]];
+      var dx = from.x - hold.x;
+      var dy = from.y - hold.y;
+      var score = dx * dx + dy * dy + (hold.kind === '=' && limb < 2 ? 2 : 0);
+      if (score < distance) { closest = limb; distance = score; }
+    }
+    if (closest < 0) return false;
+    active = closest;
+    takeTurn(target);
+    return true;
+  }
+
+  cliff.addEventListener('click', function (event) {
+    var box = cliff.getBoundingClientRect();
+    var point = {x: (event.clientX - box.left) * 360 / box.width, y: (event.clientY - box.top) * VIEW_HEIGHT / box.height + cameraTop * SIZE};
+    if (cursor) { cursor = null; render(); }
+    tap(Math.floor(point.x / SIZE), Math.floor(point.y / SIZE), point);
+  });
+  cliff.addEventListener('keydown', function (event) {
+    var key = event.key;
+    if (key === 'Escape') { active = -1; cursor = null; stretchArmed = false; pendingTarget = -1; render('Select a hand or foot.'); return; }
+    if (key === 'Enter' || key === ' ') {
+      event.preventDefault();
+      if (cursor) tap(cursor.x, cursor.y, center(cursor));
+      return;
+    }
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(key) < 0) return;
+    event.preventDefault();
+    if (!cursor) {
+      var base = holds[position.pose[active < 0 ? 0 : active]];
+      cursor = {x: base.x, y: base.y};
+    }
+    cursor.x = Math.max(0, Math.min(11, cursor.x + (key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0)));
+    cursor.y = Math.max(cameraTop, Math.min(cameraTop + VIEW_ROWS - 1, cursor.y + (key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0)));
+    render();
+  });
+  for (var limb = 0; limb < controls.length; limb += 1) {
+    (function (index) { controls[index].onclick = function () { select(index); }; }(limb));
+  }
+  paperButton.onclick = function () { if (mode !== 'paperwhite') { setMode('paperwhite'); save(); } };
+  colorButton.onclick = function () { if (mode !== 'color') { setMode('color'); save(); } };
+
+  function syncSlider() {
+    var label = labels[Number(slider.value) - 1];
+    slider.setAttribute('aria-valuetext', label);
+    updateText('difficulty-name', label);
+    var size = lengthLabels[Number(lengthSlider.value) - 1];
+    lengthSlider.setAttribute('aria-valuetext', size);
+    updateText('length-name', size);
+  }
+
+  function resetClimb(message) {
+    position = fresh(); active = -1; cursor = null; previousTurn = null; pitonArmed = false;
+    stretchArmed = false; pendingTarget = -1;
+    showEnergy();
+    cameraTop = -1;
+    render(message);
+    save();
+  }
+
+  function showRoute() {
+    updateText('route-id', seed ? labels[difficulty - 1].toUpperCase() + ' / ' + (length ? lengthLabels[length - 1].toUpperCase() : 'CLASSIC') : 'CLASSIC ROUTE');
+  }
+
+  function showEnergy() {
+    document.getElementById('effort-meter').hidden = !effortCap;
+    stretchButton.hidden = !effortCap;
+    fitBoard();
+  }
+
+  slider.oninput = syncSlider;
+  slider.onchange = syncSlider;
+  lengthSlider.oninput = syncSlider;
+  lengthSlider.onchange = syncSlider;
+  document.getElementById('new-level').onclick = function () {
+    difficulty = Number(slider.value);
+    length = Number(lengthSlider.value);
+    challenge = true;
+    widePlatforms = true;
+    fullWidth = true;
+    seed = newSeed();
+    generate(seed, difficulty, length, challenge, widePlatforms, fullWidth);
+    showRoute();
+    resetClimb(labels[difficulty - 1] + ' route ready. Select a limb to climb.');
+  };
+  waitButton.onclick = function () {
+    if (waitButton.disabled) return;
+    finishTurn(restTurn(position), -1);
+  };
   stretchButton.onclick = function () {
     if (stretchButton.disabled) return;
     stretchArmed = !stretchArmed;
