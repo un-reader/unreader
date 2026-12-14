@@ -1300,7 +1300,7 @@
         store.set(KEY_SETUP, JSON.stringify(setup));
         store.set(KEY_NAME, state.setupName || '');
         store.set(KEY_DESC, state.setupDesc || '');
-        // Keep the prototype-era keys in sync so nothing else breaks.
+        // Keep the original single-widget keys in sync so nothing else breaks.
         var city = '';
         var clockFormat = '12';
         for (var i = 0; i < setup.widgets.length; i++) {
