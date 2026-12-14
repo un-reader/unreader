@@ -549,44 +549,44 @@
     document.getElementById('user-status').textContent = myUsername ? "@" + myUsername : 'Guest Mode';
 
     const FEATURED_DATABASE = [
-{ name: 'CHAT', desc: 'Now with... less pixels? (and private GCs)', url: '/chat/chat.html' }
-      { name: 'TOPICS', desc: 'Discuss anything!', url: '/topics/topics.html' }
-      { name: 'NEIGHBOURHOOD', desc: 'Posts! Share your thoughts!', url: '/roles/neighbourhood.html' }
-      { name: 'UN-CORD', desc: 'un-reader Discord server on un-reader web!', url: '/chat/discord.html' }
-      { name: 'UN-CLOUD', desc: 'Run virtual machines online! (BETA)', url: 'https://undroid-server.onrender.com/' }
+{ name: 'CHAT', desc: 'Now with... less pixels? (and private GCs)', url: '/chat/chat.html' },
+      { name: 'TOPICS', desc: 'Discuss anything!', url: '/topics/topics.html' },
+      { name: 'NEIGHBOURHOOD', desc: 'Posts! Share your thoughts!', url: '/roles/neighbourhood.html' },
+      { name: 'UN-CORD', desc: 'un-reader Discord server on un-reader web!', url: '/chat/discord.html' },
+      { name: 'UN-CLOUD', desc: 'Run virtual machines online! (BETA)', url: 'https://undroid-server.onrender.com/' },
       { name: 'GITHUB', desc: 'Manage and edit GitHub repos on e-ink.', url: '/github/github.htm' }
     ];
 
     const PLATFORM_DATABASE = [
-      { name: 'SEARCH', desc: 'Find any public message, topic or forum post.', url: '/search/search.html', req: 'user' }
-      { name: 'LYRICS', desc: 'Search song lyrics with LRCLIB.', url: '/lyrics/lyrics.html' }
-      { name: 'SUGGESTIONS', desc: "Suggestions! Just please don't suggest stupid things...", url: '/suggestions/suggestions.html' }
-      { name: 'MODERATION', desc: 'Moderation Dashboard.', url: '/moderation/modmenu.html', req: 'mod' }
-      { name: 'PROFILE MODERATION', desc: 'Profile Picture Manager & Moderation.', url: '/moderation/mod-pfps.html', req: 'mod' }
-      { name: 'PROFILE PICTURE EDITOR', desc: 'Draw or import your profile picture.', url: '/profile/profile-picture.html' }
-      { name: 'IRC', desc: 'Connect to IRC networks through a WebSocket gateway.', url: '/irc/irc.html' }
-      { name: 'MAIL', desc: 'Read mail over secure IMAP or POP3.', url: '/mail/mail.html' }
-      { name: 'REKINDLE', desc: 'Shortcut to what made this all possible!', url: '/rekindle/rekindle.html' }
-      { name: 'SCREENSAVER', desc: 'Widgets, weather, your own background. Make it yours.', url: '/screensaver/screensaver.html' }
-      { name: 'READIUM', desc: "Free advertising spot! I don't expect her to pay me back, just... it's a cool project.", url: '/readium/readium.html' }
-      { name: 'CHANGELOG', desc: 'A changelog for the site. What more do you want? Also expect the site to lag behind the commits, because deployment time may depend.', url: '/changelog/changelog.html' }
-      { name: 'UNREADER DESKTOP', desc: '(BETA) Desktop client for unreader!', url: 'https://github.com/SuprUsr123/UnReader.NET/releases/', external: true }
-      { name: 'CALCULATOR', desc: 'A simple calculator, what did you expect?', url: '/calculator/calc.html' }
-      { name: 'ROT13 ENCRYPTER', desc: 'Rotate every letter 13 places. Same button encodes and decodes.', url: '/rot13/rot13.html' }
-      { name: 'POKEDEX', desc: "Gotta catch 'em all!", url: '/pokedex/pokedex.html' }
+      { name: 'SEARCH', desc: 'Find any public message, topic or forum post.', url: '/search/search.html', req: 'user' },
+      { name: 'LYRICS', desc: 'Search song lyrics with LRCLIB.', url: '/lyrics/lyrics.html' },
+      { name: 'SUGGESTIONS', desc: "Suggestions! Just please don't suggest stupid things...", url: '/suggestions/suggestions.html' },
+      { name: 'MODERATION', desc: 'Moderation Dashboard.', url: '/moderation/modmenu.html', req: 'mod' },
+      { name: 'PROFILE MODERATION', desc: 'Profile Picture Manager & Moderation.', url: '/moderation/mod-pfps.html', req: 'mod' },
+      { name: 'PROFILE PICTURE EDITOR', desc: 'Draw or import your profile picture.', url: '/profile/profile-picture.html' },
+      { name: 'IRC', desc: 'Connect to IRC networks through a WebSocket gateway.', url: '/irc/irc.html' },
+      { name: 'MAIL', desc: 'Read mail over secure IMAP or POP3.', url: '/mail/mail.html' },
+      { name: 'REKINDLE', desc: 'Shortcut to what made this all possible!', url: '/rekindle/rekindle.html' },
+      { name: 'SCREENSAVER', desc: 'Widgets, weather, your own background. Make it yours.', url: '/screensaver/screensaver.html' },
+      { name: 'READIUM', desc: "Free advertising spot! I don't expect her to pay me back, just... it's a cool project.", url: '/readium/readium.html' },
+      { name: 'CHANGELOG', desc: 'A changelog for the site. What more do you want? Also expect the site to lag behind the commits, because deployment time may depend.', url: '/changelog/changelog.html' },
+      { name: 'UNREADER DESKTOP', desc: '(BETA) Desktop client for unreader!', url: 'https://github.com/SuprUsr123/UnReader.NET/releases/', external: true },
+      { name: 'CALCULATOR', desc: 'A simple calculator, what did you expect?', url: '/calculator/calc.html' },
+      { name: 'ROT13 ENCRYPTER', desc: 'Rotate every letter 13 places. Same button encodes and decodes.', url: '/rot13/rot13.html' },
+      { name: 'POKEDEX', desc: "Gotta catch 'em all!", url: '/pokedex/pokedex.html' },
       { name: 'FANDOM', desc: 'The Fandom Wiki, now at your fingertips! (again!)', url: '/fandom/fandom.html' }
     ];
 
     const GAMES_DATABASE = [
-      { name: 'OREGON TRAIL', desc: "Play the original 1970 teletext version!", url: '/oregon/oregon_trail.html' }
-      { name: 'REVERSI', desc: 'A remake of Reversi.', url: '/reversi/reversi.html' }
-      { name: 'PORTAL: THE KINDLE VERSION', desc: "Why don't we think with portals for a bit?", url: '/portal/portal-2d.html' }
-      { name: 'SLEDGEHAMMER EDITOR', desc: "GLaDOS' lair (Admin only).", url: '/portal/portal-2d-editor.html', req: 'admin' }
-      { name: 'GAME OF LIFE', desc: 'Easiest thing ever, wow!', url: '/conways/cwol.html' }
-      { name: 'CLAUDE JUMP', desc: 'A Doodle Jump clone! Featuring a character that may or may not be copyrighted.', url: '/doodle/doodle.html' }
-      { name: 'WHAT BEATS ROCK?', desc: 'I finally remembered that this game exists!', url: '/whatbeats/whatbeatsrock.html' }
-      { name: 'PHYSICS TEST BUILD 3313', desc: 'A lightweight 2D physics sandbox. BETA RIGHT NOW! (got bored, don\'t expect it to be finished.)', url: '/physics/physics-test-b3313.html' }
-      { name: 'RHYTHM RUNNER REIMAGINED', desc: 'A fully working clone of Geometry Dash! Currently in beta. (With 2.1 compatibility, and partial 2.2 compatibility! Also when you want to exit just press go to previous page, there\'s no home button yet for this beta.)', url: 'https://suprusr123.github.io/rhythm-runner-reimagined-beta/' }
+      { name: 'OREGON TRAIL', desc: "Play the original 1970 teletext version!", url: '/oregon/oregon_trail.html' },
+      { name: 'REVERSI', desc: 'A remake of Reversi.', url: '/reversi/reversi.html' },
+      { name: 'PORTAL: THE KINDLE VERSION', desc: "Why don't we think with portals for a bit?", url: '/portal/portal-2d.html' },
+      { name: 'SLEDGEHAMMER EDITOR', desc: "GLaDOS' lair (Admin only).", url: '/portal/portal-2d-editor.html', req: 'admin' },
+      { name: 'GAME OF LIFE', desc: 'Easiest thing ever, wow!', url: '/conways/cwol.html' },
+      { name: 'CLAUDE JUMP', desc: 'A Doodle Jump clone! Featuring a character that may or may not be copyrighted.', url: '/doodle/doodle.html' },
+      { name: 'WHAT BEATS ROCK?', desc: 'I finally remembered that this game exists!', url: '/whatbeats/whatbeatsrock.html' },
+      { name: 'PHYSICS TEST BUILD 3313', desc: 'A lightweight 2D physics sandbox. BETA RIGHT NOW! (got bored, don\'t expect it to be finished.)', url: '/physics/physics-test-b3313.html' },
+      { name: 'RHYTHM RUNNER REIMAGINED', desc: 'A fully working clone of Geometry Dash! Currently in beta. (With 2.1 compatibility, and partial 2.2 compatibility! Also when you want to exit just press go to previous page, there\'s no home button yet for this beta.)', url: 'https://suprusr123.github.io/rhythm-runner-reimagined-beta/' },
       { name: 'RACEPEDIA', desc: 'Race in Wikipedia navigation! WIP: only singleplayer mode available', url: '/racepedia/racepedia.html' }
       { name: 'THREE POINTS', desc: 'a cool climbing game from the one and only blockwobble!!!!!', url: '/three points/three-points.html' }
     ];
