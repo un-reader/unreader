@@ -291,6 +291,18 @@
           </div>
 
           <div class="logs-pane">
+            <div id="xp-unlock-panel" style="display:none; border-bottom:2px solid var(--border-color); padding-bottom:10px; margin-bottom:10px;">
+              <div class="pane-title">XP STARTER REQUESTS</div>
+              <div style="font-size:11px; margin:4px 0;">Approve releases a user's 100 XP starter into normal (sendable) XP. Revoke deletes it, for alt accounts. Every action is logged.</div>
+              <button class="retro-btn" onclick="loadXpUnlockRequests()">REFRESH REQUESTS</button>
+              <div id="xp-unlock-list" style="margin-top:8px;">No open requests.</div>
+              <div style="margin-top:10px; border-top:1px dashed var(--border-color); padding-top:8px;">
+                <div class="pane-title">REVOKE STARTER</div>
+                <input id="xp-revoke-user" class="retro-input" type="text" placeholder="username" style="margin:4px 0;" />
+                <input id="xp-revoke-note" class="retro-input" type="text" placeholder="reason (optional)" style="margin:4px 0;" />
+                <button class="retro-btn" onclick="revokeStarterAction()">REVOKE STARTER XP</button>
+              </div>
+            </div>
             <div id="admin-removal-panel" style="display:none; border-bottom:2px solid var(--border-color); padding-bottom:10px; margin-bottom:10px;">
               <div class="pane-title">ADMIN REMOVAL VOTES</div>
               <div style="font-size:11px; margin:4px 0;">Passes with at least 50% YES from eligible admins OR 80% YES from eligible moderators. The target cannot vote.</div>
@@ -374,6 +386,8 @@
               if (isAdminUser(userRoles) || isModeratorUser(userRoles)) {
                 document.getElementById('admin-removal-panel').style.display = 'block';
                 loadAdminRemovalProposals();
+                document.getElementById('xp-unlock-panel').style.display = 'block';
+                loadXpUnlockRequests();
               }
             }
             return;
@@ -731,6 +745,114 @@
           }
         };
         xhr.send(JSON.stringify({ username: targetUser, newPassword: newPassword }));
+      }
+
+      function xpRequestDate(ms) {
+        var d = new Date(Number(ms));
+        return (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() + ' ' +
+          ((d.getHours() % 12) || 12) + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes() +
+          ' ' + (d.getHours() < 12 ? 'AM' : 'PM');
+      }
+
+      function loadXpUnlockRequests() {
+        var list = document.getElementById('xp-unlock-list');
+        list.textContent = 'Loading...';
+        var xhr = new XMLHttpRequest();
+        xhr.open('GET', BACKEND_URL + '/api/mod/xp-unlock-requests', true);
+        xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4) return;
+          if (xhr.status !== 200) {
+            list.textContent = 'Could not load requests.';
+            return;
+          }
+          var requests = [];
+          try { requests = JSON.parse(xhr.responseText).requests || []; } catch (e) { }
+          while (list.firstChild) list.removeChild(list.firstChild);
+          if (!requests.length) {
+            list.textContent = 'No open requests.';
+            return;
+          }
+          requests.forEach(function (q) {
+            var card = document.createElement('div');
+            card.style.cssText = 'border:1px solid var(--border-color); padding:8px; margin-bottom:8px; font-size:12px;';
+            var head = document.createElement('div');
+            head.style.fontWeight = 'bold';
+            head.textContent = q.username + ' - asked ' + xpRequestDate(q.created_at);
+            var facts = document.createElement('div');
+            facts.textContent = 'Balance ' + q.balance + ' XP, starter ' + q.starter_locked +
+              ' XP, karma ' + q.karma + ', IP ' + (q.last_ip || 'unknown');
+            var why = document.createElement('div');
+            why.textContent = 'Reason: ' + q.reason;
+            var note = document.createElement('input');
+            note.className = 'retro-input';
+            note.placeholder = 'review note (optional)';
+            note.style.margin = '6px 0';
+            var approve = document.createElement('button');
+            approve.className = 'retro-btn';
+            approve.textContent = 'APPROVE RELEASE';
+            approve.onclick = function () { resolveXpUnlockRequest(q.id, true, note.value); };
+            var deny = document.createElement('button');
+            deny.className = 'retro-btn';
+            deny.textContent = 'DENY';
+            deny.onclick = function () { resolveXpUnlockRequest(q.id, false, note.value); };
+            card.appendChild(head);
+            card.appendChild(facts);
+            card.appendChild(why);
+            card.appendChild(note);
+            card.appendChild(approve);
+            card.appendChild(document.createTextNode(' '));
+            card.appendChild(deny);
+            list.appendChild(card);
+          });
+        };
+        xhr.send();
+      }
+
+      async function resolveXpUnlockRequest(id, approve, note) {
+        if (!(await unConfirm((approve ? 'Release the starter XP for' : 'Deny') + ' request #' + id + '?'))) return;
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', BACKEND_URL + '/api/mod/xp-unlock-requests/' + encodeURIComponent(id) + '/resolve', true);
+        xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.onreadystatechange = async function () {
+          if (xhr.readyState !== 4) return;
+          if (xhr.status === 200) {
+            loadXpUnlockRequests();
+            openModLogs();
+          } else {
+            var message = 'Could not resolve that request.';
+            try { message = JSON.parse(xhr.responseText).error || message; } catch (e) { }
+            await unAlert(message);
+          }
+        };
+        xhr.send(JSON.stringify({ approve: approve, note: note }));
+      }
+
+      async function revokeStarterAction() {
+        var target = document.getElementById('xp-revoke-user').value.trim();
+        var note = document.getElementById('xp-revoke-note').value.trim();
+        if (!target) return await unAlert('Enter a username.');
+        if (!(await unConfirm('Delete the starter XP of ' + target + '? Only do this for alt accounts.'))) return;
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', BACKEND_URL + '/api/mod/xp/revoke-starter', true);
+        xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.onreadystatechange = async function () {
+          if (xhr.readyState !== 4) return;
+          var result = {};
+          try { result = JSON.parse(xhr.responseText); } catch (e) { }
+          if (xhr.status === 200) {
+            await unAlert('Revoked ' + result.revoked + ' starter XP from @' + result.username + '.');
+            document.getElementById('xp-revoke-user').value = '';
+            document.getElementById('xp-revoke-note').value = '';
+            loadXpUnlockRequests();
+            openModLogs();
+          } else {
+            await unAlert(result.error || 'Could not revoke that starter XP.');
+          }
+        };
+        xhr.send(JSON.stringify({ username: target, note: note }));
       }
 
       (async function () {

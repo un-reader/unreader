@@ -368,6 +368,358 @@ function enqueueKarmaAward(username, reason) {
   return next;
 }
 
+// XP is the spendable counterpart to karma: a wallet backed by an immutable
+// ledger. Only the server decides amounts and prices; the client names what it
+// wants to do. Every change locks the wallet row, writes the ledger entries and
+// updates the total in one transaction, so parallel requests cannot overspend.
+const XP_STARTER = 100;
+const XP_DAILY_AMOUNT = 1;
+const XP_DAILY_CATCHUP_MAX = 7;
+const XP_TRANSFER_MIN = 1;
+const XP_TRANSFER_MAX = 20;
+const XP_TRANSFER_DAILY_CAP = 20;
+
+const xpQueues = new Map();
+
+function enqueueXp(username, task) {
+  const key = String(username || '').toLowerCase();
+  const run = (xpQueues.get(key) || Promise.resolve()).then(() => task());
+  const tail = run.catch(() => {});
+  xpQueues.set(key, tail);
+  tail.finally(() => {
+    if (xpQueues.get(key) === tail) xpQueues.delete(key);
+  });
+  return run;
+}
+
+async function withDbTransaction(fn) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await fn(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    await client.release();
+  }
+}
+
+function xpProblem(message) {
+  const error = new Error(message);
+  error.expose = true;
+  return error;
+}
+
+function xpDayStart(now = Date.now()) {
+  const date = new Date(now);
+  return Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+}
+
+function xpUnlocked(wallet) {
+  if (!wallet) return 0;
+  // The starter grant is its own bucket that never becomes sendable on its
+  // own: only a moderator can merge it (request approved) or delete it (alt).
+  return Math.max(0, Number(wallet.balance) - Number(wallet.starter_locked));
+}
+
+// Creates the wallet and the one-time starter grant. The wallet row lock makes
+// this safe across sockets and server instances: a second caller waits, then
+// finds the starter ledger entry and changes nothing.
+async function ensureXpAccount(username) {
+  const existing = await db.query(
+    'SELECT balance, starter_locked, starter_unlock_at FROM xp_wallets WHERE username = $1;',
+    [username],
+  );
+  if (existing.rows[0]) return existing.rows[0];
+  return enqueueXp(username, () => withDbTransaction(async (client) => {
+    await client.query(
+      'INSERT INTO xp_wallets (username, balance, starter_locked, starter_unlock_at, updated_at) VALUES ($1, 0, 0, 0, $2) ON CONFLICT (username) DO NOTHING;',
+      [username, Date.now()],
+    );
+    await client.query('SELECT username FROM xp_wallets WHERE username = $1 FOR UPDATE;', [username]);
+    const starter = await client.query(
+      "SELECT 1 FROM xp_ledger WHERE username = $1 AND idempotency_key = 'starter';",
+      [username],
+    );
+    if (!starter.rowCount) {
+      const now = Date.now();
+      await client.query(
+        `UPDATE xp_wallets
+            SET balance = balance + $2, starter_locked = starter_locked + $2,
+                starter_unlock_at = 0, updated_at = $3
+          WHERE username = $1;`,
+        [username, XP_STARTER, now],
+      );
+      await client.query(
+        "INSERT INTO xp_ledger (username, delta, kind, idempotency_key, created_at) VALUES ($1, $2, 'starter', 'starter', $3);",
+        [username, XP_STARTER, now],
+      );
+    }
+    const wallet = await client.query(
+      'SELECT balance, starter_locked, starter_unlock_at FROM xp_wallets WHERE username = $1;',
+      [username],
+    );
+    return wallet.rows[0];
+  }));
+}
+
+async function xpSummary(username) {
+  const wallet = await ensureXpAccount(username);
+  const now = Date.now();
+  const state = await db.query(
+    `SELECT
+       COALESCE((SELECT -SUM(delta) FROM xp_ledger WHERE username = $1 AND kind = 'transfer_out' AND created_at >= $2), 0)::int AS sent_today,
+       GREATEST(0, LEAST($3::int, CURRENT_DATE - COALESCE(
+         (SELECT MAX(grant_date) FROM xp_daily_grants WHERE username = $1),
+         (SELECT to_timestamp(created_at / 1000.0)::date FROM xp_ledger WHERE username = $1 AND idempotency_key = 'starter'),
+         CURRENT_DATE
+       )))::int AS claimable;`,
+    [username, xpDayStart(now), XP_DAILY_CATCHUP_MAX],
+  );
+  const row = state.rows[0];
+  const request = await db.query(
+    'SELECT id, status, reason, review_note, created_at, resolved_at FROM xp_unlock_requests WHERE username = $1 ORDER BY id DESC LIMIT 1;',
+    [username],
+  );
+  return {
+    balance: Number(wallet.balance),
+    locked: Number(wallet.starter_locked),
+    unlocked: xpUnlocked(wallet),
+    claimable: row.claimable,
+    sent_today: row.sent_today,
+    daily_amount: XP_DAILY_AMOUNT,
+    transfer_min: XP_TRANSFER_MIN,
+    transfer_max: XP_TRANSFER_MAX,
+    transfer_daily_cap: XP_TRANSFER_DAILY_CAP,
+    unlock_request: request.rows[0] || null,
+  };
+}
+
+async function claimDailyXp(username) {
+  await ensureXpAccount(username);
+  return enqueueXp(username, () => withDbTransaction(async (client) => {
+    const now = Date.now();
+    const account = await client.query(
+      'SELECT 1 FROM users WHERE username = $1 AND is_banned = false AND is_bot = false AND COALESCE(timeout_until, 0) <= $2;',
+      [username, now],
+    );
+    if (!account.rowCount) throw xpProblem('This account cannot earn XP right now.');
+    await client.query('SELECT username FROM xp_wallets WHERE username = $1 FOR UPDATE;', [username]);
+    const granted = await client.query(
+      `INSERT INTO xp_daily_grants (username, grant_date, granted_at)
+       SELECT $1, d::date, $3
+         FROM generate_series(
+           GREATEST(
+             COALESCE(
+               (SELECT MAX(grant_date) FROM xp_daily_grants WHERE username = $1),
+               (SELECT to_timestamp(created_at / 1000.0)::date FROM xp_ledger WHERE username = $1 AND idempotency_key = 'starter'),
+               CURRENT_DATE
+             ) + 1,
+             CURRENT_DATE - ($2::int - 1)
+           ),
+           CURRENT_DATE,
+           interval '1 day'
+         ) d
+       ON CONFLICT DO NOTHING
+       RETURNING grant_date::text;`,
+      [username, XP_DAILY_CATCHUP_MAX, now],
+    );
+    if (granted.rowCount) {
+      await client.query(
+        'UPDATE xp_wallets SET balance = balance + $2, updated_at = $3 WHERE username = $1;',
+        [username, granted.rowCount * XP_DAILY_AMOUNT, now],
+      );
+      for (const row of granted.rows) {
+        await client.query(
+          "INSERT INTO xp_ledger (username, delta, kind, idempotency_key, created_at) VALUES ($1, $2, 'daily', $3, $4) ON CONFLICT DO NOTHING;",
+          [username, XP_DAILY_AMOUNT, 'daily:' + row.grant_date, now],
+        );
+      }
+    }
+    return granted.rowCount;
+  }));
+}
+
+async function transferXp(fromUsername, toUsername, amount, note, idempotencyKey) {
+  const sender = sanitizeUsername(fromUsername);
+  const receiver = sanitizeUsername(toUsername);
+  const value = Number(amount);
+  if (!receiver) throw xpProblem('Choose someone to send XP to.');
+  if (receiver === sender) throw xpProblem('You cannot send XP to yourself.');
+  if (!Number.isSafeInteger(value) || value < XP_TRANSFER_MIN || value > XP_TRANSFER_MAX)
+    throw xpProblem(`Send between ${XP_TRANSFER_MIN} and ${XP_TRANSFER_MAX} XP at a time.`);
+  const cleanNote = typeof note === 'string' ? sanitize(note).slice(0, 140) : '';
+  const idem = typeof idempotencyKey === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(idempotencyKey)
+    ? 'transfer:' + idempotencyKey
+    : null;
+  const receiverExists = await db.query('SELECT 1 FROM users WHERE username = $1;', [receiver]);
+  if (!receiverExists.rowCount) throw xpProblem('That account does not exist.');
+  await ensureXpAccount(sender);
+  await ensureXpAccount(receiver);
+  return enqueueXp(sender, () => withDbTransaction(async (client) => {
+    const now = Date.now();
+    // Both wallets are locked in username order so two opposite transfers
+    // cannot deadlock each other.
+    const wallets = await client.query(
+      'SELECT username, balance, starter_locked, starter_unlock_at FROM xp_wallets WHERE username = ANY($1::text[]) ORDER BY username FOR UPDATE;',
+      [[sender, receiver]],
+    );
+    const walletByName = new Map(wallets.rows.map((w) => [w.username, w]));
+    const accounts = await client.query(
+      'SELECT username, is_banned, is_bot, timeout_until FROM users WHERE username = ANY($1::text[]);',
+      [[sender, receiver]],
+    );
+    const accountByName = new Map(accounts.rows.map((u) => [u.username, u]));
+    const senderAccount = accountByName.get(sender);
+    const receiverAccount = accountByName.get(receiver);
+    if (!senderAccount || senderAccount.is_banned || senderAccount.is_bot || Number(senderAccount.timeout_until) > now)
+      throw xpProblem('This account cannot send XP right now.');
+    if (!receiverAccount || receiverAccount.is_banned)
+      throw xpProblem('That account cannot receive XP right now.');
+
+    if (idem) {
+      const previous = await client.query(
+        'SELECT tx_id FROM xp_ledger WHERE username = $1 AND idempotency_key = $2;',
+        [sender, idem + ':out'],
+      );
+      if (previous.rows[0]) return { duplicate: true, tx_id: previous.rows[0].tx_id };
+    }
+
+    const unlocked = xpUnlocked(walletByName.get(sender), now);
+    if (value > unlocked)
+      throw xpProblem(`Only ${unlocked} XP is available to send; the starter grant stays locked until a moderator releases it.`);
+    const sent = await client.query(
+      "SELECT COALESCE(-SUM(delta), 0)::int AS sent FROM xp_ledger WHERE username = $1 AND kind = 'transfer_out' AND created_at >= $2;",
+      [sender, xpDayStart(now)],
+    );
+    if (sent.rows[0].sent + value > XP_TRANSFER_DAILY_CAP)
+      throw xpProblem(`That would pass the daily send limit of ${XP_TRANSFER_DAILY_CAP} XP.`);
+
+    const txId = randomUUID();
+    const debit = await client.query(
+      'UPDATE xp_wallets SET balance = balance - $2, updated_at = $3 WHERE username = $1 RETURNING balance;',
+      [sender, value, now],
+    );
+    const credit = await client.query(
+      'UPDATE xp_wallets SET balance = balance + $2, updated_at = $3 WHERE username = $1 RETURNING balance;',
+      [receiver, value, now],
+    );
+    await client.query(
+      `INSERT INTO xp_ledger (username, delta, kind, counterparty, note, tx_id, idempotency_key, created_at)
+       VALUES ($1, $2, 'transfer_out', $3, $4, $5, $6, $7), ($3, $8, 'transfer_in', $1, $4, $5, $9, $7);`,
+      [
+        sender, -value, receiver, cleanNote, txId,
+        idem ? idem + ':out' : null, now, value, idem ? idem + ':in' : null,
+      ],
+    );
+    return {
+      duplicate: false,
+      tx_id: txId,
+      balance: debit.rows[0].balance,
+      receiver_balance: credit.rows[0].balance,
+    };
+  }));
+}
+
+// The starter grant is deliberately not self-service: a user asks, a moderator
+// decides. Approving merges it into normal XP; revoking deletes it, which is
+// how an alt account loses the 100 it was created for.
+async function requestXpUnlock(username, reason) {
+  const cleanReason = typeof reason === 'string' ? sanitize(reason).slice(0, 300) : '';
+  if (cleanReason.length < 3) throw xpProblem('Explain briefly why you want the starter XP released.');
+  const wallet = await ensureXpAccount(username);
+  if (!Number(wallet.starter_locked)) throw xpProblem('Your starter XP has already been released.');
+  return enqueueXp(username, () => withDbTransaction(async (client) => {
+    const now = Date.now();
+    const recent = await client.query(
+      'SELECT id, status, created_at FROM xp_unlock_requests WHERE username = $1 ORDER BY id DESC LIMIT 1;',
+      [username],
+    );
+    const last = recent.rows[0];
+    if (last && last.status === 'open') throw xpProblem('You already have an open request.');
+    if (last && now - Number(last.created_at) < 24 * 60 * 60 * 1000)
+      throw xpProblem('You can ask again 24 hours after your last request.');
+    const inserted = await client.query(
+      'INSERT INTO xp_unlock_requests (username, reason, created_at) VALUES ($1, $2, $3) RETURNING id, status, created_at;',
+      [username, cleanReason, now],
+    );
+    return inserted.rows[0];
+  }));
+}
+
+async function resolveXpUnlockRequest(modUsername, requestId, approve, note) {
+  const id = Number(requestId);
+  if (!Number.isSafeInteger(id) || id < 1) throw xpProblem('Choose a valid request.');
+  const cleanNote = typeof note === 'string' ? sanitize(note).slice(0, 200) : '';
+  return withDbTransaction(async (client) => {
+    const now = Date.now();
+    const found = await client.query(
+      'SELECT id, username, status FROM xp_unlock_requests WHERE id = $1 FOR UPDATE;',
+      [id],
+    );
+    const request = found.rows[0];
+    if (!request || request.status !== 'open') throw xpProblem('That request is no longer open.');
+    if (request.username === modUsername) throw xpProblem('You cannot review your own request.');
+    await client.query(
+      'UPDATE xp_unlock_requests SET status = $2, reviewed_by = $3, review_note = $4, resolved_at = $5 WHERE id = $1;',
+      [id, approve ? 'approved' : 'denied', modUsername, cleanNote, now],
+    );
+    if (approve) {
+      await client.query('SELECT username FROM xp_wallets WHERE username = $1 FOR UPDATE;', [request.username]);
+      await client.query(
+        'UPDATE xp_wallets SET starter_locked = 0, starter_unlock_at = 0, updated_at = $2 WHERE username = $1;',
+        [request.username, now],
+      );
+    }
+    await client.query(
+      'INSERT INTO mod_logs (mod_username, action_type, target_username, reason, timestamp) VALUES ($1, $2, $3, $4, $5);',
+      [
+        modUsername,
+        approve ? 'xp_unlock_approved' : 'xp_unlock_denied',
+        request.username,
+        cleanNote || 'Starter XP unlock request',
+        now,
+      ],
+    );
+    return { id, username: request.username, status: approve ? 'approved' : 'denied' };
+  });
+}
+
+async function revokeStarterXp(modUsername, targetUsername, note) {
+  const target = sanitizeUsername(targetUsername);
+  if (!target) throw xpProblem('Choose a user.');
+  const cleanNote = typeof note === 'string' ? sanitize(note).slice(0, 200) : '';
+  return enqueueXp(target, () => withDbTransaction(async (client) => {
+    const now = Date.now();
+    const found = await client.query(
+      'SELECT balance, starter_locked FROM xp_wallets WHERE username = $1 FOR UPDATE;',
+      [target],
+    );
+    const wallet = found.rows[0];
+    if (!wallet) throw xpProblem('That user has no XP wallet.');
+    // Transfers can only spend unlocked XP, so the starter bucket is always
+    // still inside the balance; revoking it can never push the wallet negative.
+    const amount = Math.min(Number(wallet.starter_locked), Number(wallet.balance));
+    if (amount < 1) throw xpProblem('That account has no starter XP left to revoke.');
+    await client.query(
+      'UPDATE xp_wallets SET balance = balance - $2, starter_locked = starter_locked - $2, updated_at = $3 WHERE username = $1;',
+      [target, amount, now],
+    );
+    await client.query(
+      "INSERT INTO xp_ledger (username, delta, kind, note, created_at) VALUES ($1, $2, 'starter_revoked', $3, $4);",
+      [target, -amount, cleanNote || 'Starter XP revoked by a moderator', now],
+    );
+    await client.query(
+      'INSERT INTO mod_logs (mod_username, action_type, target_username, reason, timestamp) VALUES ($1, $2, $3, $4, $5);',
+      [modUsername, 'xp_starter_revoked', target, cleanNote || `Revoked ${amount} starter XP`, now],
+    );
+    return { username: target, revoked: amount };
+  }));
+}
+
 const standardJsonParser = express.json({ limit: '1mb' });
 const fandomJsonParser = express.json({ limit: '5mb' });
 const petPackJsonParser = express.json({ limit: '16mb' });
@@ -2948,9 +3300,19 @@ app.get('/api/profile/:username/background', authenticateToken, async (req, res)
 
 app.get('/api/profile/:username', authenticateToken, async (req, res) => {
   const targetUsername = sanitizeUsername(req.params.username);
+  const isSelf = targetUsername === req.user.username;
+  // Opening your own profile is the natural place to initialise the wallet, so
+  // an existing account sees its XP without visiting the wallet page first.
+  if (isSelf) {
+    try {
+      await ensureXpAccount(targetUsername);
+    } catch (err) {
+      log('XP wallet init failed:', err.message);
+    }
+  }
   const r = await db.query(
-    `SELECT u.username, COALESCE(p.bio, 'Hello world.') AS bio, COALESCE(p.location, 'Cyberspace') AS location, COALESCE(p.avatar_emoji, '👤') AS avatar_emoji, COALESCE(p.message_background, 'none') AS message_background, COALESCE(k.total, 0) AS karma, i.image_data, ${adminUserSql('u')} AS is_admin, ${moderatorUserSql('u')} AS is_moderator FROM users u LEFT JOIN profiles p ON p.username = u.username LEFT JOIN karma k ON k.username = u.username LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(u.username) ORDER BY (username = u.username) DESC LIMIT 1) i ON true WHERE u.username = $1;`,
-    [targetUsername],
+    `SELECT u.username, COALESCE(p.bio, 'Hello world.') AS bio, COALESCE(p.location, 'Cyberspace') AS location, COALESCE(p.avatar_emoji, '👤') AS avatar_emoji, COALESCE(p.message_background, 'none') AS message_background, COALESCE(k.total, 0) AS karma, CASE WHEN u.username = $2 THEN COALESCE(w.balance, 0) ELSE NULL END AS xp, CASE WHEN u.username = $2 THEN COALESCE(w.starter_locked, 0) ELSE 0 END AS xp_locked, i.image_data, ${adminUserSql('u')} AS is_admin, ${moderatorUserSql('u')} AS is_moderator FROM users u LEFT JOIN profiles p ON p.username = u.username LEFT JOIN karma k ON k.username = u.username LEFT JOIN xp_wallets w ON w.username = u.username LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(u.username) ORDER BY (username = u.username) DESC LIMIT 1) i ON true WHERE u.username = $1;`,
+    [targetUsername, req.user.username],
   );
   if (!r.rows[0]) {
     const image = await db.query(
@@ -2964,6 +3326,8 @@ app.get('/api/profile/:username', authenticateToken, async (req, res) => {
       avatar_emoji: '👤',
       message_background: 'none',
       karma: 0,
+      xp: null,
+      xp_locked: 0,
       image_data: image.rows[0]?.image_data || null,
       is_admin: false,
       is_moderator: false,
@@ -3019,6 +3383,111 @@ app.post('/api/profile', authenticateToken, async (req, res) => {
   }
   if (image_data !== undefined && image_data !== null) cacheProfileImage(req.user.username, image_data);
   res.json({ success: true });
+});
+
+app.get('/api/xp/me', authenticateToken, async (req, res) => {
+  try {
+    res.json(await xpSummary(req.user.username));
+  } catch (err) {
+    log('XP summary failed:', err.message);
+    res.status(500).json({ error: 'Could not load your XP.' });
+  }
+});
+
+app.post('/api/xp/daily-claim', authenticateToken, async (req, res) => {
+  try {
+    const granted = await claimDailyXp(req.user.username);
+    res.json({ granted, ...(await xpSummary(req.user.username)) });
+  } catch (err) {
+    log('XP daily claim failed:', err.message);
+    res.status(400).json({ error: err.expose ? err.message : 'Could not claim XP right now.' });
+  }
+});
+
+app.post('/api/xp/transfer', authenticateToken, async (req, res) => {
+  const { to, amount, note, idempotency_key } = req.body || {};
+  try {
+    const result = await transferXp(req.user.username, to, amount, note, idempotency_key);
+    res.json(result);
+  } catch (err) {
+    log('XP transfer failed:', err.message);
+    res.status(400).json({ error: err.expose ? err.message : 'Could not send XP right now.' });
+  }
+});
+
+app.get('/api/xp/ledger', authenticateToken, async (req, res) => {
+  try {
+    await ensureXpAccount(req.user.username);
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 20, 1), 100);
+    const result = await db.query(
+      'SELECT id, delta, kind, counterparty, note, created_at FROM xp_ledger WHERE username = $1 ORDER BY id DESC LIMIT $2;',
+      [req.user.username, limit],
+    );
+    res.json({ entries: result.rows });
+  } catch (err) {
+    log('XP ledger failed:', err.message);
+    res.status(500).json({ error: 'Could not load your XP history.' });
+  }
+});
+
+app.post('/api/xp/unlock-request', authenticateToken, async (req, res) => {
+  const { reason } = req.body || {};
+  try {
+    res.json({ request: await requestXpUnlock(req.user.username, reason) });
+  } catch (err) {
+    log('XP unlock request failed:', err.message);
+    res.status(400).json({ error: err.expose ? err.message : 'Could not send that request.' });
+  }
+});
+
+app.get('/api/mod/xp-unlock-requests', authenticateToken, async (req, res) => {
+  if (!hasAdminPrivileges(req.user) && !hasModeratorPrivileges(req.user))
+    return res.status(403).json({ error: 'Unauthorized' });
+  try {
+    const result = await db.query(
+      `SELECT q.id, q.username, q.reason, q.created_at,
+              COALESCE(w.balance, 0) AS balance, COALESCE(w.starter_locked, 0) AS starter_locked,
+              u.last_ip, COALESCE(k.total, 0) AS karma,
+              (SELECT MIN(created_at) FROM xp_ledger WHERE username = q.username AND idempotency_key = 'starter') AS account_since
+         FROM xp_unlock_requests q
+         LEFT JOIN xp_wallets w ON w.username = q.username
+         LEFT JOIN users u ON u.username = q.username
+         LEFT JOIN karma k ON k.username = q.username
+        WHERE q.status = 'open'
+        ORDER BY q.id ASC
+        LIMIT 50;`,
+    );
+    res.json({ requests: result.rows });
+  } catch (err) {
+    log('XP unlock request list failed:', err.message);
+    res.status(500).json({ error: 'Could not load requests.' });
+  }
+});
+
+app.post('/api/mod/xp-unlock-requests/:id/resolve', authenticateToken, async (req, res) => {
+  if (!hasAdminPrivileges(req.user) && !hasModeratorPrivileges(req.user))
+    return res.status(403).json({ error: 'Unauthorized' });
+  const { approve, note } = req.body || {};
+  if (typeof approve !== 'boolean')
+    return res.status(400).json({ error: 'Choose approve or deny.' });
+  try {
+    res.json(await resolveXpUnlockRequest(req.user.username, req.params.id, approve, note));
+  } catch (err) {
+    log('XP unlock resolve failed:', err.message);
+    res.status(400).json({ error: err.expose ? err.message : 'Could not resolve that request.' });
+  }
+});
+
+app.post('/api/mod/xp/revoke-starter', authenticateToken, async (req, res) => {
+  if (!hasAdminPrivileges(req.user) && !hasModeratorPrivileges(req.user))
+    return res.status(403).json({ error: 'Unauthorized' });
+  const { username, note } = req.body || {};
+  try {
+    res.json(await revokeStarterXp(req.user.username, username, note));
+  } catch (err) {
+    log('XP starter revoke failed:', err.message);
+    res.status(400).json({ error: err.expose ? err.message : 'Could not revoke that starter XP.' });
+  }
 });
 
 app.get('/api/mod-logs', authenticateToken, async (req, res) => {

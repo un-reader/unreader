@@ -65,6 +65,45 @@ CREATE TABLE IF NOT EXISTS karma_events (
   created_at BIGINT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS karma_events_user_reason_time_idx ON karma_events (username, reason, created_at DESC);
+CREATE TABLE IF NOT EXISTS xp_wallets (
+  username TEXT PRIMARY KEY REFERENCES users(username) ON DELETE CASCADE,
+  balance INTEGER NOT NULL DEFAULT 0 CHECK (balance >= 0),
+  starter_locked INTEGER NOT NULL DEFAULT 0 CHECK (starter_locked >= 0),
+  starter_unlock_at BIGINT NOT NULL DEFAULT 0,
+  updated_at BIGINT NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS xp_ledger (
+  id SERIAL PRIMARY KEY,
+  username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+  delta INTEGER NOT NULL CHECK (delta <> 0),
+  kind TEXT NOT NULL,
+  counterparty TEXT,
+  note TEXT,
+  tx_id TEXT,
+  idempotency_key TEXT,
+  created_at BIGINT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS xp_ledger_idem_idx ON xp_ledger (username, idempotency_key) WHERE idempotency_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS xp_ledger_user_time_idx ON xp_ledger (username, created_at DESC);
+CREATE INDEX IF NOT EXISTS xp_ledger_tx_idx ON xp_ledger (tx_id) WHERE tx_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS xp_daily_grants (
+  username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+  grant_date DATE NOT NULL,
+  granted_at BIGINT NOT NULL,
+  PRIMARY KEY (username, grant_date)
+);
+CREATE TABLE IF NOT EXISTS xp_unlock_requests (
+  id SERIAL PRIMARY KEY,
+  username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'approved', 'denied')),
+  reviewed_by TEXT,
+  review_note TEXT,
+  created_at BIGINT NOT NULL,
+  resolved_at BIGINT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS xp_unlock_one_open_per_user ON xp_unlock_requests (username) WHERE status = 'open';
+CREATE INDEX IF NOT EXISTS xp_unlock_status_idx ON xp_unlock_requests (status, id);
 CREATE TABLE IF NOT EXISTS ai_memory (
   id SERIAL PRIMARY KEY,
   subject TEXT NOT NULL DEFAULT '',

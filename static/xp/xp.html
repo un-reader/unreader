@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>XP Wallet - Un-Reader</title>
+  <meta name="description" content="Your Un-Reader XP wallet: daily XP, sending XP and recent activity." />
+  <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+  <link rel="manifest" href="/site.webmanifest" />
+  <script src="/shared/common.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-color, #ffffff);
+      color: var(--text-color, #000000);
+      font-family: var(--body-font, "Courier New", Courier, monospace);
+    }
+
+    body {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 10px;
+    }
+
+    header {
+      margin-bottom: 10px;
+    }
+
+    header > * + * {
+      margin-left: 8px;
+    }
+
+    h1 {
+      display: inline;
+      font-size: 18px;
+      letter-spacing: 2px;
+      margin: 0;
+    }
+
+    h2 {
+      font-size: 13px;
+      letter-spacing: 1px;
+      margin: 0 0 8px 0;
+      border-bottom: 2px solid var(--text-color, #000);
+      padding-bottom: 4px;
+    }
+
+    a.paper-btn,
+    button.paper-btn {
+      display: inline-block;
+      min-height: 48px;
+      padding: 8px 14px;
+      border: 2px solid var(--text-color, #000);
+      background: var(--bg-color, #fff);
+      color: var(--text-color, #000);
+      font: inherit;
+      font-size: 13px;
+      font-weight: bold;
+      text-decoration: none;
+      cursor: pointer;
+    }
+
+    button.paper-btn:active,
+    a.paper-btn:active {
+      background: var(--text-color, #000);
+      color: var(--bg-color, #fff);
+    }
+
+    button.paper-btn:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+
+    .panel {
+      border: 2px solid var(--text-color, #000);
+      padding: 10px;
+      margin-bottom: 10px;
+    }
+
+    .big {
+      font-size: 32px;
+      font-weight: bold;
+      letter-spacing: 2px;
+    }
+
+    .sub {
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    label {
+      display: block;
+      font-weight: bold;
+      margin: 8px 0 4px 0;
+      font-size: 12px;
+    }
+
+    input {
+      width: 100%;
+      min-height: 48px;
+      padding: 8px;
+      border: 2px solid var(--text-color, #000);
+      background: var(--bg-color, #fff);
+      color: var(--text-color, #000);
+      font: inherit;
+      font-size: 15px;
+    }
+
+    .hint {
+      font-size: 11px;
+      margin: 8px 0;
+    }
+
+    .row {
+      margin-top: 8px;
+    }
+
+    #xp-status {
+      min-height: 18px;
+      padding: 4px 0;
+      font-size: 12px;
+    }
+
+    .entry {
+      border-bottom: 1px dashed var(--text-color, #000);
+      padding: 6px 0;
+      font-size: 13px;
+    }
+
+    .entry:last-child {
+      border-bottom: 0;
+    }
+
+    .entry .when {
+      font-size: 11px;
+    }
+
+    .entry .delta {
+      font-weight: bold;
+    }
+
+    .empty {
+      font-size: 12px;
+      padding: 4px 0;
+    }
+
+    @media (max-width: 420px) {
+      .big {
+        font-size: 26px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <header>
+    <a class="paper-btn" href="/chat/chat.html">BACK TO CHAT</a>
+    <h1>XP WALLET</h1>
+  </header>
+
+  <section class="panel">
+    <div class="big" id="xp-total">--</div>
+    <div class="sub" id="xp-sub">Loading your wallet...</div>
+  </section>
+
+  <section class="panel">
+    <h2>STARTER XP</h2>
+    <div class="sub" id="xp-starter-text">Checking...</div>
+    <div class="row">
+      <button type="button" class="paper-btn" id="xp-request">REQUEST RELEASE</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>DAILY XP</h2>
+    <div class="sub" id="xp-daily">Checking...</div>
+    <div class="row">
+      <button type="button" class="paper-btn" id="xp-claim">CLAIM DAILY XP</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>SEND XP</h2>
+    <label for="xp-to">To (username)</label>
+    <input id="xp-to" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="32" />
+    <label for="xp-amount">Amount</label>
+    <input id="xp-amount" type="number" min="1" max="20" step="1" inputmode="numeric" />
+    <label for="xp-note">Note (optional)</label>
+    <input id="xp-note" type="text" maxlength="140" autocomplete="off" />
+    <div class="hint">Transfers are final. Staff do not enforce unofficial bets, so only send XP you are happy to lose.</div>
+    <div class="row">
+      <button type="button" class="paper-btn" id="xp-send">SEND XP</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>RECENT ACTIVITY</h2>
+    <div id="xp-ledger"><div class="empty">Loading...</div></div>
+  </section>
+
+  <div id="xp-status" role="status"></div>
+
+  <script>
+    (function () {
+      var token = '';
+      try { token = localStorage.getItem('token') || ''; } catch (e) { token = ''; }
+      if (!token) {
+        window.location.replace('/index/index.html');
+        return;
+      }
+
+      var summary = null;
+      var pending = false;
+
+      function $(id) { return document.getElementById(id); }
+
+      function setStatus(text) { $('xp-status').textContent = text || ''; }
+
+      function request(method, path, body, done) {
+        var xhr = new XMLHttpRequest();
+        xhr.open(method, BACKEND_URL + path, true);
+        xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+        if (body) xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4) return;
+          var data = null;
+          try { data = JSON.parse(xhr.responseText); } catch (e) { data = null; }
+          if (xhr.status === 401 || xhr.status === 403) {
+            window.location.replace('/index/index.html');
+            return;
+          }
+          done(xhr.status, data);
+        };
+        try {
+          xhr.send(body ? JSON.stringify(body) : null);
+        } catch (e) {
+          done(0, null);
+        }
+      }
+
+      function formatWhen(ms) {
+        var d = new Date(Number(ms));
+        var hours = d.getHours();
+        var minutes = d.getMinutes();
+        return (d.getMonth() + 1) + '/' + d.getDate() + '/' + d.getFullYear() + ' ' +
+          ((hours % 12) || 12) + ':' + (minutes < 10 ? '0' : '') + minutes + ' ' + (hours < 12 ? 'AM' : 'PM');
+      }
+
+      function formatDate(ms) {
+        var d = new Date(Number(ms));
+        return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '/' + d.getUTCFullYear();
+      }
+
+      function renderSummary() {
+        if (!summary) return;
+        $('xp-total').textContent = summary.balance + ' XP';
+        var sub = summary.unlocked + ' XP available to send';
+        $('xp-sub').textContent = sub;
+
+        var starter = summary.locked > 0
+          ? summary.locked + ' starter XP is held back and cannot be sent. A moderator can release it if you ask.'
+          : 'No starter XP is held back.';
+        var request = summary.unlock_request;
+        if (starter && request) {
+          if (request.status === 'open') {
+            starter += ' Request pending since ' + formatWhen(request.created_at) + '.';
+          } else if (request.status === 'denied') {
+            starter += ' Your last request was denied on ' + formatWhen(request.resolved_at || request.created_at) + '.';
+            if (request.review_note) starter += ' Note: ' + request.review_note;
+          }
+        }
+        $('xp-starter-text').textContent = starter;
+        $('xp-request').style.display =
+          summary.locked > 0 && (!request || request.status !== 'open') ? '' : 'none';
+
+        var daily = summary.claimable > 0
+          ? summary.claimable + ' XP ready to claim (' + summary.daily_amount + ' per day, up to 7 days saved).'
+          : 'Nothing to claim yet - come back tomorrow.';
+        $('xp-daily').textContent = daily;
+        $('xp-claim').disabled = pending || summary.claimable < 1;
+
+        $('xp-amount').max = String(Math.min(summary.transfer_max, summary.transfer_daily_cap - summary.sent_today));
+        var sent = 'You have sent ' + summary.sent_today + ' of ' + summary.transfer_daily_cap + ' XP today.';
+        setStatus(sent);
+      }
+
+      function loadSummary() {
+        request('GET', '/api/xp/me', null, function (status, data) {
+          if (status !== 200 || !data) {
+            setStatus('Could not load your wallet. Try again.');
+            return;
+          }
+          summary = data;
+          renderSummary();
+        });
+      }
+
+      function renderLedger(entries) {
+        var box = $('xp-ledger');
+        while (box.firstChild) box.removeChild(box.firstChild);
+        if (!entries || !entries.length) {
+          var empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.textContent = 'No XP activity yet.';
+          box.appendChild(empty);
+          return;
+        }
+        for (var i = 0; i < entries.length; i++) {
+          var entry = entries[i];
+          var row = document.createElement('div');
+          row.className = 'entry';
+
+          var label = document.createElement('div');
+          var text = entry.kind === 'starter' ? 'Starter grant'
+            : entry.kind === 'daily' ? 'Daily XP'
+            : entry.kind === 'transfer_out' ? 'Sent to ' + (entry.counterparty || 'someone')
+            : entry.kind === 'transfer_in' ? 'Received from ' + (entry.counterparty || 'someone')
+            : entry.kind;
+          label.textContent = text;
+
+          var delta = document.createElement('span');
+          delta.className = 'delta';
+          delta.textContent = (entry.delta > 0 ? '+' : '') + entry.delta + ' XP';
+          label.appendChild(document.createTextNode(' '));
+          label.appendChild(delta);
+
+          var when = document.createElement('div');
+          when.className = 'when';
+          when.textContent = formatWhen(entry.created_at) + (entry.note ? ' - ' + entry.note : '');
+
+          row.appendChild(label);
+          row.appendChild(when);
+          box.appendChild(row);
+        }
+      }
+
+      function loadLedger() {
+        request('GET', '/api/xp/ledger?limit=30', null, function (status, data) {
+          if (status !== 200 || !data) {
+            $('xp-ledger').textContent = 'Could not load your activity.';
+            return;
+          }
+          renderLedger(data.entries);
+        });
+      }
+
+      $('xp-claim').onclick = function () {
+        if (pending) return;
+        pending = true;
+        this.disabled = true;
+        setStatus('Claiming...');
+        request('POST', '/api/xp/daily-claim', null, function (status, data) {
+          pending = false;
+          if (status === 200 && data) {
+            summary = data;
+            renderSummary();
+            setStatus(data.granted ? 'Claimed ' + data.granted + ' XP.' : 'Nothing to claim yet.');
+            loadLedger();
+          } else {
+            setStatus((data && data.error) || 'Could not claim XP.');
+            if (summary) renderSummary();
+          }
+        });
+      };
+
+      $('xp-send').onclick = function () {
+        if (pending || !summary) return;
+        var to = $('xp-to').value.trim();
+        var amount = parseInt($('xp-amount').value, 10);
+        var note = $('xp-note').value.trim();
+        if (!to) return setStatus('Enter who you want to send XP to.');
+        if (!(amount > 0)) return setStatus('Enter how much XP to send.');
+        if (amount > summary.transfer_daily_cap - summary.sent_today) return setStatus('That is more than you can send today.');
+        if (amount > summary.unlocked) return setStatus('That is more than your unlocked XP.');
+
+        var prompt = 'Send ' + amount + ' XP to ' + to + '?\n\nTransfers are final. Staff do not enforce unofficial bets.';
+        unConfirm(prompt).then(function (yes) {
+          if (!yes) return;
+          pending = true;
+          $('xp-send').disabled = true;
+          setStatus('Sending...');
+          var idempotencyKey = 'ui-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+          request('POST', '/api/xp/transfer', { to: to, amount: amount, note: note, idempotency_key: idempotencyKey }, function (status, data) {
+            pending = false;
+            $('xp-send').disabled = false;
+            if (status === 200 && data) {
+              setStatus('Sent ' + amount + ' XP to ' + to + '.');
+              $('xp-amount').value = '';
+              $('xp-note').value = '';
+              loadSummary();
+              loadLedger();
+            } else {
+              setStatus((data && data.error) || 'Could not send XP.');
+            }
+          });
+        });
+      };
+
+      $('xp-request').onclick = function () {
+        if (pending || !summary) return;
+        unPrompt('Why should a moderator release your starter XP?').then(function (reason) {
+          if (!reason) return;
+          pending = true;
+          setStatus('Sending request...');
+          request('POST', '/api/xp/unlock-request', { reason: reason }, function (status, data) {
+            pending = false;
+            if (status === 200 && data) {
+              setStatus('Request sent to the moderators.');
+              loadSummary();
+            } else {
+              setStatus((data && data.error) || 'Could not send that request.');
+            }
+          });
+        });
+      };
+
+      loadSummary();
+      loadLedger();
+    })();
+  </script>
+</body>
+
+</html>

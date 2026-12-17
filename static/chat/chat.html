@@ -549,6 +549,10 @@
                     <div style="margin: 6px">
                         Karma: <span id='info-karma'></span>
                     </div>
+                    <div style="margin: 6px" id='info-xp-row'>
+                        XP: <span id='info-xp'></span> <span id='info-xp-locked'></span>
+                        <a href='/xp/xp.html'>WALLET</a>
+                    </div>
                     <div style="
                 border: 1px solid black;
                 padding: 6px;
@@ -2682,6 +2686,14 @@ If you need to run an action AND want to provide a text answer, use action {"act
                 showProfilePicture(p.image_data, p.avatar_emoji);
 
                 var isSelf = p.username === myUsername;
+                var xpRow = document.getElementById("info-xp-row");
+                if (isSelf && p.xp != null) {
+                    xpRow.style.display = "";
+                    document.getElementById("info-xp").textContent = p.xp;
+                    document.getElementById("info-xp-locked").textContent = p.xp_locked > 0 ? "(" + p.xp_locked + " starter XP, not sendable)" : "";
+                } else {
+                    xpRow.style.display = "none";
+                }
                 document.getElementById("info-dm-btn").onclick = function () {
                     closeInfoModal();
                     switchChannel("dm", p.username);
