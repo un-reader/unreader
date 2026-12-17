@@ -492,6 +492,90 @@
       letter-spacing: 2px;
     }
 
+    .settings-section {
+      border: 2px solid var(--ink);
+      margin: 8px 0 0;
+    }
+
+    .settings-section summary {
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: bold;
+      letter-spacing: 2px;
+      cursor: pointer;
+      list-style-position: inside;
+    }
+
+    .settings-section[open] summary {
+      border-bottom: 2px solid var(--ink);
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .settings-section-body {
+      padding: 10px;
+    }
+
+    .setup-meta {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      column-gap: 8px;
+    }
+
+    .mode-tabs {
+      display: flex;
+      margin-bottom: 8px;
+    }
+
+    .mode-tabs button {
+      margin: 0;
+    }
+
+    .mode-tabs button + button {
+      border-left: 0;
+    }
+
+    .simple-quote-list {
+      max-height: 320px;
+      overflow-y: auto;
+      border: 2px solid var(--ink);
+    }
+
+    .simple-quote-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 120px 100px 44px;
+      column-gap: 6px;
+      align-items: end;
+      padding: 8px;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .simple-quote-row:last-child {
+      border-bottom: 0;
+    }
+
+    .simple-quote-row label {
+      margin: 0 0 3px;
+    }
+
+    .simple-quote-row input,
+    .simple-quote-row textarea,
+    .simple-quote-row select {
+      margin: 0;
+    }
+
+    .simple-quote-row textarea {
+      min-height: 48px;
+      height: 48px;
+    }
+
+    .simple-quote-main {
+      min-width: 0;
+    }
+
     .editor-sheet h3 {
       margin: 20px 0 8px;
       font-size: 13px;
@@ -797,6 +881,34 @@
       .ed-head .row {
         margin-top: 4px;
       }
+
+      .setup-meta {
+        grid-template-columns: 1fr;
+      }
+
+      .simple-quote-row {
+        grid-template-columns: 1fr 44px;
+      }
+
+      .simple-quote-main {
+        grid-column: 1 / 3;
+        margin-bottom: 6px;
+      }
+
+      .simple-quote-row > div:nth-child(2) {
+        grid-column: 1;
+        grid-row: 2;
+      }
+
+      .simple-quote-row > div:nth-child(3) {
+        grid-column: 1;
+        grid-row: 3;
+      }
+
+      .simple-quote-row > button {
+        grid-column: 2;
+        grid-row: 2;
+      }
     }
     /* ---- weather glyphs: filled shapes, no images, no emoji ---- */
     .icon {
@@ -1010,28 +1122,67 @@
           <button type="button" class="ed" id="closeEditorBtn">CLOSE</button>
         </div>
       </div>
-      <p class="ed-note">Arrange widgets, then tap PREVIEW to see it full-screen without leaving
-        the editor. SAVE keeps it; CLOSE forgets what you did not save. Logged in, your setup
-        follows your account, and notes, to-dos and countdowns are emptied whenever a setup is
-        published or applied.</p>
+      <p class="ed-note">Arrange widgets in sections below. PREVIEW shows the full screen; SAVE keeps it.</p>
 
-      <label for="setupNameInput">SETUP NAME</label>
-      <input type="text" id="setupNameInput" autocomplete="off" maxlength="80" placeholder="My screensaver" />
-
-      <label for="setupDescInput">DESCRIPTION (SHOWN WHEN PUBLISHED)</label>
-      <input type="text" id="setupDescInput" autocomplete="off" maxlength="240" placeholder="Short and sweet" />
-
-      <h3>WIDGETS <span id="widgetCount"></span></h3>
-      <div id="widgetList"></div>
-      <div class="row">
-        <button type="button" class="ed" id="paletteToggle">+ ADD WIDGET</button>
+      <div class="setup-meta">
+        <div>
+          <label for="setupNameInput">SETUP NAME</label>
+          <input type="text" id="setupNameInput" autocomplete="off" maxlength="80" placeholder="My screensaver" />
+        </div>
+        <div>
+          <label for="setupDescInput">DESCRIPTION</label>
+          <input type="text" id="setupDescInput" autocomplete="off" maxlength="240" placeholder="Short and sweet" />
+        </div>
       </div>
-      <div id="paletteWrap" hidden>
-        <div class="palette-grid" id="palette"></div>
-      </div>
-      <div class="ed-status" id="fitStatus" role="status"></div>
 
-      <h3>BACKGROUND</h3>
+      <details class="settings-section" open>
+        <summary>WIDGETS <span id="widgetCount"></span></summary>
+        <div class="settings-section-body">
+          <div id="widgetList"></div>
+          <div class="row">
+            <button type="button" class="ed" id="paletteToggle">+ ADD WIDGET</button>
+          </div>
+          <div id="paletteWrap" hidden>
+            <div class="palette-grid" id="palette"></div>
+          </div>
+          <div class="ed-status" id="fitStatus" role="status"></div>
+        </div>
+      </details>
+
+      <details class="settings-section">
+        <summary>CUSTOM QUOTES</summary>
+        <div class="settings-section-body">
+          <div class="mode-tabs" aria-label="Quote editor mode">
+            <button type="button" class="ed active" id="quoteSimpleModeBtn">SIMPLE</button>
+            <button type="button" class="ed" id="quoteAdvancedModeBtn">ADVANCED</button>
+          </div>
+
+          <div id="quoteSimplePane">
+            <div class="simple-quote-list" id="simpleQuoteList"></div>
+            <div class="row">
+              <button type="button" class="ed" id="quoteAddBtn">+ ADD QUOTE</button>
+            </div>
+          </div>
+
+          <div id="quoteAdvancedPane" hidden>
+            <p class="ed-note">JSON format: [{"t":"Text","a":"Author","c":"custom"}]</p>
+            <label for="quoteJsonInput">PASTE OR EDIT JSON</label>
+            <textarea id="quoteJsonInput" spellcheck="false"></textarea>
+            <label for="quoteJsonFile">IMPORT JSON FILE</label>
+            <input type="file" id="quoteJsonFile" accept="application/json,.json" />
+          </div>
+
+          <div class="row">
+            <button type="button" class="ed" id="quoteApplyBtn">USE THESE QUOTES</button>
+            <button type="button" class="ed" id="quoteRestoreBtn">RESTORE BUILTIN</button>
+          </div>
+          <div class="ed-status" id="quoteStatus" role="status"></div>
+        </div>
+      </details>
+
+      <details class="settings-section">
+        <summary>BACKGROUND</summary>
+        <div class="settings-section-body">
       <div class="palette-grid" id="bgPatterns"></div>
       <label for="bgInk">TEXT INK</label>
       <select id="bgInk">
@@ -1048,27 +1199,38 @@
         <button type="button" class="ed" id="bgUrlBtn">USE URL</button>
         <button type="button" class="ed" id="bgRemoveBtn">NO PICTURE</button>
       </div>
+        </div>
+      </details>
 
-      <h3>FINISH</h3>
-      <div class="row">
-        <button type="button" class="ed" id="saveBtn">SAVE</button>
-        <button type="button" class="ed" id="publishBtn">PUBLISH</button>
-        <button type="button" class="ed" id="resetBtn">RESET</button>
-      </div>
-      <div class="ed-status" id="editorStatus" role="status"></div>
+      <details class="settings-section">
+        <summary>FINISH</summary>
+        <div class="settings-section-body">
+          <div class="row">
+            <button type="button" class="ed" id="saveBtn">SAVE</button>
+            <button type="button" class="ed" id="publishBtn">PUBLISH</button>
+            <button type="button" class="ed" id="resetBtn">RESET</button>
+          </div>
+          <div class="ed-status" id="editorStatus" role="status"></div>
+        </div>
+      </details>
 
-      <h3>COMMUNITY SETUPS</h3>
-      <p class="ed-note" id="galleryNote">Other people's screensavers, ready to steal with APPLY.</p>
-      <div class="row">
-        <input type="text" id="gallerySearch" autocomplete="off" maxlength="100" placeholder="Search setups..." />
-        <button type="button" class="ed" id="galleryGoBtn">SEARCH</button>
-      </div>
-      <div id="galleryList"></div>
+      <details class="settings-section">
+        <summary>COMMUNITY SETUPS</summary>
+        <div class="settings-section-body">
+          <p class="ed-note" id="galleryNote">Other people's screensavers, ready to steal with APPLY.</p>
+          <div class="row">
+            <input type="text" id="gallerySearch" autocomplete="off" maxlength="100" placeholder="Search setups..." />
+            <button type="button" class="ed" id="galleryGoBtn">SEARCH</button>
+          </div>
+          <div id="galleryList"></div>
+        </div>
+      </details>
     </div>
   </div>
 
   <button type="button" id="editFloat" hidden>BACK TO EDITOR</button>
 
+  <script type="text/javascript" src="/screensaver/quotes.js"></script>
   <script type="text/javascript">
     (function () {
       var DAYS = ['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'];
@@ -1077,6 +1239,7 @@
       var KEY_SETUP = 'unreader-screensaver-setup';
       var KEY_NAME = 'unreader-screensaver-name';
       var KEY_DESC = 'unreader-screensaver-desc';
+      var KEY_CUSTOM_QUOTES = 'unreader-screensaver-custom-quotes';
       var KEY_CITY_OLD = 'unreader-screensaver-city';
       var KEY_UNIT_OLD = 'unreader-screensaver-unit';
       var KEY_NIGHT_OLD = 'unreader-screensaver-night';
@@ -1095,38 +1258,35 @@
         ['Sydney (UTC+10)', 600], ['Auckland (UTC+12)', 720]
       ];
 
-      var QUOTES = [
-        { t: 'Any sufficiently advanced technology is indistinguishable from magic.', a: 'Arthur C. Clarke', c: 'code' },
-        { t: 'The best way to predict the future is to invent it.', a: 'Alan Kay', c: 'code' },
-        { t: 'Simplicity is a prerequisite for reliability.', a: 'Edsger W. Dijkstra', c: 'code' },
-        { t: 'The future is already here - it is just not evenly distributed.', a: 'William Gibson', c: 'code' },
-        { t: 'Talk is cheap. Show me the code.', a: 'Linus Torvalds', c: 'code' },
-        { t: 'Make it work, make it right, make it fast.', a: 'Kent Beck', c: 'code' },
-        { t: 'Programs must be written for people to read.', a: 'Harold Abelson', c: 'code' },
-        { t: 'Premature optimization is the root of all evil.', a: 'Donald Knuth', c: 'code' },
-        { t: 'Any fool can write code a computer understands. Good programmers write code humans understand.', a: 'Martin Fowler', c: 'code' },
-        { t: 'It is not that I am so smart, it is that I stay with problems longer.', a: 'Albert Einstein', c: 'calm' },
-        { t: 'I have always imagined that Paradise will be a kind of library.', a: 'Jorge Luis Borges', c: 'reading' },
-        { t: 'A room without books is like a body without a soul.', a: 'Cicero', c: 'reading' },
-        { t: 'There is no friend as loyal as a book.', a: 'Ernest Hemingway', c: 'reading' },
-        { t: 'A reader lives a thousand lives before he dies.', a: 'George R. R. Martin', c: 'reading' },
-        { t: 'Books are a uniquely portable magic.', a: 'Stephen King', c: 'reading' },
-        { t: 'The man who does not read has no advantage over the man who cannot read.', a: 'Mark Twain', c: 'reading' },
-        { t: 'It is not down on any map; true places never are.', a: 'Herman Melville', c: 'reading' },
-        { t: 'Not all those who wander are lost.', a: 'J. R. R. Tolkien', c: 'reading' },
-        { t: 'Still round the corner there may wait a new road or a secret gate.', a: 'J. R. R. Tolkien', c: 'reading' },
-        { t: 'The quieter you become, the more you are able to hear.', a: 'Ram Dass', c: 'calm' },
-        { t: 'How we spend our days is, of course, how we spend our lives.', a: 'Annie Dillard', c: 'calm' },
-        { t: 'Time is what we want most, but what we use worst.', a: 'William Penn', c: 'calm' },
-        { t: 'Have nothing in your house that you do not know to be useful, or believe to be beautiful.', a: 'William Morris', c: 'calm' },
-        { t: 'Perfection is achieved when there is nothing left to take away.', a: 'Antoine de Saint-Exupery', c: 'calm' },
-        { t: 'The best time to plant a tree was twenty years ago. The second best time is now.', a: 'Proverb', c: 'calm' },
-        { t: 'Slow is smooth, smooth is fast.', a: 'Proverb', c: 'calm' },
-        { t: 'Don\u0027t panic.', a: 'Douglas Adams', c: 'unreader' },
-        { t: 'A page turned beats a feed refreshed.', a: 'Un-Reader', c: 'unreader' },
-        { t: 'The screen is a window, not a wall.', a: 'Un-Reader', c: 'unreader' },
-        { t: 'No notifications here. Go finish the chapter.', a: 'Un-Reader', c: 'unreader' }
-      ];
+      var BUILTIN_QUOTES = window.UNREADER_QUOTES || [];
+      var QUOTES = BUILTIN_QUOTES;
+
+      function parseCustomQuotes(raw) {
+        var parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed) || !parsed.length) {
+          throw new Error('JSON must contain a non-empty array.');
+        }
+        return parsed.map(function (quote) {
+          if (!quote || typeof quote.t !== 'string' || !quote.t.trim()) {
+            throw new Error('Every quote needs a non-empty "t" text field.');
+          }
+          return {
+            t: quote.t.trim(),
+            a: typeof quote.a === 'string' && quote.a.trim() ? quote.a.trim() : 'Unknown',
+            c: typeof quote.c === 'string' && quote.c.trim() ? quote.c.trim().toLowerCase() : 'custom'
+          };
+        });
+      }
+
+      function loadCustomQuotes() {
+        var raw = store.get(KEY_CUSTOM_QUOTES, '');
+        if (!raw) return;
+        try {
+          QUOTES = parseCustomQuotes(raw);
+        } catch (err) {
+          QUOTES = BUILTIN_QUOTES;
+        }
+      }
 
       var WIDGET_META = {
         clock: { label: 'Clock', desc: 'The big time' },
@@ -1156,12 +1316,7 @@
           { k: 'unit', label: 'UNITS', type: 'select', options: [['global', 'Follow setup default'], ['c', 'Celsius'], ['f', 'Fahrenheit']] }
         ],
         quote: [
-          {
-            k: 'category', label: 'CATEGORY', type: 'select', options: [
-              ['all', 'Everything'], ['reading', 'Reading'], ['code', 'Code'],
-              ['calm', 'Calm'], ['unreader', 'Un-Reader itself']
-            ]
-          }
+          { k: 'category', label: 'CATEGORY (OR ALL)', type: 'text', ph: 'all, games, half-life-2' }
         ],
         countdown: [
           { k: 'label', label: 'LABEL', type: 'text', ph: 'Holiday' },
@@ -1214,6 +1369,8 @@
         }
       };
 
+      loadCustomQuotes();
+
       var el = {
         bgLayer: document.getElementById('bgLayer'),
         frame: document.getElementById('frame'),
@@ -1240,7 +1397,18 @@
         previewToggle: document.getElementById('previewToggle'),
         editFloat: document.getElementById('editFloat'),
         bgPreview: document.getElementById('bgPreview'),
-        widgetCount: document.getElementById('widgetCount')
+        widgetCount: document.getElementById('widgetCount'),
+        quoteJsonInput: document.getElementById('quoteJsonInput'),
+        quoteJsonFile: document.getElementById('quoteJsonFile'),
+        quoteApplyBtn: document.getElementById('quoteApplyBtn'),
+        quoteRestoreBtn: document.getElementById('quoteRestoreBtn'),
+        quoteStatus: document.getElementById('quoteStatus'),
+        quoteSimpleModeBtn: document.getElementById('quoteSimpleModeBtn'),
+        quoteAdvancedModeBtn: document.getElementById('quoteAdvancedModeBtn'),
+        quoteSimplePane: document.getElementById('quoteSimplePane'),
+        quoteAdvancedPane: document.getElementById('quoteAdvancedPane'),
+        simpleQuoteList: document.getElementById('simpleQuoteList'),
+        quoteAddBtn: document.getElementById('quoteAddBtn')
       };
 
       var state = {
@@ -1266,6 +1434,8 @@
         savedDesc: '',
         editorDirty: false,
         expandedId: null,
+        quoteMode: 'simple',
+        simpleQuotes: [],
         paletteOpen: false,
         token: function () {
           return store.get('token', '') || '';
@@ -1680,8 +1850,18 @@
 
       function quotesForCategory(category) {
         var list = [];
+        var wanted = String(category || 'all').toLowerCase().trim();
+        var wantedTags = wanted === 'all' ? [] : wanted.split(',').map(function (tag) {
+          return tag.trim();
+        }).filter(function (tag) { return tag; });
         for (var i = 0; i < QUOTES.length; i++) {
-          if (category === 'all' || QUOTES[i].c === category) list.push(QUOTES[i]);
+          var quoteTags = String(QUOTES[i].c || 'custom').toLowerCase().split(',').map(function (tag) {
+            return tag.trim();
+          });
+          var matches = wanted === 'all' || wantedTags.some(function (tag) {
+            return quoteTags.indexOf(tag) !== -1;
+          });
+          if (matches) list.push(QUOTES[i]);
         }
         return list.length ? list : QUOTES;
       }
@@ -2160,6 +2340,96 @@
       }
 
       /* ---------- editor ---------- */
+      function setQuoteMode(mode) {
+        var previous = state.quoteMode;
+        if (previous === 'advanced' && mode === 'simple') {
+          try {
+            state.simpleQuotes = parseCustomQuotes(el.quoteJsonInput.value);
+          } catch (err) {
+            el.quoteStatus.textContent = 'FIX ADVANCED JSON BEFORE SWITCHING: ' + err.message;
+            return;
+          }
+        }
+        state.quoteMode = mode;
+        var simple = mode === 'simple';
+        el.quoteSimplePane.hidden = !simple;
+        el.quoteAdvancedPane.hidden = simple;
+        el.quoteSimpleModeBtn.classList.toggle('active', simple);
+        el.quoteAdvancedModeBtn.classList.toggle('active', !simple);
+
+        if (!simple) {
+          try {
+            el.quoteJsonInput.value = JSON.stringify(state.simpleQuotes, null, 2);
+          } catch (err) {
+            el.quoteJsonInput.value = '[]';
+          }
+        }
+      }
+
+      function renderSimpleQuotes() {
+        el.simpleQuoteList.innerHTML = '';
+        if (!state.simpleQuotes.length) {
+          el.simpleQuoteList.appendChild(makeEl('p', 'ed-note', 'No quotes yet. Add one below.'));
+          return;
+        }
+
+        state.simpleQuotes.forEach(function (quote, index) {
+          var row = makeEl('div', 'simple-quote-row');
+
+          var main = makeEl('div', 'simple-quote-main');
+          main.appendChild(makeEl('label', null, 'QUOTE'));
+          var text = document.createElement('textarea');
+          text.value = quote.t || '';
+          text.maxLength = 600;
+          text.onchange = function () { quote.t = text.value; };
+          main.appendChild(text);
+
+          var authorWrap = makeEl('div');
+          authorWrap.appendChild(makeEl('label', null, 'AUTHOR'));
+          var author = document.createElement('input');
+          author.type = 'text';
+          author.value = quote.a || '';
+          author.maxLength = 120;
+          author.onchange = function () { quote.a = author.value; };
+          authorWrap.appendChild(author);
+
+          var categoryWrap = makeEl('div');
+          categoryWrap.appendChild(makeEl('label', null, 'CATEGORY'));
+          var category = document.createElement('input');
+          category.type = 'text';
+          category.value = quote.c || 'custom';
+          category.maxLength = 80;
+          category.placeholder = 'games, half-life-2';
+          category.onchange = function () { quote.c = category.value.trim().toLowerCase() || 'custom'; };
+          categoryWrap.appendChild(category);
+
+          var remove = makeBtn('X', 'ed small', function () {
+            state.simpleQuotes.splice(index, 1);
+            renderSimpleQuotes();
+          });
+
+          row.appendChild(main);
+          row.appendChild(authorWrap);
+          row.appendChild(categoryWrap);
+          row.appendChild(remove);
+          el.simpleQuoteList.appendChild(row);
+        });
+      }
+
+      function applyQuoteList(custom) {
+        var raw = JSON.stringify(custom, null, 2);
+        store.set(KEY_CUSTOM_QUOTES, raw);
+        el.quoteJsonInput.value = raw;
+        QUOTES = custom;
+        state.simpleQuotes = custom.map(function (quote) {
+          return { t: quote.t, a: quote.a, c: quote.c };
+        });
+        state.quoteManual = {};
+        el.quoteStatus.textContent = 'CUSTOM QUOTES ACTIVE (' + custom.length + ')';
+        renderSimpleQuotes();
+        previewPage();
+      }
+
       function openEditor() {
         state.draft = clone(state.setup);
         state.savedSetup = clone(state.setup);
@@ -2177,6 +2447,14 @@
         el.setupDescInput.value = state.setupDesc || '';
         el.bgInk.value = state.draft.background.ink;
         el.bgImageUrl.value = '';
+        var savedQuotes = store.get(KEY_CUSTOM_QUOTES, '');
+        el.quoteJsonInput.value = savedQuotes || JSON.stringify(BUILTIN_QUOTES, null, 2);
+        state.simpleQuotes = (QUOTES || []).map(function (quote) {
+          return { t: quote.t, a: quote.a, c: quote.c };
+        });
+        setQuoteMode('simple');
+        renderSimpleQuotes();
+        el.quoteStatus.textContent = savedQuotes ? 'CUSTOM QUOTES ACTIVE (' + QUOTES.length + ')' : 'USING BUILTIN QUOTES';
         el.editorPanel.hidden = false;
         el.previewToggle.textContent = 'PREVIEW';
         document.body.classList.remove('previewing');
@@ -2783,6 +3061,67 @@
         event.stopPropagation();
         state.paletteOpen = !state.paletteOpen;
         renderPalette();
+      };
+
+      el.quoteApplyBtn.onclick = function (event) {
+        event.stopPropagation();
+        try {
+          var custom;
+          if (state.quoteMode === 'simple') {
+            custom = parseCustomQuotes(JSON.stringify(state.simpleQuotes));
+          } else {
+            custom = parseCustomQuotes(el.quoteJsonInput.value);
+          }
+          applyQuoteList(custom);
+        } catch (err) {
+          el.quoteStatus.textContent = 'NOT APPLIED: ' + err.message;
+        }
+      };
+
+      el.quoteRestoreBtn.onclick = function (event) {
+        event.stopPropagation();
+        store.remove(KEY_CUSTOM_QUOTES);
+        QUOTES = BUILTIN_QUOTES;
+        state.quoteManual = {};
+        el.quoteJsonInput.value = JSON.stringify(BUILTIN_QUOTES, null, 2);
+        state.simpleQuotes = BUILTIN_QUOTES.map(function (quote) {
+          return { t: quote.t, a: quote.a, c: quote.c };
+        });
+        setQuoteMode('simple');
+        renderSimpleQuotes();
+        el.quoteStatus.textContent = 'USING BUILTIN QUOTES';
+        previewPage();
+      };
+
+      el.quoteSimpleModeBtn.onclick = function (event) {
+        event.stopPropagation();
+        setQuoteMode('simple');
+      };
+
+      el.quoteAdvancedModeBtn.onclick = function (event) {
+        event.stopPropagation();
+        setQuoteMode('advanced');
+      };
+
+      el.quoteAddBtn.onclick = function (event) {
+        event.stopPropagation();
+        state.simpleQuotes.push({ t: '', a: 'Unknown', c: 'custom' });
+        renderSimpleQuotes();
+        var fields = el.simpleQuoteList.querySelectorAll('textarea');
+        if (fields.length) fields[fields.length - 1].focus();
+      };
+
+      el.quoteJsonFile.onchange = function () {
+        if (!el.quoteJsonFile.files || !el.quoteJsonFile.files[0]) return;
+        var reader = new FileReader();
+        reader.onload = function () {
+          el.quoteJsonInput.value = String(reader.result || '');
+          el.quoteStatus.textContent = 'JSON LOADED - REVIEW, THEN APPLY';
+        };
+        reader.onerror = function () {
+          el.quoteStatus.textContent = 'THE JSON FILE COULD NOT BE READ';
+        };
+        reader.readAsText(el.quoteJsonFile.files[0]);
       };
 
       el.bgInk.onchange = function () {
