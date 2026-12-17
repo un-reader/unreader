@@ -5066,7 +5066,7 @@ const SCREENSAVER_WIDGET_TYPES = [
   'clock', 'date', 'weather', 'quote', 'moon', 'calendar', 'countdown',
   'note', 'todo', 'worldclock', 'sun', 'commits', 'image',
 ];
-const SCREENSAVER_QUOTE_CATEGORIES = ['all', 'reading', 'code', 'calm', 'unreader'];
+
 const SCREENSAVER_WORLD_OFFSETS = [
   -720, -660, -600, -540, -480, -420, -360, -300, -240, -180, -120, -60, 0,
   60, 120, 180, 240, 300, 330, 360, 420, 480, 540, 600, 660, 720, 780, 840,
@@ -5108,7 +5108,7 @@ function screensaverWidgetSettings(type, raw) {
         unit: screensaverEnum(src.unit, ['global', 'c', 'f'], 'global'),
       };
     case 'quote':
-      return { category: screensaverEnum(src.category, SCREENSAVER_QUOTE_CATEGORIES, 'all') };
+      return { category: screensaverText(src.category, 80).toLowerCase().trim() || 'all' };
     case 'countdown': {
       let date = screensaverText(src.date, 10);
       if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Browse Screensavers - Un-Reader</title>
+  <style>
+    * { box-sizing: border-box; transition: none !important; animation: none !important; }
+    :root { --ink: #000; --paper: #fff; --dim: #555; }
+    body.night { --ink: #fff; --paper: #000; --dim: #b4b4b4; }
+    body { margin: 0; min-height: 100%; background: var(--paper); color: var(--ink); font-family: "Courier New", Courier, monospace; }
+    .shell { max-width: 720px; margin: 0 auto; padding: 12px 14px 32px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; min-height: 48px; border-bottom: 3px solid var(--ink); }
+    h1 { margin: 0; font-size: 16px; letter-spacing: 2px; }
+    .ed { min-height: 48px; min-width: 48px; padding: 0 10px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); font-family: inherit; font-size: 11px; font-weight: bold; letter-spacing: 1px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+    .ed:active, .ed.active { background: var(--ink); color: var(--paper); }
+    .toolbar { display: flex; align-items: center; margin: 12px 0; }
+    .toolbar input { flex: 1 1 auto; min-width: 0; min-height: 48px; margin-right: 6px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); font-family: inherit; font-size: 16px; padding: 6px 8px; }
+    .note { color: var(--dim); font-size: 12px; line-height: 1.5; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .setup-card { border: 2px solid var(--ink); margin: 0 8px 8px 0; padding: 10px; min-height: 150px; display: flex; flex-direction: column; }
+    .setup-card:nth-child(even) { margin-right: 0; }
+    .setup-name { font-size: 14px; font-weight: bold; overflow-wrap: break-word; }
+    .setup-owner { font-size: 11px; color: var(--dim); margin-top: 4px; }
+    .setup-description { flex: 1 1 auto; font-size: 12px; line-height: 1.45; margin: 10px 0; overflow-wrap: break-word; }
+    .setup-meta { font-size: 10px; color: var(--dim); margin-bottom: 8px; }
+    .card-actions { display: flex; }
+    .card-actions .ed { flex: 1 1 auto; }
+    #status { border: 2px solid var(--ink); padding: 10px; margin-bottom: 8px; }
+    #loadMore { width: 100%; }
+    [hidden] { display: none !important; }
+    @media (max-width: 480px) {
+      .grid { grid-template-columns: 1fr; }
+      .setup-card, .setup-card:nth-child(even) { margin-right: 0; }
+      .topbar h1 { font-size: 13px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <h1>BROWSE SCREENSAVERS</h1>
+      <a class="ed" href="/screensaver/screensaver.html">BACK</a>
+    </header>
+
+    <div class="toolbar">
+      <input type="text" id="search" maxlength="100" autocomplete="off" placeholder="Filter by name or author">
+      <button type="button" class="ed" id="searchBtn">FIND</button>
+    </div>
+
+    <div id="status" role="status">LOADING SETUPS...</div>
+    <div class="grid" id="grid"></div>
+    <button type="button" class="ed" id="loadMore" hidden>LOAD MORE</button>
+  </main>
+
+  <script type="text/javascript">
+    (function () {
+      var grid = document.getElementById('grid');
+      var status = document.getElementById('status');
+      var search = document.getElementById('search');
+      var searchBtn = document.getElementById('searchBtn');
+      var loadMore = document.getElementById('loadMore');
+      var page = 1;
+      var limit = 20;
+
+      function token() {
+        try { return window.localStorage.getItem('token') || ''; } catch (err) { return ''; }
+      }
+
+      function el(tag, className, text) {
+        var node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      }
+
+      function request(method, path, body, callback) {
+        var req = new XMLHttpRequest();
+        req.open(method, path, true);
+        req.timeout = 12000;
+        req.setRequestHeader('Accept', 'application/json');
+        if (token()) req.setRequestHeader('Authorization', 'Bearer ' + token());
+        if (body !== null) req.setRequestHeader('Content-Type', 'application/json');
+        req.onreadystatechange = function () {
+          if (req.readyState !== 4) return;
+          var json = null;
+          try { json = JSON.parse(req.responseText); } catch (err) { json = null; }
+          callback(req.status, json);
+        };
+        req.send(body === null ? null : JSON.stringify(body));
+      }
+
+      function renderCard(entry) {
+        var card = el('article', 'setup-card');
+        card.appendChild(el('div', 'setup-name', entry.name || 'Untitled setup'));
+        card.appendChild(el('div', 'setup-owner', '@' + (entry.owner || 'unknown')));
+        card.appendChild(el('div', 'setup-description', entry.description || 'No description.'));
+        card.appendChild(el('div', 'setup-meta', entry.widget_count + ' widgets · used ' + entry.uses + 'x'));
+
+        var actions = el('div', 'card-actions');
+        var apply = el('button', 'ed', 'APPLY');
+        apply.type = 'button';
+        apply.onclick = function () {
+          apply.disabled = true;
+          apply.textContent = 'APPLYING...';
+          request('POST', '/api/screensaver/gallery/' + entry.id + '/apply', {}, function (httpStatus, json) {
+            if (httpStatus === 200 && json && json.setup) {
+              window.location.href = '/screensaver/screensaver.html';
+              return;
+            }
+            apply.disabled = false;
+            apply.textContent = 'APPLY';
+            status.textContent = 'That setup could not be applied.';
+          });
+        };
+        actions.appendChild(apply);
+        card.appendChild(actions);
+        grid.appendChild(card);
+      }
+
+      function load(reset) {
+        if (reset) {
+          page = 1;
+          grid.innerHTML = '';
+        }
+        status.hidden = false;
+        status.textContent = 'LOADING SETUPS...';
+        var path = '/api/screensaver/gallery?limit=' + limit + '&page=' + page;
+        var query = search.value.trim();
+        if (query) path += '&q=' + encodeURIComponent(query);
+        request('GET', path, null, function (httpStatus, json) {
+          if (httpStatus !== 200 || !json || !Array.isArray(json.setups)) {
+            status.textContent = token()
+              ? 'Community setups could not be loaded.'
+              : 'Log in on the dashboard before browsing community setups.';
+            loadMore.hidden = true;
+            return;
+          }
+          status.hidden = true;
+          for (var i = 0; i < json.setups.length; i++) renderCard(json.setups[i]);
+          var remaining = json.total > page * limit;
+          loadMore.hidden = !remaining;
+          if (!json.total) {
+            status.hidden = false;
+            status.textContent = 'No published setups found.';
+          }
+        });
+      }
+
+      searchBtn.onclick = function () { load(true); };
+      search.onkeydown = function (event) {
+        if (event.key === 'Enter') load(true);
+      };
+      loadMore.onclick = function () {
+        page += 1;
+        load(false);
+      };
+
+      load(true);
+    }());
+  </script>
+</body>
+</html>

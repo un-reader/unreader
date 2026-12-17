@@ -813,26 +813,6 @@
       filter: grayscale(1);
     }
 
-    /* ---- community list ---- */
-    .gallery-item {
-      border: 2px solid var(--ink);
-      padding: 8px 10px;
-      margin-bottom: 8px;
-    }
-
-    .gallery-name {
-      font-weight: bold;
-      letter-spacing: 1px;
-    }
-
-    .gallery-meta {
-      font-size: 11px;
-      color: var(--dim);
-      letter-spacing: 1px;
-      margin: 3px 0 6px 0;
-      text-transform: uppercase;
-    }
-
     .ed-status {
       font-size: 12px;
       letter-spacing: 1px;
@@ -1107,6 +1087,7 @@
         <button type="button" id="refreshBtn">REFRESH</button>
         <button type="button" id="nightBtn">NIGHT: AUTO</button>
         <button type="button" id="unitBtn">CELSIUS</button>
+        <a href="/screensaver/gallery.html">BROWSE</a>
         <a href="/index/index.html">HOME</a>
       </div>
       <div class="hint">TAP ANYWHERE FOR CONTROLS</div>
@@ -1214,17 +1195,7 @@
         </div>
       </details>
 
-      <details class="settings-section">
-        <summary>COMMUNITY SETUPS</summary>
-        <div class="settings-section-body">
-          <p class="ed-note" id="galleryNote">Other people's screensavers, ready to steal with APPLY.</p>
-          <div class="row">
-            <input type="text" id="gallerySearch" autocomplete="off" maxlength="100" placeholder="Search setups..." />
-            <button type="button" class="ed" id="galleryGoBtn">SEARCH</button>
-          </div>
-          <div id="galleryList"></div>
-        </div>
-      </details>
+
     </div>
   </div>
 
@@ -1390,8 +1361,6 @@
         palette: document.getElementById('palette'),
         fitStatus: document.getElementById('fitStatus'),
         editorStatus: document.getElementById('editorStatus'),
-        galleryNote: document.getElementById('galleryNote'),
-        galleryList: document.getElementById('galleryList'),
         paletteToggle: document.getElementById('paletteToggle'),
         paletteWrap: document.getElementById('paletteWrap'),
         previewToggle: document.getElementById('previewToggle'),
@@ -2461,13 +2430,6 @@
         el.editFloat.hidden = true;
         setClean(false);
         renderEditor();
-        if (state.token()) {
-          el.galleryNote.textContent = 'Other people\u2019s screensavers, ready to steal with APPLY. Yours appear for people who are logged in.';
-          loadGallery(el.gallerySearch ? el.gallerySearch.value : '');
-        } else {
-          el.galleryNote.textContent = 'Log in on the dashboard to publish your setup and apply other people\u2019s. Everything else here works on this Kindle alone.';
-          el.galleryList.innerHTML = '';
-        }
         setEditorStatus(state.token() ? 'Editing. SAVE keeps it on your account.' : 'Editing. SAVE keeps it on this Kindle.');
       }
 
@@ -2838,71 +2800,6 @@
         }
       }
 
-              function loadGallery(query) {
-        el.galleryList.innerHTML = '';
-        if (!state.token()) {
-          el.galleryList.appendChild(makeEl('p', 'ed-note', 'Log in on the dashboard to browse community setups.'));
-          return;
-        }
-        el.galleryList.appendChild(makeEl('p', 'ed-note', 'Loading community setups...'));
-        var path = '/api/screensaver/gallery?limit=20';
-        if (query) path += '&q=' + encodeURIComponent(query);
-        api('GET', path, null, function (status, json) {
-          el.galleryList.innerHTML = '';
-          if (status !== 200 || !json || !Array.isArray(json.setups)) {
-            el.galleryList.appendChild(makeEl('p', 'ed-note', 'Community setups could not be loaded right now.'));
-            return;
-          }
-          if (!json.setups.length) {
-            el.galleryList.appendChild(makeEl('p', 'ed-note', 'Nothing published matches. Be the first.'));
-            return;
-          }
-          for (var i = 0; i < json.setups.length; i++) {
-            (function (entry) {
-              var box = makeEl('div', 'gallery-item');
-              box.appendChild(makeEl('div', 'gallery-name', entry.name));
-              var meta = '@' + entry.owner + ' \u00b7 ' + entry.widget_count + ' widgets \u00b7 used ' + entry.uses + 'x';
-              if (entry.description) meta += '\n' + entry.description;
-              var metaEl = makeEl('div', 'gallery-meta w-pre', meta);
-              box.appendChild(metaEl);
-              var row = makeEl('div', 'row');
-              row.appendChild(makeBtn('APPLY', 'ed', function () {
-                api('POST', '/api/screensaver/gallery/' + entry.id + '/apply', {}, function (applyStatus, applyJson) {
-                  if (applyStatus === 200 && applyJson && applyJson.setup) {
-                    state.setup = normalizeClientSetup(applyJson.setup.data);
-                    state.setupName = applyJson.setup.name || entry.name;
-                    persistLocal();
-                    renderAll();
-                    refreshStale(true);
-                    state.draft = clone(state.setup);
-                    el.setupNameInput.value = state.setupName;
-                    renderBgControls();
-                    renderWidgetList();
-                    setEditorStatus('Applied "' + entry.name + '". CLOSE to see it full-screen.');
-                  } else {
-                    setEditorStatus('That setup could not be applied (status ' + applyStatus + ').');
-                  }
-                });
-              }));
-              if (entry.owner === state.username()) {
-                row.appendChild(makeBtn('DELETE', 'ed', function () {
-                  api('DELETE', '/api/screensaver/gallery/' + entry.id, null, function (delStatus) {
-                    if (delStatus === 200) {
-                      setEditorStatus('Deleted "' + entry.name + '".');
-                      loadGallery(el.gallerySearch.value || '');
-                    } else {
-                      setEditorStatus('That setup could not be deleted (status ' + delStatus + ').');
-                    }
-                  });
-                }));
-              }
-              box.appendChild(row);
-              el.galleryList.appendChild(box);
-            })(json.setups[i]);
-          }
-        });
-      }
-
       /* ---------- boot ---------- */
       function applyServerSetup(shape) {
         state.setup = normalizeClientSetup(shape.data);
@@ -3019,8 +2916,8 @@
         var data = stripPersonalCopy(state.setup);
         api('POST', '/api/screensaver/publish', { name: name, description: description, data: data }, function (status, json) {
           if (status === 201 && json && json.setup) {
-            setEditorStatus('Published as "' + json.setup.name + '". Find it under COMMUNITY SETUPS.');
-            loadGallery('');
+            setEditorStatus('Published as "' + json.setup.name + '". Open BROWSE to find it.');
+
           } else {
             var reason = json && json.error ? json.error : 'Publishing failed (status ' + status + ').';
             setEditorStatus(reason);
@@ -3164,11 +3061,6 @@
         renderBgControls();
         previewPage();
       };
-      document.getElementById('galleryGoBtn').onclick = function (event) {
-        event.stopPropagation();
-        loadGallery(document.getElementById('gallerySearch').value || '');
-      };
-
       document.body.addEventListener('click', function (event) {
         var target = event.target;
         if (!target || !target.closest) return;
