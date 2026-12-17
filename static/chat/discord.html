@@ -442,6 +442,7 @@
           <div id='info-display-name'></div>
           <div id='info-handle'></div>
           <div id='info-location'></div>
+          <div id='info-karma'></div>
           <div id='info-tags'></div>
           <div id='info-bio'></div>
           </div>
@@ -1306,6 +1307,7 @@
         document.getElementById("info-display-name").textContent = p.display_name || p.username;
         document.getElementById("info-handle").textContent = '@' + p.username;
         document.getElementById("info-location").textContent = p.location;
+        document.getElementById("info-karma").textContent = p.karma == null ? "Karma: 0" : "Karma: " + p.karma;
         document.getElementById("info-bio").textContent = p.bio;
         var tags = document.getElementById('info-tags');
         tags.innerHTML = '';

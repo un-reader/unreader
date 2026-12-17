@@ -282,6 +282,92 @@ async function authenticateToken(req, res, next) {
   }
 }
 
+// Karma is reputation, not currency: nothing spends it and only the server can
+// add to it. Awards happen for events the server itself observed (a stored chat
+// message, a live WebSocket connection, a saved game score) and the client never
+// sends an amount or a reason. The INSERT below re-checks the account state and
+// the rolling caps in one atomic statement, so parallel sockets or spam cannot
+// push a user past the limits.
+const KARMA_PRESENCE_INTERVAL_MS = Math.max(
+  1000,
+  Number(process.env.KARMA_PRESENCE_INTERVAL_MS) || 5 * 60 * 1000,
+);
+const KARMA_RULES = {
+  chat: { amount: 1, cooldownMs: 30 * 1000, maxPerHour: 20, maxPerDay: 80 },
+  presence: {
+    amount: 1,
+    cooldownMs: KARMA_PRESENCE_INTERVAL_MS,
+    maxPerHour: 6,
+    maxPerDay: 36,
+  },
+  game: { amount: 2, cooldownMs: 60 * 1000, maxPerHour: 10, maxPerDay: 30 },
+};
+const KARMA_HOUR_MS = 60 * 60 * 1000;
+const KARMA_DAY_MS = 24 * KARMA_HOUR_MS;
+const KARMA_MAX_TOTAL = 2147483000;
+
+async function awardKarma(username, reason) {
+  const rule = KARMA_RULES[reason];
+  const user = sanitizeUsername(username);
+  if (!rule || !user) return null;
+  const now = Date.now();
+  const result = await db.query(
+    `WITH target AS (
+       SELECT username FROM users
+        WHERE username = $1 AND is_banned = false AND is_bot = false
+          AND COALESCE(timeout_until, 0) <= $4
+     ),
+     recent AS (
+       SELECT COALESCE(SUM(amount) FILTER (WHERE created_at > $5), 0)::int AS hour_total,
+              COALESCE(SUM(amount) FILTER (WHERE created_at > $6), 0)::int AS day_total,
+              COALESCE(MAX(created_at), 0) AS last_at
+         FROM karma_events
+        WHERE username = $1 AND reason = $2
+     ),
+     award AS (
+       INSERT INTO karma_events (username, reason, amount, created_at)
+       SELECT $1, $2, $3, $4 FROM target, recent
+        WHERE recent.hour_total < $7 AND recent.day_total < $8 AND $4 - recent.last_at >= $9
+       RETURNING username, amount
+     )
+     INSERT INTO karma (username, total, updated_at)
+     SELECT username, amount, $4 FROM award
+     ON CONFLICT (username) DO UPDATE
+       SET total = LEAST(karma.total + EXCLUDED.total, ${KARMA_MAX_TOTAL}),
+           updated_at = EXCLUDED.updated_at
+     RETURNING total;`,
+    [
+      user,
+      reason,
+      rule.amount,
+      now,
+      now - KARMA_HOUR_MS,
+      now - KARMA_DAY_MS,
+      rule.maxPerHour,
+      rule.maxPerDay,
+      rule.cooldownMs,
+    ],
+  );
+  return result.rows[0] ? result.rows[0].total : null;
+}
+
+const karmaQueues = new Map();
+
+function enqueueKarmaAward(username, reason) {
+  const user = String(username || '');
+  // One award at a time per user: concurrent statements would all read the
+  // same "recent" snapshot and could slip past the cooldown together.
+  const previous = karmaQueues.get(user) || Promise.resolve();
+  const next = previous
+    .then(() => awardKarma(user, reason))
+    .catch((err) => log(`Karma award failed (${reason}):`, err.message))
+    .finally(() => {
+      if (karmaQueues.get(user) === next) karmaQueues.delete(user);
+    });
+  karmaQueues.set(user, next);
+  return next;
+}
+
 const standardJsonParser = express.json({ limit: '1mb' });
 const fandomJsonParser = express.json({ limit: '5mb' });
 const petPackJsonParser = express.json({ limit: '16mb' });
@@ -2829,6 +2915,9 @@ app.post('/api/doodle/score', authenticateToken, async (req, res) => {
        RETURNING score;`,
       [req.user.username, score, Date.now()],
     );
+    // The score is client-reported because the game runs in the browser, so
+    // game karma stays small and hard-capped instead of trusting the number.
+    await enqueueKarmaAward(req.user.username, 'game');
     res.json({ success: true, score: result.rows[0].score });
   } catch (err) {
     log('Doodle score save failed:', err.message);
@@ -2860,7 +2949,7 @@ app.get('/api/profile/:username/background', authenticateToken, async (req, res)
 app.get('/api/profile/:username', authenticateToken, async (req, res) => {
   const targetUsername = sanitizeUsername(req.params.username);
   const r = await db.query(
-    `SELECT u.username, COALESCE(p.bio, 'Hello world.') AS bio, COALESCE(p.location, 'Cyberspace') AS location, COALESCE(p.avatar_emoji, '👤') AS avatar_emoji, COALESCE(p.message_background, 'none') AS message_background, i.image_data, ${adminUserSql('u')} AS is_admin, ${moderatorUserSql('u')} AS is_moderator FROM users u LEFT JOIN profiles p ON p.username = u.username LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(u.username) ORDER BY (username = u.username) DESC LIMIT 1) i ON true WHERE u.username = $1;`,
+    `SELECT u.username, COALESCE(p.bio, 'Hello world.') AS bio, COALESCE(p.location, 'Cyberspace') AS location, COALESCE(p.avatar_emoji, '👤') AS avatar_emoji, COALESCE(p.message_background, 'none') AS message_background, COALESCE(k.total, 0) AS karma, i.image_data, ${adminUserSql('u')} AS is_admin, ${moderatorUserSql('u')} AS is_moderator FROM users u LEFT JOIN profiles p ON p.username = u.username LEFT JOIN karma k ON k.username = u.username LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(u.username) ORDER BY (username = u.username) DESC LIMIT 1) i ON true WHERE u.username = $1;`,
     [targetUsername],
   );
   if (!r.rows[0]) {
@@ -2874,6 +2963,7 @@ app.get('/api/profile/:username', authenticateToken, async (req, res) => {
       location: 'Cyberspace',
       avatar_emoji: '👤',
       message_background: 'none',
+      karma: 0,
       image_data: image.rows[0]?.image_data || null,
       is_admin: false,
       is_moderator: false,
@@ -5847,6 +5937,10 @@ const heartbeatTimer = setInterval(() => {
     } catch {
       client.ws.terminate();
     }
+    if (Date.now() - (client.lastPresenceKarmaAt || 0) >= KARMA_PRESENCE_INTERVAL_MS) {
+      client.lastPresenceKarmaAt = Date.now();
+      enqueueKarmaAward(username, 'presence');
+    }
   });
 }, WS_HEARTBEAT_MS);
 heartbeatTimer.unref();
@@ -5918,6 +6012,9 @@ wss.on('connection', (ws, req) => {
             target: '',
             userRoles: userRoles,
             lastIp: req.socket.remoteAddress,
+            // Presence karma is measured by the server's own clock while the
+            // socket stays open; a client cannot claim time it did not spend.
+            lastPresenceKarmaAt: Date.now(),
           });
           const topicRows = await getOrderedTopics();
           ws.send(
@@ -6214,6 +6311,21 @@ wss.on('connection', (ws, req) => {
             'INSERT INTO topics (slug, title, username, timestamp) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING;',
             [slug, title, authUser, tStr],
           );
+        }
+
+        // Reaching this point means the message was stored (a rejected reply
+        // returns earlier), so it is a real contribution, not a claimed one.
+        if (
+          [
+            'message',
+            'topic_message',
+            'dm',
+            'group',
+            'neighborhood_post',
+            'neighborhood_comment',
+          ].includes(data.type)
+        ) {
+          enqueueKarmaAward(authUser, 'chat');
         }
 
         if (clientMessageId && storedMessageId !== null && ws.readyState === WebSocket.OPEN) {

@@ -215,6 +215,9 @@
           <div style="margin: 6px">
             Location: <span id="info-location"></span>
           </div>
+          <div style="margin: 6px">
+            Karma: <span id="info-karma"></span>
+          </div>
           <div style="
                 border: 1px solid black;
                 padding: 6px;
@@ -904,6 +907,7 @@
 
         document.getElementById("info-username").textContent = p.username;
         document.getElementById("info-location").textContent = p.location;
+        document.getElementById("info-karma").textContent = p.karma == null ? "0" : p.karma;
         document.getElementById("info-bio").textContent = p.bio;
         showProfilePicture(p.image_data, p.avatar_emoji);
 

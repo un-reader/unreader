@@ -52,6 +52,19 @@ CREATE TABLE IF NOT EXISTS chat_group_read_state (
   username TEXT NOT NULL, group_id INTEGER NOT NULL, last_read_id INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (username, group_id)
 );
+CREATE TABLE IF NOT EXISTS karma (
+  username TEXT PRIMARY KEY REFERENCES users(username) ON DELETE CASCADE,
+  total INTEGER NOT NULL DEFAULT 0,
+  updated_at BIGINT NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS karma_events (
+  id SERIAL PRIMARY KEY,
+  username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+  reason TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS karma_events_user_reason_time_idx ON karma_events (username, reason, created_at DESC);
 CREATE TABLE IF NOT EXISTS ai_memory (
   id SERIAL PRIMARY KEY,
   subject TEXT NOT NULL DEFAULT '',
