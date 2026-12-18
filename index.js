@@ -6288,6 +6288,7 @@ ircWss.on('connection', (ws) => {
         const port = Number(data.port);
         const nick = String(data.nick || '').trim();
         const password = typeof data.password === 'string' ? data.password : '';
+        const verifyCertificate = data.verifyCertificate !== false;
         if (!ircTlsPorts.has(port) || !/^[A-Za-z0-9_\-\[\]{}^`|]{1,30}$/.test(nick) || password.length > 300 || /[\r\n\0]/.test(password))
           return send({ type: 'error', message: 'Invalid IRC connection settings.' });
         if ((ircConnectionsByUser.get(username) || 0) >= 3)
@@ -6305,7 +6306,7 @@ ircWss.on('connection', (ws) => {
             host: resolved.address,
             port,
             servername: resolved.host,
-            rejectUnauthorized: true
+            rejectUnauthorized: verifyCertificate
           });
           upstreamConnectTimeout = setTimeout(() => {
             send({ type: 'error', message: 'IRC server connection timed out.' });
