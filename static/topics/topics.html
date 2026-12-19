@@ -1527,6 +1527,23 @@
           document.getElementById('edit-show-peer-backgrounds').checked = peerMessageBackgroundsVisible();
           document.getElementById('change-pass-current').value = '';
           document.getElementById('change-pass-new').value = '';
+          (function lockUnownedBackgrounds() {
+            var xhr = new XMLHttpRequest();
+            xhr.open('GET', BACKEND_URL + '/api/xp/inventory', true);
+            xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+            xhr.onreadystatechange = function () {
+              if (xhr.readyState !== 4 || xhr.status !== 200) return;
+              var owned = [];
+              try { owned = JSON.parse(xhr.responseText).backgrounds || []; } catch (e) { }
+              var select = document.getElementById('edit-background');
+              for (var i = 0; i < select.options.length; i++) {
+                var option = select.options[i];
+                var free = option.value === 'none' || option.value === 'dots' || option.value === 'ruled';
+                option.disabled = !free && owned.indexOf(option.value) < 0;
+              }
+            };
+            xhr.send();
+          })();
         } else {
           document.querySelector('#info-edit-controls').style.display = 'none';
           show('#info-dm-btn');
@@ -1623,6 +1640,10 @@
             forgetMessageBackground(myUsername);
             loadHistory();
             openProfileModal(myUsername);
+          } else if (xhr.readyState === 4) {
+            var profileError = {};
+            try { profileError = JSON.parse(xhr.responseText); } catch (e) { }
+            unAlert(profileError.error || 'Could not save that profile.');
           }
         };
         xhr.send(

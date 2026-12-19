@@ -379,6 +379,20 @@ const XP_TRANSFER_MIN = 1;
 const XP_TRANSFER_MAX = 20;
 const XP_TRANSFER_DAILY_CAP = 20;
 
+// The shop catalogue lives on the server: the client only ever sends an item
+// id, never a price. Three message backgrounds stay free; the rest cost XP.
+const FREE_BACKGROUNDS = ['none', 'dots', 'ruled'];
+const COSMETIC_ITEMS = [
+  { id: 'bg-graph', kind: 'background', value: 'graph', name: 'Graph paper background', price: 20 },
+  { id: 'bg-stripes', kind: 'background', value: 'stripes', name: 'Stripes background', price: 20 },
+  { id: 'bg-checker', kind: 'background', value: 'checker', name: 'Checkerboard background', price: 25 },
+  { id: 'bg-cross', kind: 'background', value: 'cross', name: 'Crosshatch background', price: 25 },
+  { id: 'bg-confetti', kind: 'background', value: 'confetti', name: 'Confetti background', price: 30 },
+  { id: 'badge-star', kind: 'badge', value: '★', name: 'Star badge', price: 10 },
+  { id: 'badge-moon', kind: 'badge', value: '☾', name: 'Moon badge', price: 10 },
+  { id: 'badge-skull', kind: 'badge', value: '☠', name: 'Skull badge', price: 10 },
+];
+
 const xpQueues = new Map();
 
 function enqueueXp(username, task) {
@@ -433,8 +447,8 @@ async function ensureXpAccount(username) {
     'SELECT balance, starter_locked, starter_unlock_at FROM xp_wallets WHERE username = $1;',
     [username],
   );
-  if (existing.rows[0]) return existing.rows[0];
-  return enqueueXp(username, () => withDbTransaction(async (client) => {
+  if (existing.rows[0]) return releaseStarterForStaff(username, existing.rows[0]);
+  const wallet = await enqueueXp(username, () => withDbTransaction(async (client) => {
     await client.query(
       'INSERT INTO xp_wallets (username, balance, starter_locked, starter_unlock_at, updated_at) VALUES ($1, 0, 0, 0, $2) ON CONFLICT (username) DO NOTHING;',
       [username, Date.now()],
@@ -464,6 +478,23 @@ async function ensureXpAccount(username) {
     );
     return wallet.rows[0];
   }));
+  return releaseStarterForStaff(username, wallet);
+}
+
+// Staff are trusted accounts: moderators and admins never carry the starter
+// lock, so their XP is sendable the moment the wallet exists.
+async function releaseStarterForStaff(username, wallet) {
+  if (!wallet || Number(wallet.starter_locked) < 1) return wallet;
+  const roles = await getUserRoles(username);
+  if (!roles.is_admin && !roles.is_moderator) return wallet;
+  const released = await db.query(
+    `UPDATE xp_wallets
+        SET starter_locked = 0, starter_unlock_at = 0, updated_at = $2
+      WHERE username = $1 AND starter_locked > 0
+      RETURNING balance, starter_locked, starter_unlock_at;`,
+    [username, Date.now()],
+  );
+  return released.rows[0] || wallet;
 }
 
 async function xpSummary(username) {
@@ -717,6 +748,77 @@ async function revokeStarterXp(modUsername, targetUsername, note) {
       [modUsername, 'xp_starter_revoked', target, cleanNote || `Revoked ${amount} starter XP`, now],
     );
     return { username: target, revoked: amount };
+  }));
+}
+
+async function xpShop(username) {
+  await ensureXpAccount(username);
+  const owned = await db.query('SELECT item_id FROM xp_inventory WHERE username = $1;', [username]);
+  const ownedIds = new Set(owned.rows.map((row) => row.item_id));
+  return COSMETIC_ITEMS.map((item) => ({ ...item, owned: ownedIds.has(item.id) }));
+}
+
+async function xpInventory(username) {
+  const owned = await db.query(
+    'SELECT item_id FROM xp_inventory WHERE username = $1 ORDER BY item_id;',
+    [username],
+  );
+  const ids = owned.rows.map((row) => row.item_id);
+  const items = COSMETIC_ITEMS.filter((item) => ids.includes(item.id));
+  return {
+    items: ids,
+    backgrounds: items.filter((item) => item.kind === 'background').map((item) => item.value),
+    badges: items.filter((item) => item.kind === 'badge').map((item) => item.value),
+  };
+}
+
+async function purchaseXpItem(username, itemId, idempotencyKey) {
+  const item = COSMETIC_ITEMS.find((candidate) => candidate.id === itemId);
+  if (!item) throw xpProblem('That item is not in the shop.');
+  const idem = typeof idempotencyKey === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(idempotencyKey)
+    ? 'purchase:' + idempotencyKey
+    : null;
+  await ensureXpAccount(username);
+  return enqueueXp(username, () => withDbTransaction(async (client) => {
+    const now = Date.now();
+    const found = await client.query(
+      'SELECT balance, starter_locked FROM xp_wallets WHERE username = $1 FOR UPDATE;',
+      [username],
+    );
+    const wallet = found.rows[0];
+    if (!wallet) throw xpProblem('No XP wallet found.');
+    if (idem) {
+      const previous = await client.query(
+        'SELECT id FROM xp_ledger WHERE username = $1 AND idempotency_key = $2;',
+        [username, idem],
+      );
+      if (previous.rows[0]) return { duplicate: true, item, balance: Number(wallet.balance) };
+    }
+    const owned = await client.query(
+      'SELECT 1 FROM xp_inventory WHERE username = $1 AND item_id = $2;',
+      [username, item.id],
+    );
+    if (owned.rowCount) throw xpProblem('You already own that.');
+    if (Number(wallet.balance) < item.price)
+      throw xpProblem(`That costs ${item.price} XP and you have ${wallet.balance}.`);
+    // Buying for yourself may spend the starter bucket: it shrinks by however
+    // much of the price the unlocked XP could not cover, so the starter can
+    // never exceed the balance and a later revoke stays exact.
+    const unlocked = Math.max(0, Number(wallet.balance) - Number(wallet.starter_locked));
+    const fromStarter = Math.max(0, Math.min(Number(wallet.starter_locked), item.price - unlocked));
+    const updated = await client.query(
+      'UPDATE xp_wallets SET balance = balance - $2, starter_locked = starter_locked - $3, updated_at = $4 WHERE username = $1 RETURNING balance;',
+      [username, item.price, fromStarter, now],
+    );
+    await client.query(
+      'INSERT INTO xp_inventory (username, item_id, acquired_at) VALUES ($1, $2, $3);',
+      [username, item.id, now],
+    );
+    await client.query(
+      "INSERT INTO xp_ledger (username, delta, kind, note, idempotency_key, created_at) VALUES ($1, $2, 'purchase', $3, $4, $5);",
+      [username, -item.price, item.name, idem, now],
+    );
+    return { duplicate: false, item, balance: Number(updated.rows[0].balance) };
   }));
 }
 
@@ -3311,7 +3413,7 @@ app.get('/api/profile/:username', authenticateToken, async (req, res) => {
     }
   }
   const r = await db.query(
-    `SELECT u.username, COALESCE(p.bio, 'Hello world.') AS bio, COALESCE(p.location, 'Cyberspace') AS location, COALESCE(p.avatar_emoji, '👤') AS avatar_emoji, COALESCE(p.message_background, 'none') AS message_background, COALESCE(k.total, 0) AS karma, CASE WHEN u.username = $2 THEN COALESCE(w.balance, 0) ELSE NULL END AS xp, CASE WHEN u.username = $2 THEN COALESCE(w.starter_locked, 0) ELSE 0 END AS xp_locked, i.image_data, ${adminUserSql('u')} AS is_admin, ${moderatorUserSql('u')} AS is_moderator FROM users u LEFT JOIN profiles p ON p.username = u.username LEFT JOIN karma k ON k.username = u.username LEFT JOIN xp_wallets w ON w.username = u.username LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(u.username) ORDER BY (username = u.username) DESC LIMIT 1) i ON true WHERE u.username = $1;`,
+    `SELECT u.username, COALESCE(p.bio, 'Hello world.') AS bio, COALESCE(p.location, 'Cyberspace') AS location, COALESCE(p.avatar_emoji, '👤') AS avatar_emoji, COALESCE(p.message_background, 'none') AS message_background, COALESCE(k.total, 0) AS karma, CASE WHEN u.username = $2 THEN COALESCE(w.balance, 0) ELSE NULL END AS xp, CASE WHEN u.username = $2 THEN COALESCE(w.starter_locked, 0) ELSE 0 END AS xp_locked, (SELECT COALESCE(json_agg(i.item_id ORDER BY i.item_id), '[]'::json) FROM xp_inventory i WHERE i.username = u.username AND i.item_id LIKE 'badge-%') AS badge_items, i.image_data, ${adminUserSql('u')} AS is_admin, ${moderatorUserSql('u')} AS is_moderator FROM users u LEFT JOIN profiles p ON p.username = u.username LEFT JOIN karma k ON k.username = u.username LEFT JOIN xp_wallets w ON w.username = u.username LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(u.username) ORDER BY (username = u.username) DESC LIMIT 1) i ON true WHERE u.username = $1;`,
     [targetUsername, req.user.username],
   );
   if (!r.rows[0]) {
@@ -3328,6 +3430,7 @@ app.get('/api/profile/:username', authenticateToken, async (req, res) => {
       karma: 0,
       xp: null,
       xp_locked: 0,
+      badges: [],
       image_data: image.rows[0]?.image_data || null,
       is_admin: false,
       is_moderator: false,
@@ -3335,8 +3438,13 @@ app.get('/api/profile/:username', authenticateToken, async (req, res) => {
     cacheProfileImage(targetUsername, profile.image_data);
     return res.json(profile);
   }
-  cacheProfileImage(targetUsername, r.rows[0].image_data);
-  res.json(r.rows[0]);
+  const profile = r.rows[0];
+  profile.badges = (profile.badge_items || [])
+    .map((id) => (COSMETIC_ITEMS.find((item) => item.id === id) || {}).value)
+    .filter(Boolean);
+  delete profile.badge_items;
+  cacheProfileImage(targetUsername, profile.image_data);
+  res.json(profile);
 });
 
 app.post('/api/profile', authenticateToken, async (req, res) => {
@@ -3348,6 +3456,17 @@ app.post('/api/profile', authenticateToken, async (req, res) => {
   const background = normalizeMessageBackground(req.body.message_background);
   if (req.body.message_background !== undefined && background === null)
     return res.status(400).json({ error: 'Choose a message background from the list.' });
+  if (background && !FREE_BACKGROUNDS.includes(background)) {
+    const item = COSMETIC_ITEMS.find(
+      (candidate) => candidate.kind === 'background' && candidate.value === background,
+    );
+    const owned = item && await db.query(
+      'SELECT 1 FROM xp_inventory WHERE username = $1 AND item_id = $2;',
+      [req.user.username, item.id],
+    );
+    if (!item || !owned.rowCount)
+      return res.status(403).json({ error: 'Buy that background in the XP shop first.' });
+  }
 
   if (avatar_type !== undefined && !['emoji', 'picture'].includes(avatar_type))
     return res.status(400).json({ error: 'Choose an emoji or picture avatar.' });
@@ -3437,6 +3556,34 @@ app.post('/api/xp/unlock-request', authenticateToken, async (req, res) => {
   } catch (err) {
     log('XP unlock request failed:', err.message);
     res.status(400).json({ error: err.expose ? err.message : 'Could not send that request.' });
+  }
+});
+
+app.get('/api/xp/shop', authenticateToken, async (req, res) => {
+  try {
+    res.json({ items: await xpShop(req.user.username) });
+  } catch (err) {
+    log('XP shop failed:', err.message);
+    res.status(500).json({ error: 'Could not load the shop.' });
+  }
+});
+
+app.get('/api/xp/inventory', authenticateToken, async (req, res) => {
+  try {
+    res.json(await xpInventory(req.user.username));
+  } catch (err) {
+    log('XP inventory failed:', err.message);
+    res.status(500).json({ error: 'Could not load your items.' });
+  }
+});
+
+app.post('/api/xp/purchase', authenticateToken, async (req, res) => {
+  const { item_id, idempotency_key } = req.body || {};
+  try {
+    res.json(await purchaseXpItem(req.user.username, item_id, idempotency_key));
+  } catch (err) {
+    log('XP purchase failed:', err.message);
+    res.status(400).json({ error: err.expose ? err.message : 'Could not buy that right now.' });
   }
 });
 

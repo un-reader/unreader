@@ -201,6 +201,12 @@
   </section>
 
   <section class="panel">
+    <h2>SHOP</h2>
+    <div class="hint">Three message backgrounds are free. The rest, and the badges, cost XP.</div>
+    <div id="xp-shop">Loading...</div>
+  </section>
+
+  <section class="panel">
     <h2>RECENT ACTIVITY</h2>
     <div id="xp-ledger"><div class="empty">Loading...</div></div>
   </section>
@@ -403,6 +409,74 @@
         });
       };
 
+      function renderShop(items) {
+        var box = $('xp-shop');
+        while (box.firstChild) box.removeChild(box.firstChild);
+        if (!items || !items.length) {
+          box.textContent = 'The shop is empty.';
+          return;
+        }
+        items.forEach(function (item) {
+          var card = document.createElement('div');
+          card.style.cssText = 'border-bottom:1px dashed currentColor; padding:6px 0; font-size:13px;';
+          var name = document.createElement('div');
+          name.style.fontWeight = 'bold';
+          name.textContent = item.name + ' - ' + item.price + ' XP';
+          var desc = document.createElement('div');
+          desc.style.fontSize = '11px';
+          desc.textContent = item.kind === 'background' ? 'Message background' : 'Profile badge';
+          card.appendChild(name);
+          card.appendChild(desc);
+          if (item.owned) {
+            var owned = document.createElement('span');
+            owned.textContent = ' OWNED';
+            owned.style.fontWeight = 'bold';
+            card.appendChild(owned);
+          } else {
+            var buy = document.createElement('button');
+            buy.type = 'button';
+            buy.className = 'paper-btn';
+            buy.textContent = 'BUY';
+            buy.style.marginTop = '6px';
+            buy.onclick = function () { buyItem(item); };
+            card.appendChild(buy);
+          }
+          box.appendChild(card);
+        });
+      }
+
+      function loadShop() {
+        request('GET', '/api/xp/shop', null, function (status, data) {
+          if (status !== 200 || !data) {
+            $('xp-shop').textContent = 'Could not load the shop.';
+            return;
+          }
+          renderShop(data.items);
+        });
+      }
+
+      function buyItem(item) {
+        if (pending) return;
+        var left = summary ? summary.balance - item.price : 0;
+        unConfirm('Buy ' + item.name + ' for ' + item.price + ' XP?\n\nYou will have ' + left + ' XP left.').then(function (yes) {
+          if (!yes) return;
+          pending = true;
+          setStatus('Buying...');
+          var idempotencyKey = 'buy-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+          request('POST', '/api/xp/purchase', { item_id: item.id, idempotency_key: idempotencyKey }, function (status, data) {
+            pending = false;
+            if (status === 200 && data) {
+              setStatus('Bought ' + item.name + '.');
+              loadSummary();
+              loadShop();
+              loadLedger();
+            } else {
+              setStatus((data && data.error) || 'Could not buy that.');
+            }
+          });
+        });
+      }
+
       $('xp-request').onclick = function () {
         if (pending || !summary) return;
         unPrompt('Why should a moderator release your starter XP?').then(function (reason) {
@@ -423,6 +497,7 @@
 
       loadSummary();
       loadLedger();
+      loadShop();
     })();
   </script>
 </body>

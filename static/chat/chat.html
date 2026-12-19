@@ -553,6 +553,9 @@
                         XP: <span id='info-xp'></span> <span id='info-xp-locked'></span>
                         <a href='/xp/xp.html'>WALLET</a>
                     </div>
+                    <div style="margin: 6px" id='info-badges-row'>
+                        Badges: <span id='info-badges'></span>
+                    </div>
                     <div style="
                 border: 1px solid black;
                 padding: 6px;
@@ -2694,6 +2697,13 @@ If you need to run an action AND want to provide a text answer, use action {"act
                 } else {
                     xpRow.style.display = "none";
                 }
+                var badgesRow = document.getElementById("info-badges-row");
+                if (p.badges && p.badges.length) {
+                    badgesRow.style.display = "";
+                    document.getElementById("info-badges").textContent = p.badges.join(" ");
+                } else {
+                    badgesRow.style.display = "none";
+                }
                 document.getElementById("info-dm-btn").onclick = function () {
                     closeInfoModal();
                     switchChannel("dm", p.username);
@@ -2712,6 +2722,23 @@ If you need to run an action AND want to provide a text answer, use action {"act
                     document.getElementById("edit-show-peer-backgrounds").checked = peerMessageBackgroundsVisible();
                     document.getElementById("change-pass-current").value = "";
                     document.getElementById("change-pass-new").value = "";
+                    (function lockUnownedBackgrounds() {
+                        var xhr = new XMLHttpRequest();
+                        xhr.open("GET", BACKEND_URL + "/api/xp/inventory", true);
+                        xhr.setRequestHeader("Authorization", "Bearer " + token);
+                        xhr.onreadystatechange = function () {
+                            if (xhr.readyState !== 4 || xhr.status !== 200) return;
+                            var owned = [];
+                            try { owned = JSON.parse(xhr.responseText).backgrounds || []; } catch (e) { }
+                            var select = document.getElementById("edit-background");
+                            for (var i = 0; i < select.options.length; i++) {
+                                var option = select.options[i];
+                                var free = option.value === "none" || option.value === "dots" || option.value === "ruled";
+                                option.disabled = !free && owned.indexOf(option.value) < 0;
+                            }
+                        };
+                        xhr.send();
+                    })();
                 } else {
                     document.querySelector('#info-edit-controls').style.display = 'none';
                     show('#info-dm-btn');
@@ -2804,6 +2831,10 @@ If you need to run an action AND want to provide a text answer, use action {"act
                         forgetMessageBackground(myUsername);
                         loadHistory();
                         openProfileModal(myUsername);
+                    } else if (xhr.readyState === 4) {
+                        var profileError = {};
+                        try { profileError = JSON.parse(xhr.responseText); } catch (e) { }
+                        unAlert(profileError.error || "Could not save that profile.");
                     }
                 };
                 xhr.send(JSON.stringify({

@@ -172,6 +172,98 @@
       line-height: 1.4;
     }
 
+    /* XP starter requests panel */
+    #xp-unlock-panel {
+      border-bottom: var(--border-width) solid var(--border-color);
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+      word-break: normal;
+    }
+
+    .xp-mod-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .xp-mod-head .pane-title {
+      margin: 0;
+      border-bottom: 0;
+      padding-bottom: 0;
+    }
+
+    .xp-mod-hint {
+      font-size: 11px;
+      line-height: 1.4;
+      margin-bottom: 10px;
+      opacity: 0.85;
+    }
+
+    .xp-request {
+      border: var(--border-width) solid var(--border-color);
+      padding: 8px 10px;
+      margin-bottom: 10px;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+
+    .xp-request-head {
+      font-weight: bold;
+      margin-bottom: 2px;
+    }
+
+    .xp-request-facts {
+      font-size: 11px;
+      margin-bottom: 2px;
+      opacity: 0.9;
+    }
+
+    .xp-request-why {
+      margin-bottom: 8px;
+    }
+
+    .xp-request-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    .xp-request-actions > * + * {
+      margin-left: 8px;
+    }
+
+    .xp-request-actions .retro-btn {
+      padding: 8px 12px;
+      font-size: 12px;
+    }
+
+    .xp-mod-revoke {
+      border-top: 1px dashed var(--border-color);
+      padding-top: 10px;
+    }
+
+    .xp-mod-subtitle {
+      font-size: 12px;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .xp-mod-revoke label {
+      display: block;
+      font-size: 11px;
+      font-weight: bold;
+      text-transform: uppercase;
+      margin: 8px 0 4px;
+    }
+
+    .xp-mod-empty {
+      font-size: 12px;
+      padding: 4px 0;
+    }
+
     /* Functional Helpers Style Blocks */
     .action-header-row {
       display: flex;
@@ -291,16 +383,22 @@
           </div>
 
           <div class="logs-pane">
-            <div id="xp-unlock-panel" style="display:none; border-bottom:2px solid var(--border-color); padding-bottom:10px; margin-bottom:10px;">
-              <div class="pane-title">XP STARTER REQUESTS</div>
-              <div style="font-size:11px; margin:4px 0;">Approve releases a user's 100 XP starter into normal (sendable) XP. Revoke deletes it, for alt accounts. Every action is logged.</div>
-              <button class="retro-btn" onclick="loadXpUnlockRequests()">REFRESH REQUESTS</button>
-              <div id="xp-unlock-list" style="margin-top:8px;">No open requests.</div>
-              <div style="margin-top:10px; border-top:1px dashed var(--border-color); padding-top:8px;">
-                <div class="pane-title">REVOKE STARTER</div>
-                <input id="xp-revoke-user" class="retro-input" type="text" placeholder="username" style="margin:4px 0;" />
-                <input id="xp-revoke-note" class="retro-input" type="text" placeholder="reason (optional)" style="margin:4px 0;" />
-                <button class="retro-btn" onclick="revokeStarterAction()">REVOKE STARTER XP</button>
+            <div id="xp-unlock-panel" style="display:none;">
+              <div class="xp-mod-head">
+                <div class="pane-title">XP STARTER REQUESTS</div>
+                <button class="retro-btn" onclick="loadXpUnlockRequests()">REFRESH</button>
+              </div>
+              <div class="xp-mod-hint">Approve releases a user's 100 XP starter into normal (sendable) XP. Revoke deletes it, for alt accounts. Every action is logged.</div>
+              <div id="xp-unlock-list" class="xp-mod-empty">No open requests.</div>
+              <div class="xp-mod-revoke">
+                <div class="xp-mod-subtitle">Revoke starter</div>
+                <label for="xp-revoke-user">Username</label>
+                <input id="xp-revoke-user" class="retro-input" type="text" placeholder="username" />
+                <label for="xp-revoke-note">Reason (optional)</label>
+                <input id="xp-revoke-note" class="retro-input" type="text" placeholder="why" />
+                <div style="margin-top: 10px;">
+                  <button class="retro-btn danger-btn" onclick="revokeStarterAction()">REVOKE STARTER XP</button>
+                </div>
               </div>
             </div>
             <div id="admin-removal-panel" style="display:none; border-bottom:2px solid var(--border-color); padding-bottom:10px; margin-bottom:10px;">
@@ -775,34 +873,37 @@
           }
           requests.forEach(function (q) {
             var card = document.createElement('div');
-            card.style.cssText = 'border:1px solid var(--border-color); padding:8px; margin-bottom:8px; font-size:12px;';
+            card.className = 'xp-request';
             var head = document.createElement('div');
-            head.style.fontWeight = 'bold';
+            head.className = 'xp-request-head';
             head.textContent = q.username + ' - asked ' + xpRequestDate(q.created_at);
             var facts = document.createElement('div');
+            facts.className = 'xp-request-facts';
             facts.textContent = 'Balance ' + q.balance + ' XP, starter ' + q.starter_locked +
               ' XP, karma ' + q.karma + ', IP ' + (q.last_ip || 'unknown');
             var why = document.createElement('div');
+            why.className = 'xp-request-why';
             why.textContent = 'Reason: ' + q.reason;
             var note = document.createElement('input');
             note.className = 'retro-input';
             note.placeholder = 'review note (optional)';
-            note.style.margin = '6px 0';
+            var actions = document.createElement('div');
+            actions.className = 'xp-request-actions';
             var approve = document.createElement('button');
             approve.className = 'retro-btn';
             approve.textContent = 'APPROVE RELEASE';
             approve.onclick = function () { resolveXpUnlockRequest(q.id, true, note.value); };
             var deny = document.createElement('button');
-            deny.className = 'retro-btn';
+            deny.className = 'retro-btn danger-btn';
             deny.textContent = 'DENY';
             deny.onclick = function () { resolveXpUnlockRequest(q.id, false, note.value); };
+            actions.appendChild(approve);
+            actions.appendChild(deny);
             card.appendChild(head);
             card.appendChild(facts);
             card.appendChild(why);
             card.appendChild(note);
-            card.appendChild(approve);
-            card.appendChild(document.createTextNode(' '));
-            card.appendChild(deny);
+            card.appendChild(actions);
             list.appendChild(card);
           });
         };

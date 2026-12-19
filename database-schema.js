@@ -104,6 +104,12 @@ CREATE TABLE IF NOT EXISTS xp_unlock_requests (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS xp_unlock_one_open_per_user ON xp_unlock_requests (username) WHERE status = 'open';
 CREATE INDEX IF NOT EXISTS xp_unlock_status_idx ON xp_unlock_requests (status, id);
+CREATE TABLE IF NOT EXISTS xp_inventory (
+  username TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+  item_id TEXT NOT NULL,
+  acquired_at BIGINT NOT NULL,
+  PRIMARY KEY (username, item_id)
+);
 CREATE TABLE IF NOT EXISTS ai_memory (
   id SERIAL PRIMARY KEY,
   subject TEXT NOT NULL DEFAULT '',
