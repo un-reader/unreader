@@ -4845,6 +4845,38 @@ const SUGG_MAX_BODY = 4000;
 const SUGG_MAX_FILTER = 200;
 const SUGG_MAX_COMMENT = 2000;
 
+// New suggestions are mirrored into Discord through a webhook. The URL is a
+// secret (anyone holding it can post as the bot), so it only ever comes from
+// the environment and is never logged or sent back to a client.
+function notifyDiscordSuggestion(suggestion) {
+  const webhook = process.env.DISCORD_SUGGESTIONS_WEBHOOK;
+  if (!webhook) return;
+  const base = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
+  const embed = {
+    title: String(suggestion.title || 'Suggestion').slice(0, 256),
+    description: String(suggestion.body || '').slice(0, 4096),
+    color: 0x000000,
+    author: { name: ('@' + suggestion.username).slice(0, 256) },
+    footer: { text: `Suggestion #${suggestion.id}` },
+    timestamp: new Date().toISOString(),
+  };
+  if (base) embed.url = `${base}/suggestions/suggestions.html`;
+  fetch(webhook, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: 'Un-Reader Suggestions',
+      embeds: [embed],
+      // Suggestion text is user content: never let it ping anyone.
+      allowed_mentions: { parse: [] },
+    }),
+  })
+    .then((response) => {
+      if (!response.ok) log(`Discord suggestion webhook rejected the post: HTTP ${response.status}`);
+    })
+    .catch((error) => log('Discord suggestion webhook failed:', error.message));
+}
+
 function suggClean(value, maxLen) {
   return sanitize(value)
     .replace(/[\u0000-\u001f\u007f]/g, (c) => (c === '\n' ? c : ''))
@@ -4911,6 +4943,7 @@ app.post('/api/suggestions', authenticateToken, async (req, res) => {
       [`${title}\n${body}`, req.user.username],
     );
     log(`Suggestion #${r.rows[0].id} posted by ${req.user.username}`);
+    notifyDiscordSuggestion({ id: r.rows[0].id, username: req.user.username, title, body });
     res.json({ success: true, id: r.rows[0].id });
   } catch (err) {
     log('Suggestion post failure:', err.message);

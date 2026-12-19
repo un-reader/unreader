@@ -11,6 +11,9 @@ export DB_REPLICA_DIR='<the subdirectory you wanna use for the database sync cac
 export DB_COORDINATOR_SECRET='<your database coordinator secret>'
 export MICROSOFT_OAUTH_CLIENT_ID='[<your Microsoft OAuth client identifier>]'
 export DISCORD_TOKEN='[<your Discord bot token>]'
+# Optional: a Discord webhook that mirrors new suggestions. Treat the URL like a
+# password - anyone holding it can post to that channel.
+# export DISCORD_SUGGESTIONS_WEBHOOK='https://discord.com/api/webhooks/<id>/<token>'
 # The Discord bot needs access to each channel and Manage Webhooks for custom avatars.
 # Set PUBLIC_URL to the externally reachable HTTPS origin so Discord can fetch avatars.
 export PUBLIC_URL='https://your-domain.example'
