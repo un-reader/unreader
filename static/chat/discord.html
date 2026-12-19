@@ -1284,7 +1284,7 @@
             discordProfile.is_moderator = false;
             showProfileInModal(discordProfile);
           } else {
-            openProfileModal(message.username);
+            openProfileModal(message.discord_username || message.username);
           }
         };
         xhr.send();

@@ -19,12 +19,14 @@ function discordErrorDetails(error) {
   return JSON.stringify({ name: error.name, code: error.code, status: error.status, message: error.message, method: error.method, url: error.url });
 }
 
-function rememberDiscordUser(user) {
+function rememberDiscordUser(user, member) {
   if (!user || !user.id || !user.username || user.bot) return null;
+  const nickname = member && member.nickname ? member.nickname : null;
   const record = {
     id: user.id,
     username: user.username,
-    display_name: user.globalName || user.displayName || user.username,
+    nickname,
+    display_name: nickname || user.globalName || user.displayName || user.username,
     avatar_url: user.displayAvatarURL({ extension: 'png', size: 64 }),
   };
   const previous = discordUsers.get(record.id);
@@ -41,6 +43,17 @@ function rememberDiscordUser(user) {
       discordUsernames.delete(oldest.username.toLowerCase());
   }
   return record;
+}
+
+// One line that carries both identities: the nickname this server gave the
+// member (when there is one) and the real Discord handle, which never changes
+// per server and is what mentions and profile lookups use.
+function discordIdentity(user, member) {
+  if (!user) return 'Discord user';
+  const real = String(user.username || 'unknown');
+  const nickname = member && member.nickname ? member.nickname : null;
+  const shown = nickname || user.globalName || user.displayName || real;
+  return shown.toLowerCase() === real.toLowerCase() ? real : `${shown} (${real})`;
 }
 
 function resolveDiscordMentions(content) {
@@ -70,24 +83,29 @@ function formatDiscordMessage(message) {
   const raw = [message.cleanContent || message.content || '', ...attachments].filter(Boolean).join('\n');
   const isBridge = !!message.webhookId && [...webhooks.values()].some(hook => hook.id === message.webhookId);
   const match = raw.match(/^\[([^\]]+)\]:\s*([\s\S]*)$/);
-  rememberDiscordUser(message.author);
-  const mentionedUsers = [...message.mentions.users.values()].map(rememberDiscordUser).filter(Boolean);
+  const member = message.member || null;
+  const identity = discordIdentity(message.author, member);
+  rememberDiscordUser(message.author, member);
+  const mentionedUsers = message.mentions.members && message.mentions.members.size
+    ? [...message.mentions.members.values()].map(m => rememberDiscordUser(m.user, m)).filter(Boolean)
+    : [...message.mentions.users.values()].map(user => rememberDiscordUser(user)).filter(Boolean);
   const referenced = message.referencedMessage;
   const referencedRaw = referenced && (referenced.cleanContent || referenced.content || '');
   const referencedMatch = referencedRaw && referencedRaw.match(/^\[([^\]]+)\]:\s*([\s\S]*)$/);
   return {
     id: message.id,
     channel: channelKey(message.channelId),
-    username: match ? match[1] : message.author.displayName,
-    sender: message.author.displayName,
+    username: match ? match[1] : identity,
+    sender: match ? match[1] : identity,
     discord_user_id: message.author.id,
-    discord_display_name: message.author.displayName,
+    discord_display_name: member ? member.displayName : message.author.displayName,
+    discord_nickname: member ? member.nickname : null,
     discord_username: message.author.username,
     avatar_url: message.author.displayAvatarURL({ extension: 'png', size: 64 }),
     mentioned_users: mentionedUsers,
     reply_to: message.reference && message.reference.messageId ? {
       id: message.reference.messageId,
-      username: referencedMatch ? referencedMatch[1] : referenced ? referenced.author.displayName : 'Discord user',
+      username: referencedMatch ? referencedMatch[1] : referenced ? discordIdentity(referenced.author, referenced.member) : 'Discord user',
       content: referenced ? (referencedMatch ? referencedMatch[2] : referencedRaw) : '',
       unavailable: !referenced,
     } : null,
@@ -152,10 +170,18 @@ export async function initDiscord(inboundCallback) {
     },
     profile: async function (userId) {
       const user = await dc.users.fetch(userId);
+      // The member object carries this server's nickname; fall back to the last
+      // nickname we saw in a message when the guild lookup is unavailable.
+      const guild = dc.guilds.cache.first();
+      let member = null;
+      if (guild) { try { member = await guild.members.fetch(userId); } catch { member = null; } }
+      const known = discordUsers.get(userId);
+      const nickname = member && member.nickname ? member.nickname : (known && known.nickname) || null;
       log(`Discord profile request: id=${userId}`);
       return {
         username: user.username,
-        display_name: user.globalName || user.displayName || user.username,
+        nickname,
+        display_name: nickname || user.globalName || user.displayName || user.username,
         avatar_url: user.displayAvatarURL({ extension: 'png', size: 128 }),
       };
     },
@@ -171,7 +197,7 @@ export async function initDiscord(inboundCallback) {
       if (payload.replyTo) {
         const reference = await channel.messages.fetch(payload.replyTo);
         const excerpt = String(reference.cleanContent || reference.content || '[attachment]').replace(/[\r\n]+/g, ' ').slice(0, 150);
-        quote = `> Replying to ${reference.author.displayName}: ${excerpt}\n> ${reference.url}\n\n`;
+        quote = `> Replying to ${discordIdentity(reference.author, reference.member)}: ${excerpt}\n> ${reference.url}\n\n`;
       }
       // Discord webhooks do not support native message references. A link to the
       // verified target preserves reply context while retaining the user's avatar.
