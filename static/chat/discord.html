@@ -174,7 +174,7 @@
     .emoji-picker-filters { display: flex; margin-bottom: 6px; }
     .emoji-picker-filters input, .emoji-picker-filters select { box-sizing: border-box; flex: 1; width: 50%; min-width: 0; min-height: 38px; padding: 5px; border: 2px solid #000; border-radius: 0; background: #fff; color: #000; font: 14px 'Geneva', 'Verdana', sans-serif; }
     .emoji-picker-filters input { margin-right: 6px; }
-    #emoji-picker-grid { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); align-content: start; flex: 1; gap: 4px; min-height: 0; overflow-y: auto; padding: 4px; border: 1px solid #888; }
+    #emoji-picker-grid { display: grid; grid-template-columns: repeat(10, 1fr); align-content: start; flex: 1; gap: 4px; min-height: 0; overflow-y: auto; padding: 4px; border: 1px solid #888; }
     .emoji-choice { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 42px; padding: 3px; }
     .emoji-choice img.emoji { width: 26px; height: 26px; }
     .emoji-picker-paging { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
@@ -182,7 +182,7 @@
     .emoji-picker-paging button:last-child { margin-left: 6px; }
     .emoji-picker-paging button { min-height: 36px; }
     #emoji-page-label { text-align: center; font-size: 12px; }
-    @media (max-width: 480px) { #emoji-picker-grid { grid-template-columns: repeat(7, minmax(0, 1fr)); } }
+    @media (max-width: 480px) { #emoji-picker-grid { grid-template-columns: repeat(7, 1fr); } }
     .message-text img.emoji { width: 1em; height: 1em; vertical-align: -0.12em; }
 
     #discord-reply-context {
@@ -284,7 +284,7 @@
 
     .message-reactions-menu {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(3, 1fr);
       gap: 4px;
       max-height: 190px;
       overflow-y: auto;
@@ -362,7 +362,7 @@
       top: 0;
       left: 0;
       width: 100%;
-      height: 100vh;
+      height: 100%;
       z-index: 10000;
     }
 
@@ -407,11 +407,10 @@
     #scrshare-screen div {
       background-color: white;
       border: 2px solid black;
-      width: auto;
-      height: auto;
+      width: 320px;
+      height: 180px;
       max-width: 90%;
       max-height: 90%;
-      aspect-ratio: 16 / 9;
     }
 
     #scrshare-screen img {
@@ -461,7 +460,7 @@
               </select></label>
             <div style="display: flex;">
               <input type='text' id='edit-avatar' class='paper-input' placeholder='Emoji' style="
-                    width: min-content;
+                    width: 48px;
                     min-width: 0;
                     text-align: center;
                   " />
@@ -473,7 +472,7 @@
             <textarea id='edit-bio' placeholder="Bio description..." class='paper-input' style="
                   margin-top: 6px;
                   resize: none;
-                  height: max-content;
+                  height: 72px;
                 "></textarea>
             <fieldset id="edit-picture-editor" class='profile-picture-editor'>
               <legend>Profile picture</legend>
@@ -547,7 +546,7 @@
             </div>
             <div style="margin: 6px; display: flex;">
               <input type='number' id='admin-timeout-dur' value='60' class='paper-input'
-                style="width: min-content; margin-right: 6px; min-width: 0;" />
+                style="width: 72px; margin-right: 6px; min-width: 0;" />
               <button id='admin-timeout-btn' class='paper-btn' style="flex-grow: 1;">
                 TIMEOUT (MINS)
               </button>
@@ -782,6 +781,9 @@
         };
         const scrShareWindow = document.querySelector('#scrshare-screen div');
         const scrShareDisplay = document.querySelector('#scrshare-screen img');
+        scrShareDisplay.onload = function () {
+          fitDiscordSharedScreen(scrShareWindow, scrShareDisplay);
+        };
         socket.onmessage = async function (event) {
           var data = JSON.parse(event.data);
           log("Incoming packet:", data.type);
@@ -833,7 +835,7 @@
             document.querySelector('#scrshare-screen').style = '';
             scrShareDisplay.src = data.frame;
             scrShareDisplay.alt = 'Screen shared by ' + data.sender;
-            scrShareWindow.style = 'aspect-ratio:' + scrShareDisplay.clientWidth + '/' + scrShareDisplay.clientHeight + ';';
+            fitDiscordSharedScreen(scrShareWindow, scrShareDisplay);
           } else if (data.type === 'scrshare_error') {
             stopStream();
             await unAlert(data.error);
@@ -962,6 +964,23 @@
         screenShareReceivingInterval = setInterval(() => {
           socket.send(JSON.stringify({ type: 'scrshare_receive', sender: username }))
         }, 1000);
+      }
+
+      function fitDiscordSharedScreen(windowElement, imageElement) {
+        if (!windowElement || !imageElement) return;
+        var viewportWidth = window.innerWidth || document.documentElement.clientWidth || 800;
+        var viewportHeight = window.innerHeight || document.documentElement.clientHeight || 600;
+        var maxWidth = Math.floor(viewportWidth * 0.9);
+        var maxHeight = Math.floor(viewportHeight * 0.9);
+        var imageWidth = imageElement.naturalWidth || maxWidth;
+        var imageHeight = imageElement.naturalHeight || Math.floor(maxWidth * 9 / 16);
+        if (!imageHeight) imageHeight = Math.floor(maxWidth * 9 / 16);
+        var scale = Math.min(maxWidth / imageWidth, maxHeight / imageHeight);
+        if (scale > 1) scale = 1;
+        var width = Math.max(1, Math.floor(imageWidth * scale));
+        var height = Math.max(1, Math.floor(imageHeight * scale));
+        windowElement.style.width = width + 'px';
+        windowElement.style.height = height + 'px';
       }
 
       function stopStream() {
