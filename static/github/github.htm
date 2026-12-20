@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-  <script src="neko-loader.js"></script>
+  <script src="/shared/neko-loader.js"></script>
   <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>GitHub E-Ink Workspace</title>
@@ -362,7 +362,7 @@
       white-space: normal;
     }
   </style>
-  <script src="common.js"></script>
+  <script src="/shared/common.js"></script>
 </head>
 
 <body>
@@ -398,7 +398,7 @@
 
     <div class="title-bar">
       <div class="title-stripes"></div>
-      <button id="back-btn" onclick="window.location.href = 'index.html'">
+      <button id="back-btn" onclick="window.location.href = '/index/index.html'">
         CLOSE
       </button>
       <div class="title-text">GitHub E-Ink Workspace</div>
@@ -1698,6 +1698,10 @@
     }
 
     function refreshGitHubVault() {
+      if (typeof UnreaderGitHubTokenVault === 'undefined') {
+        setGitHubVaultStatus('The account key vault could not load. You can still use a token for this visit.', true);
+        return;
+      }
       UnreaderGitHubTokenVault.status().then(function (result) {
         githubVaultRecord = result.data || null;
         var hasSavedKey = !!githubVaultRecord || !!result.legacyToken;
@@ -1743,6 +1747,10 @@
           : 'Token is active for this visit only. Select Save Key and set a PIN to keep it on your account.');
         return;
       }
+      if (typeof UnreaderGitHubTokenVault === 'undefined') {
+        setGitHubVaultStatus('The account key vault could not load. Reload the page or use a visit-only token.', true);
+        return;
+      }
       var problem = UnreaderGitHubTokenVault.pinProblem(pin);
       if (problem) { setGitHubVaultStatus(problem, true); return; }
       if (pin !== document.getElementById('github-key-pin-confirm').value) {
@@ -1776,6 +1784,10 @@
         setGitHubVaultStatus('The saved key is still in the old plaintext format. It should be filled in above for migration.', true);
         return;
       }
+      if (typeof UnreaderGitHubTokenVault === 'undefined') {
+        setGitHubVaultStatus('The account key vault could not load. Reload the page and try again.', true);
+        return;
+      }
       UnreaderGitHubTokenVault.load(pin, githubVaultRecord).then(function (credential) {
         if (!credential || typeof credential.token !== 'string' || !credential.token) throw new Error('Saved GitHub key data is incomplete.');
         ghToken = credential.token;
@@ -1788,6 +1800,10 @@
 
     function removeSavedGitHubToken() {
       if (!window.confirm('Remove saved GitHub keys from your account? This also removes any older plaintext account copy.')) return;
+      if (typeof UnreaderGitHubTokenVault === 'undefined') {
+        setGitHubVaultStatus('The account key vault could not load. Reload the page and try again.', true);
+        return;
+      }
       UnreaderGitHubTokenVault.remove().then(function () {
         githubVaultRecord = null;
         legacyLocalGitHubToken = '';

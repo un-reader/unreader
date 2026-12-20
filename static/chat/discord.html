@@ -2,7 +2,7 @@
 <html lang='en'>
 
 <head>
-  <script src='../neko/neko-loader.js'></script>
+  <script src='/shared/neko-loader.js'></script>
   <meta http-equiv='Content-Type' content="text/html; charset=UTF-8" />
   <meta name='viewport' content="width=device-width, initial-scale=1.0" />
   <meta name='description' content="An online chat for Kindles and other e-readers.">
@@ -12,9 +12,9 @@
     href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=cast,screen_share,stop_screen_share,stop_circle,close"
     rel="stylesheet" />
   <link rel='stylesheet' href='/css/styles.css' />
-  <link rel='stylesheet' href='../css/bbs.css' />
-  <link rel="shortcut icon" href='../favicon.ico' type='image/x-icon'>
-  <script src='../shared/common.js'></script>
+  <link rel='stylesheet' href='/css/bbs.css' />
+  <link rel="shortcut icon" href='/favicon.ico' type='image/x-icon'>
+  <script src='/shared/common.js'></script>
   <style type='text/css'>
     .window {
       box-sizing: border-box;
@@ -603,7 +603,7 @@
   <div class='window'>
     <div class='title-bar'>
       <div class='title-stripes'></div>
-      <button class='paper-btn' id='back-btn' onclick="window.location.href = '../index/index.html'">
+      <button class='paper-btn' id='back-btn' onclick="window.location.href = '/index/index.html'">
         ◀ HOME
       </button>
       <div class='title-text'>un-reader BBS - un-cord - Discord client</div>
@@ -932,10 +932,10 @@
               if (user.screensharing) watchStream(user.username);
               // else if (user.mode === "public") document.location.href = '/chat/chat.html'
               // else if (user.mode === "dm") document.location.href = '/chat/chat.html?dm=' + user.target
-              else if (user.mode === "topic") document.location.href = '/topics.html';
-              else if (user.mode === "rekindle") document.location.href = '/rekindle.html';
-              else if (user.mode === "readium") document.location.href = '/readium.html';
-              else document.location.href = '/neighborhood.html';
+              else if (user.mode === "topic") document.location.href = '/topics/topics.html';
+              else if (user.mode === "rekindle") document.location.href = '/rekindle/rekindle.html';
+              else if (user.mode === "readium") document.location.href = '/readium/readium.html';
+              else document.location.href = '/roles/neighbourhood.html';
             };
           })(u);
           div.appendChild(span);
