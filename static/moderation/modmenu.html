@@ -198,6 +198,19 @@
       line-height: 1.4;
     }
 
+    /* XP management panels */
+    #xp-adjust-panel {
+      border-bottom: var(--border-width) solid var(--border-color);
+      padding-bottom: 14px;
+      margin-bottom: 14px;
+      word-break: normal;
+    }
+
+    #xp-adjust-panel .xp-mod-revoke {
+      border-top: 0;
+      padding-top: 0;
+    }
+
     /* XP starter requests panel */
     #xp-unlock-panel {
       border-bottom: var(--border-width) solid var(--border-color);
@@ -576,7 +589,7 @@
       }
 
       function loadAdminRemovalProposals() {
-        if (!isAdminUser(userRoles)) return;
+        if (!isAdminUser(userRoles) && !isModeratorUser(userRoles)) return;
         var xhr = new XMLHttpRequest();
         xhr.open('GET', BACKEND_URL + '/api/admin/removal-proposals', true);
         xhr.setRequestHeader('Authorization', 'Bearer ' + token);

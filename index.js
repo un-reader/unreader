@@ -4191,17 +4191,14 @@ app.get('/api/admin/removal-proposals', authenticateToken, async (req, res) => {
       db.query(`SELECT LOWER(u.username) AS username FROM users u WHERE ${adminUserSql('u')};`),
       db.query(`SELECT LOWER(u.username) AS username FROM users u WHERE ${moderatorUserSql('u')};`),
     ]);
-    const activeAdmins = new Set(activeAdminsResult.rows.map((row) => row.username));
-    const activeModerators = new Set(activeModeratorsResult.rows.map((row) => row.username));
-    const viewer = req.user.username.toLowerCase();
+    const activeAdmins = new Set(activeAdminsResult.rows.map((row) => String(row.username).toLowerCase()));
+    const activeModerators = new Set(activeModeratorsResult.rows.map((row) => String(row.username).toLowerCase()));
+    const viewer = String(req.user.username || '').trim().toLowerCase();
     const proposals = result.rows.flatMap((row) => {
-      let electorate = { admins: [], moderators: [] };
-      try {
-        electorate = JSON.parse(row.eligible_voters || '{}');
-        if (Array.isArray(electorate)) electorate = { admins: electorate, moderators: [] };
-      } catch { }
-      const admins = (electorate.admins || []).filter((name) => activeAdmins.has(String(name).toLowerCase()));
-      const moderators = (electorate.moderators || []).filter((name) => activeModerators.has(String(name).toLowerCase()));
+      const target = String(row.target_username || '').trim().toLowerCase();
+      const admins = [...activeAdmins].filter((name) => name !== target);
+      const moderators = [...activeModerators]
+        .filter((name) => name !== target && !activeAdmins.has(name));
       const eligibleSet = new Set(admins.concat(moderators).map((name) => String(name).toLowerCase()));
       if (!eligibleSet.has(viewer)) return [];
       const votes = (Array.isArray(row.votes) ? row.votes : []).filter((vote) =>
@@ -4342,7 +4339,7 @@ app.post('/api/admin/removal-proposals/:id/vote', authenticateToken, async (req,
     const voter = req.user.username;
     const targetResult = await client.query(
       `SELECT u.username, u.roles FROM users u
-        WHERE u.username = $1 AND ${adminUserSql('u')}
+        WHERE LOWER(u.username) = LOWER($1) AND ${adminUserSql('u')}
         FOR UPDATE;`,
       [proposal.target_username],
     );
@@ -4362,10 +4359,14 @@ app.post('/api/admin/removal-proposals/:id/vote', authenticateToken, async (req,
           AND LOWER(u.username) <> LOWER($1);`,
       [proposal.target_username],
     );
-    const activeAdmins = new Set(activeVotersResult.rows.filter((row) => row.is_admin).map((row) => row.username.toLowerCase()));
-    const activeModerators = new Set(activeVotersResult.rows.filter((row) => row.is_moderator).map((row) => row.username.toLowerCase()));
-    electorate.admins = (electorate.admins || []).filter((name) => activeAdmins.has(String(name).toLowerCase()));
-    electorate.moderators = (electorate.moderators || []).filter((name) => activeModerators.has(String(name).toLowerCase()));
+    const activeAdmins = new Set(activeVotersResult.rows
+      .filter((row) => row.is_admin)
+      .map((row) => String(row.username).trim().toLowerCase()));
+    const activeModerators = new Set(activeVotersResult.rows
+      .filter((row) => row.is_moderator)
+      .map((row) => String(row.username).trim().toLowerCase()));
+    electorate.admins = [...activeAdmins];
+    electorate.moderators = [...activeModerators].filter((name) => !activeAdmins.has(name));
     const eligibleVoters = new Set(electorate.admins.concat(electorate.moderators).map((name) => name.toLowerCase()));
     if (!eligibleVoters.has(voter.toLowerCase())) {
       await client.query('ROLLBACK');
