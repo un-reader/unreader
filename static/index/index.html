@@ -191,6 +191,16 @@
       color: var(--bg-color);
     }
 
+    .app-item-disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+    }
+
+    .app-item-disabled:active {
+      background: var(--bg-color);
+      color: var(--text-color);
+    }
+
     .app-name {
       font-weight: 900;
       font-size: 13px;
@@ -388,8 +398,23 @@
     </div>
 
     <div class="featured-box" style="margin-top: 0;">
+      <div class="featured-title">COMMUNICATION</div>
+      <div class="apps-grid" id="communication-apps-container"></div>
+    </div>
+
+    <div class="featured-box" style="margin-top: 0;">
       <div class="featured-title">APPLICATIONS</div>
       <div class="apps-grid" id="platform-apps-container"></div>
+    </div>
+
+    <div class="featured-box" style="margin-top: 0;">
+      <div class="featured-title">SYSTEM &amp; MODERATION</div>
+      <div class="apps-grid" id="system-apps-container"></div>
+    </div>
+
+    <div class="featured-box" style="margin-top: 0;">
+      <div class="featured-title">ACHIEVEMENTS</div>
+      <div class="apps-grid" id="achievements-apps-container"></div>
     </div>
 
     <div class="featured-box" style="margin-top: 0;">
@@ -562,15 +587,20 @@
       
     ];
 
+    const COMMUNICATION_DATABASE = [
+      { name: 'CHAT', desc: 'Chat rooms and private conversations.', url: '/chat/chat.html' },
+      { name: 'TOPICS', desc: 'Discuss anything.', url: '/topics/topics.html' },
+      { name: 'NEIGHBOURHOOD', desc: 'Community posts and thoughts.', url: '/roles/neighbourhood.html' },
+      { name: 'UN-CORD', desc: 'Un-Reader Discord rooms on the web.', url: '/chat/discord.html' },
+      { name: 'IRC', desc: 'Connect to IRC networks through a WebSocket gateway.', url: '/irc/irc.html' },
+      { name: 'MAIL', desc: 'Read mail over secure IMAP or POP3.', url: '/mail/mail.html' }
+    ];
+
     const PLATFORM_DATABASE = [
       { name: 'SEARCH', desc: 'Find any public message, topic or forum post.', url: '/search/search.html', req: 'user' },
       { name: 'LYRICS', desc: 'Search song lyrics with LRCLIB.', url: '/lyrics/lyrics.html' },
       { name: 'SUGGESTIONS', desc: "Suggestions! Just please don't suggest stupid things...", url: '/suggestions/suggestions.html' },
-      { name: 'MODERATION', desc: 'Moderation Dashboard.', url: '/moderation/modmenu.html', req: 'mod' },
-      { name: 'PROFILE MODERATION', desc: 'Profile Picture Manager & Moderation.', url: '/moderation/mod-pfps.html', req: 'mod' },
       { name: 'PROFILE PICTURE EDITOR', desc: 'Draw or import your profile picture.', url: '/profile/profile-picture.html' },
-      { name: 'IRC', desc: 'Connect to IRC networks through a WebSocket gateway.', url: '/irc/irc.html' },
-      { name: 'MAIL', desc: 'Read mail over secure IMAP or POP3.', url: '/mail/mail.html' },
       { name: 'REKINDLE', desc: 'Shortcut to what made this all possible!', url: '/rekindle/rekindle.html' },
       { name: 'SCREENSAVER', desc: 'Widgets, weather, your own background. Make it yours.', url: '/screensaver/screensaver.html' },
       { name: 'READIUM', desc: "Free advertising spot! I don't expect her to pay me back, just... it's a cool project.", url: '/readium/readium.html' },
@@ -580,6 +610,16 @@
       { name: 'ROT13 ENCRYPTER', desc: 'Rotate every letter 13 places. Same button encodes and decodes.', url: '/rot13/rot13.html' },
       { name: 'POKEDEX', desc: "Gotta catch 'em all!", url: '/pokedex/pokedex.html' },
       { name: 'FANDOM', desc: 'The Fandom Wiki, now at your fingertips! (again!)', url: '/fandom/fandom.html' }
+    ];
+
+    const SYSTEM_DATABASE = [
+      { name: 'MODERATION', desc: 'User moderation and XP management.', url: '/moderation/modmenu.html', req: 'mod' },
+      { name: 'PROFILE MODERATION', desc: 'Profile Picture Manager & Moderation.', url: '/moderation/mod-pfps.html', req: 'mod' },
+      { name: 'ROLE MANAGER', desc: 'Manage community roles.', url: '/roles/roles.html', req: 'admin' }
+    ];
+
+    const ACHIEVEMENTS_DATABASE = [
+      { name: 'ACHIEVEMENTS', desc: 'Coming soon. This feature is currently unavailable.', disabled: true }
     ];
 
     const GAMES_DATABASE = [
@@ -619,9 +659,19 @@
         if (query && (app.name + ' ' + app.desc).toLowerCase().indexOf(query) === -1) return;
 
         const div = document.createElement('div');
-        div.className = 'app-item';
+        div.className = app.disabled ? 'app-item app-item-disabled' : 'app-item';
+        if (app.disabled) div.setAttribute('aria-disabled', 'true');
         div.innerHTML = '<div class="app-name">' + app.name + '</div><div class="app-desc">' + app.desc + '</div>';
+        if (app.disabled) {
+          container.appendChild(div);
+          shown += 1;
+          return;
+        }
         div.onclick = () => {
+          if (app.action === 'settings') {
+            document.getElementById('settings-view').style.display = 'block';
+            return;
+          }
           if (app.external) {
             window.open(app.url, '_blank');
           } else {
@@ -638,13 +688,19 @@
 
     function buildDashboardGrid(currentRank, query) {
       const featuredContainer = document.getElementById('apps-container');
+      const communicationContainer = document.getElementById('communication-apps-container');
       const platformContainer = document.getElementById('platform-apps-container');
+      const systemContainer = document.getElementById('system-apps-container');
+      const achievementsContainer = document.getElementById('achievements-apps-container');
       const gamesContainer = document.getElementById('games-apps-container');
       dashboardRank = currentRank || 'guest';
       const filter = String(query || '').trim().toLowerCase();
 
       let shown = renderAppList(featuredContainer, FEATURED_DATABASE, dashboardRank, filter);
+      shown += renderAppList(communicationContainer, COMMUNICATION_DATABASE, dashboardRank, filter);
       shown += renderAppList(platformContainer, PLATFORM_DATABASE, dashboardRank, filter);
+      shown += renderAppList(systemContainer, SYSTEM_DATABASE, dashboardRank, filter);
+      shown += renderAppList(achievementsContainer, ACHIEVEMENTS_DATABASE, dashboardRank, filter);
       shown += renderAppList(gamesContainer, GAMES_DATABASE, dashboardRank, filter);
 
       const empty = document.getElementById('app-filter-empty');

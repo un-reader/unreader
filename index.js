@@ -3625,6 +3625,53 @@ app.post('/api/mod/xp-unlock-requests/:id/resolve', authenticateToken, async (re
   }
 });
 
+async function adjustXp(modUsername, targetUsername, amount, note) {
+  const target = sanitizeUsername(targetUsername);
+  if (!target) throw xpProblem('Choose a user.');
+  if (!Number.isSafeInteger(amount) || amount === 0)
+    throw xpProblem('Choose a non-zero whole XP amount.');
+  if (Math.abs(amount) > 100000)
+    throw xpProblem('Adjustments are limited to 100000 XP at a time.');
+  const cleanNote = typeof note === 'string' ? sanitize(note).slice(0, 200) : '';
+  return enqueueXp(target, () => withDbTransaction(async (client) => {
+    const now = Date.now();
+    await client.query(
+      'INSERT INTO xp_wallets (username, balance, starter_locked, starter_unlock_at, updated_at) VALUES ($1, 0, 0, 0, $2) ON CONFLICT (username) DO NOTHING;',
+      [target, now],
+    );
+    const found = await client.query(
+      'SELECT balance, starter_locked FROM xp_wallets WHERE username = $1 FOR UPDATE;',
+      [target],
+    );
+    const wallet = found.rows[0];
+    if (!wallet) throw xpProblem('That user has no XP wallet.');
+    const oldBalance = Number(wallet.balance);
+    const oldLocked = Number(wallet.starter_locked);
+    if (amount < 0 && oldBalance + amount < 0)
+      throw xpProblem(`That user only has ${oldBalance} XP.`);
+    const newBalance = oldBalance + amount;
+    let newLocked = oldLocked;
+    if (amount < 0) {
+      const removed = Math.abs(amount);
+      const unlocked = Math.max(0, oldBalance - oldLocked);
+      newLocked = Math.max(0, oldLocked - Math.max(0, removed - unlocked));
+    }
+    await client.query(
+      'UPDATE xp_wallets SET balance = $2, starter_locked = $3, updated_at = $4 WHERE username = $1;',
+      [target, newBalance, newLocked, now],
+    );
+    await client.query(
+      "INSERT INTO xp_ledger (username, delta, kind, note, created_at) VALUES ($1, $2, 'admin_adjust', $3, $4);",
+      [target, amount, cleanNote || 'XP adjusted by an admin', now],
+    );
+    await client.query(
+      'INSERT INTO mod_logs (mod_username, action_type, target_username, reason, timestamp) VALUES ($1, $2, $3, $4, $5);',
+      [modUsername, 'xp_admin_adjust', target, cleanNote || `${amount > 0 ? 'Added' : 'Removed'} ${Math.abs(amount)} XP`, now],
+    );
+    return { username: target, delta: amount, balance: newBalance, starter_locked: newLocked };
+  }));
+}
+
 app.post('/api/mod/xp/revoke-starter', authenticateToken, async (req, res) => {
   if (!hasAdminPrivileges(req.user) && !hasModeratorPrivileges(req.user))
     return res.status(403).json({ error: 'Unauthorized' });
@@ -3634,6 +3681,18 @@ app.post('/api/mod/xp/revoke-starter', authenticateToken, async (req, res) => {
   } catch (err) {
     log('XP starter revoke failed:', err.message);
     res.status(400).json({ error: err.expose ? err.message : 'Could not revoke that starter XP.' });
+  }
+});
+
+app.post('/api/admin/xp/adjust', authenticateToken, async (req, res) => {
+  if (!hasAdminPrivileges(req.user))
+    return res.status(403).json({ error: 'Unauthorized' });
+  const { username, amount, note } = req.body || {};
+  try {
+    res.json(await adjustXp(req.user.username, username, amount, note));
+  } catch (err) {
+    log('XP admin adjustment failed:', err.message);
+    res.status(400).json({ error: err.expose ? err.message : 'Could not adjust XP.' });
   }
 });
 
@@ -5383,6 +5442,7 @@ function normalizeScreensaverSetup(raw, options = {}) {
     globals: {
       night: screensaverEnum(globalsRaw.night, ['auto', 'on', 'off'], 'auto'),
       unit: screensaverEnum(globalsRaw.unit, ['c', 'f'], 'c'),
+      orientation: screensaverEnum(globalsRaw.orientation, ['auto', 'portrait', 'landscape'], 'auto'),
     },
     widgets,
   };

@@ -18,6 +18,8 @@
       --text-color: #000000;
       --border-color: #000000;
       --border-width: 2px;
+      --sidebar-width: 180px;
+      --user-pane-width: 320px;
     }
 
     /* --- Layout & Architecture Overrides --- */
@@ -26,6 +28,8 @@
       background-color: var(--bg-color);
       width: 100%;
       height: 100%;
+      min-height: 0;
+      overflow: hidden;
       box-sizing: border-box;
     }
 
@@ -64,16 +68,18 @@
 
     /* Dual pane design */
     .dual-pane {
-      display: flex;
-      flex-direction: column;
+      display: grid;
+      grid-template-columns: var(--user-pane-width) minmax(280px, 1fr);
+      gap: 10px;
       align-items: stretch;
       width: 100%;
       height: 100%;
+      min-height: 0;
     }
 
     .lookup-pane,
     .logs-pane {
-      flex: 1 0 40%;
+      min-width: 0;
       box-sizing: border-box;
       border: var(--border-width) solid var(--border-color);
       padding: 16px;
@@ -85,9 +91,28 @@
       word-break: break-all;
     }
 
-    .lookup-pane {
+    .lookup-pane,
+    .logs-pane {
       overflow-y: auto;
-      margin-bottom: 10px;
+      min-height: 0;
+    }
+
+    #xp-adjust-panel,
+    #xp-unlock-panel,
+    #admin-removal-panel {
+      overflow: visible;
+    }
+
+    #sidebar-cell {
+      width: var(--sidebar-width) !important;
+      max-width: none !important;
+    }
+
+    @media (max-width: 760px) {
+      :root { --sidebar-width: 180px; }
+      #workspace-table { overflow-y: hidden; }
+      .dual-pane { grid-template-columns: 1fr; grid-template-rows: minmax(220px, 44%) minmax(300px, 56%); }
+      #console-cell { padding: 10px; }
     }
 
     .pane-title {
@@ -158,7 +183,8 @@
     }
 
     #mod-log-list {
-      flex-grow: 1;
+      flex: 1 1 360px;
+      min-height: 360px;
       overflow-y: auto;
       border: 1px solid var(--border-color);
       background: var(--bg-color);
@@ -383,6 +409,23 @@
           </div>
 
           <div class="logs-pane">
+            <div id="xp-adjust-panel" style="display:none;">
+              <div class="xp-mod-head">
+                <div class="pane-title">ADJUST USER XP</div>
+              </div>
+              <div class="xp-mod-hint">Admins only. Use a positive amount to add XP or a negative amount to remove XP.</div>
+              <div class="xp-mod-revoke">
+                <label for="xp-adjust-user">Username</label>
+                <input id="xp-adjust-user" class="retro-input" type="text" placeholder="username" />
+                <label for="xp-adjust-amount">Amount</label>
+                <input id="xp-adjust-amount" class="retro-input" type="number" step="1" min="-100000" max="100000" placeholder="+100 or -25" />
+                <label for="xp-adjust-note">Reason (optional)</label>
+                <input id="xp-adjust-note" class="retro-input" type="text" placeholder="why" />
+                <div style="margin-top: 10px;">
+                  <button class="retro-btn" onclick="adjustXpAction()">APPLY XP ADJUSTMENT</button>
+                </div>
+              </div>
+            </div>
             <div id="xp-unlock-panel" style="display:none;">
               <div class="xp-mod-head">
                 <div class="pane-title">XP STARTER REQUESTS</div>
@@ -485,6 +528,7 @@
                 document.getElementById('admin-removal-panel').style.display = 'block';
                 loadAdminRemovalProposals();
                 document.getElementById('xp-unlock-panel').style.display = 'block';
+                if (isAdminUser(userRoles)) document.getElementById('xp-adjust-panel').style.display = 'block';
                 loadXpUnlockRequests();
               }
             }
@@ -928,6 +972,34 @@
           }
         };
         xhr.send(JSON.stringify({ approve: approve, note: note }));
+      }
+
+      async function adjustXpAction() {
+        var target = document.getElementById('xp-adjust-user').value.trim();
+        var amount = Number(document.getElementById('xp-adjust-amount').value);
+        var note = document.getElementById('xp-adjust-note').value.trim();
+        if (!target) return await unAlert('Enter a username.');
+        if (!Number.isSafeInteger(amount) || amount === 0) return await unAlert('Enter a non-zero whole XP amount.');
+        if (!(await unConfirm((amount > 0 ? 'Add ' : 'Remove ') + Math.abs(amount) + ' XP ' + (amount > 0 ? 'to' : 'from') + ' @' + target + '?'))) return;
+        var xhr = new XMLHttpRequest();
+        xhr.open('POST', BACKEND_URL + '/api/admin/xp/adjust', true);
+        xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+        xhr.setRequestHeader('Content-Type', 'application/json');
+        xhr.onreadystatechange = async function () {
+          if (xhr.readyState !== 4) return;
+          var result = {};
+          try { result = JSON.parse(xhr.responseText); } catch (e) { }
+          if (xhr.status === 200) {
+            await unAlert((amount > 0 ? 'Added ' : 'Removed ') + Math.abs(result.delta || amount) + ' XP for @' + result.username + '. Balance: ' + result.balance + ' XP.');
+            document.getElementById('xp-adjust-user').value = '';
+            document.getElementById('xp-adjust-amount').value = '';
+            document.getElementById('xp-adjust-note').value = '';
+            openModLogs();
+          } else {
+            await unAlert(result.error || 'Could not adjust XP.');
+          }
+        };
+        xhr.send(JSON.stringify({ username: target, amount: amount, note: note }));
       }
 
       async function revokeStarterAction() {

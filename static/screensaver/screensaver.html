@@ -126,6 +126,36 @@
       padding: 12px 14px 10px 14px;
     }
 
+    body.rotate-landscape,
+    body.rotate-portrait {
+      overflow: hidden;
+    }
+
+    body.rotate-landscape #bgLayer,
+    body.rotate-landscape #frame,
+    body.rotate-portrait #bgLayer,
+    body.rotate-portrait #frame {
+      position: absolute;
+      width: 100vh;
+      height: 100vw;
+      min-height: 100vw;
+      transform-origin: top left;
+    }
+
+    body.rotate-landscape #bgLayer,
+    body.rotate-landscape #frame {
+      top: 0;
+      left: 100vw;
+      transform: rotate(90deg);
+    }
+
+    body.rotate-portrait #bgLayer,
+    body.rotate-portrait #frame {
+      top: 100vh;
+      left: 0;
+      transform: rotate(-90deg);
+    }
+
     .topbar {
       display: flex;
       align-items: center;
@@ -1116,6 +1146,18 @@
         </div>
       </div>
 
+      <details class="settings-section">
+        <summary>DISPLAY</summary>
+        <div class="settings-section-body">
+          <label for="orientationSelect">ORIENTATION</label>
+          <select id="orientationSelect">
+            <option value="auto">Auto (device default)</option>
+            <option value="portrait">Portrait</option>
+            <option value="landscape">Landscape</option>
+          </select>
+        </div>
+      </details>
+
       <details class="settings-section" open>
         <summary>WIDGETS <span id="widgetCount"></span></summary>
         <div class="settings-section-body">
@@ -1355,6 +1397,7 @@
         setupDescInput: document.getElementById('setupDescInput'),
         bgPatterns: document.getElementById('bgPatterns'),
         bgInk: document.getElementById('bgInk'),
+        orientationSelect: document.getElementById('orientationSelect'),
         bgImageFile: document.getElementById('bgImageFile'),
         bgImageUrl: document.getElementById('bgImageUrl'),
         widgetList: document.getElementById('widgetList'),
@@ -1519,7 +1562,8 @@
           background: { type: 'none', pattern: 'none', image: '', ink: 'auto' },
           globals: {
             night: store.get(KEY_NIGHT_OLD, 'off') === 'on' ? 'on' : 'auto',
-            unit: store.get(KEY_UNIT_OLD, 'c') === 'f' ? 'f' : 'c'
+            unit: store.get(KEY_UNIT_OLD, 'c') === 'f' ? 'f' : 'c',
+            orientation: 'auto'
           },
           widgets: [weather, clock, date, quote]
         };
@@ -1564,7 +1608,7 @@
         var fallback = {
           version: 1,
           background: { type: 'none', pattern: 'none', image: '', ink: 'auto' },
-          globals: { night: 'auto', unit: 'c' },
+          globals: { night: 'auto', unit: 'c', orientation: 'auto' },
           widgets: []
         };
         if (!raw || typeof raw !== 'object') return fallback;
@@ -1586,6 +1630,7 @@
         var g = raw.globals && typeof raw.globals === 'object' ? raw.globals : {};
         out.globals.night = enumOf(g.night, ['auto', 'on', 'off'], 'auto');
         out.globals.unit = enumOf(g.unit, ['c', 'f'], 'c');
+        out.globals.orientation = enumOf(g.orientation, ['auto', 'portrait', 'landscape'], 'auto');
         if (Array.isArray(raw.widgets)) {
           for (var i = 0; i < Math.min(raw.widgets.length, 16); i++) {
             var w = raw.widgets[i];
@@ -1675,8 +1720,20 @@
         document.body.classList.toggle('night', night);
         document.body.classList.toggle('ink-black', state.setup.background.ink === 'black');
         document.body.classList.toggle('ink-white', state.setup.background.ink === 'white');
+        applyOrientation();
         el.nightBtn.textContent = 'NIGHT: ' + g.night.toUpperCase();
         el.unitBtn.textContent = g.unit === 'f' ? 'FAHRENHEIT' : 'CELSIUS';
+      }
+
+      function applyOrientation() {
+        document.body.classList.remove('rotate-landscape', 'rotate-portrait');
+        if (!state.setup || !state.setup.globals) return;
+        var orientation = state.setup.globals.orientation || 'auto';
+        if (orientation === 'landscape' && window.innerHeight > window.innerWidth) {
+          document.body.classList.add('rotate-landscape');
+        } else if (orientation === 'portrait' && window.innerWidth > window.innerHeight) {
+          document.body.classList.add('rotate-portrait');
+        }
       }
 
       function applyBackground() {
@@ -2124,7 +2181,9 @@
           el.widgets.appendChild(makeEl('div', 'widget w-empty', 'No widgets yet. Tap EDIT to add some.'));
         }
         tick(true);
-        state.tooTall = el.frame.scrollHeight > window.innerHeight + 2;
+        var availableHeight = document.body.classList.contains('rotate-landscape') ||
+          document.body.classList.contains('rotate-portrait') ? window.innerWidth : window.innerHeight;
+        state.tooTall = el.frame.scrollHeight > availableHeight + 2;
       }
 
       function renderAll() {
@@ -2415,6 +2474,7 @@
         el.setupNameInput.value = state.setupName || '';
         el.setupDescInput.value = state.setupDesc || '';
         el.bgInk.value = state.draft.background.ink;
+        el.orientationSelect.value = state.draft.globals.orientation || 'auto';
         el.bgImageUrl.value = '';
         var savedQuotes = store.get(KEY_CUSTOM_QUOTES, '');
         el.quoteJsonInput.value = savedQuotes || JSON.stringify(BUILTIN_QUOTES, null, 2);
@@ -3025,6 +3085,11 @@
         state.draft.background.ink = el.bgInk.value;
         previewPage();
       };
+      el.orientationSelect.onchange = function () {
+        state.draft.globals.orientation = el.orientationSelect.value;
+        previewPage();
+      };
+      window.addEventListener('resize', applyOrientation);
       el.bgImageFile.onchange = function () {
         if (!el.bgImageFile.files || !el.bgImageFile.files[0]) return;
         downscaleImageFile(el.bgImageFile.files[0], function (dataUrl) {
