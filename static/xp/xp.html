@@ -158,6 +158,68 @@
       padding: 4px 0;
     }
 
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10000;
+    }
+
+    .modal-content {
+      background: var(--bg-color, #fff);
+      color: var(--text-color, #000);
+      border: 2px solid var(--text-color, #000);
+      box-shadow: 4px 4px 0 var(--text-color, #000);
+      padding: 20px;
+      max-width: 400px;
+      width: 90%;
+      text-align: center;
+      font-family: inherit;
+      font-size: 14px;
+    }
+
+    .modal-message {
+      white-space: pre-wrap;
+      line-height: 1.4;
+      margin-bottom: 14px;
+    }
+
+    .modal-buttons {
+      display: flex;
+      justify-content: center;
+    }
+    .modal-buttons > * + * { margin-left: 10px; }
+
+    .modal-btn {
+      min-height: 48px;
+      padding: 8px 16px;
+      cursor: pointer;
+      border: 2px solid var(--text-color, #000);
+      background: var(--bg-color, #fff);
+      color: var(--text-color, #000);
+      box-shadow: 2px 2px 0 var(--text-color, #000);
+      font-weight: bold;
+      font: inherit;
+    }
+
+    .modal-input {
+      width: 100%;
+      min-height: 48px;
+      padding: 8px;
+      border: 2px solid var(--text-color, #000);
+      background: var(--bg-color, #fff);
+      color: var(--text-color, #000);
+      font: inherit;
+      font-size: 15px;
+      margin-bottom: 10px;
+    }
+
     @media (max-width: 420px) {
       .big {
         font-size: 26px;
@@ -224,9 +286,18 @@
     </div>
   </section>
 
+  <section class="panel">
+    <h2>WAYS TO EARN XP</h2>
+    <div class="hint">Daily claim: +1 XP/day (up to 7 days can be saved up).</div>
+    <div class="hint">Chat: +1 XP at 1, 10, 25, 50 and 100 messages in a day (max 5/day).</div>
+    <div class="hint">Doodle Jump: +1 XP at 500, +2 at 1,000, +2 at 2,500, +5 at 5,000, +5 at 10,000 score (one-time milestones).</div>
+    <div class="hint">Karma: +2 XP at 10/25 karma, +5 at 50/100, +10 at 250/500 (one-time milestones).</div>
+    <div class="hint">Suggestions: +2 XP when you post a suggestion.</div>
+  </section>
+
   <section class="panel" id="shop-panel">
     <h2>SHOP</h2>
-    <div class="hint">Three message backgrounds are free. The rest, and the badges, cost XP.</div>
+    <div class="hint">Three message backgrounds are free. The rest, and the badges, cost XP. Bought badges show on your profile; you can choose which one to display from your profile.</div>
     <div id="xp-shop">Loading...</div>
   </section>
 
@@ -449,16 +520,21 @@
           card.style.cssText = 'border-bottom:1px dashed currentColor; padding:6px 0; font-size:13px;';
           var name = document.createElement('div');
           name.style.fontWeight = 'bold';
-          name.textContent = item.name + ' - ' + item.price + ' XP';
+          var label = item.name + ' - ' + item.price + ' XP';
+          if (item.kind === 'badge' && item.value) label = item.value + ' ' + label;
+          name.textContent = label;
           var desc = document.createElement('div');
           desc.style.fontSize = '11px';
-          desc.textContent = item.kind === 'background' ? 'Message background' : 'Profile badge';
+          desc.textContent = item.kind === 'background'
+            ? 'Message background'
+            : 'Profile badge (shows on your profile; pick which one to display in your profile settings)';
           card.appendChild(name);
           card.appendChild(desc);
           if (item.owned) {
-            var owned = document.createElement('span');
-            owned.textContent = ' OWNED';
+            var owned = document.createElement('div');
+            owned.textContent = 'OWNED';
             owned.style.fontWeight = 'bold';
+            owned.style.marginTop = '6px';
             card.appendChild(owned);
           } else {
             var buy = document.createElement('button');
@@ -485,8 +561,11 @@
 
       function buyItem(item) {
         if (pending) return;
-        var left = summary ? summary.balance - item.price : 0;
-        unConfirm('Buy ' + item.name + ' for ' + item.price + ' XP?\n\nYou will have ' + left + ' XP left.').then(function (yes) {
+        if (!summary) return setStatus('Wallet not loaded yet. Try again in a moment.');
+        var left = summary.balance - item.price;
+        var msg = 'Buy ' + item.name + ' for ' + item.price + ' XP?\n\nYou will have ' + left + ' XP left.';
+        if (left < 0) msg = 'Buy ' + item.name + ' for ' + item.price + ' XP?\n\nYou only have ' + summary.balance + ' XP right now.';
+        unConfirm(msg).then(function (yes) {
           if (!yes) return;
           pending = true;
           setStatus('Buying...');
@@ -494,7 +573,7 @@
           request('POST', '/api/xp/purchase', { item_id: item.id, idempotency_key: idempotencyKey }, function (status, data) {
             pending = false;
             if (status === 200 && data) {
-              setStatus('Bought ' + item.name + '.');
+              setStatus((data.duplicate ? 'You already own ' : 'Bought ') + item.name + '.');
               loadSummary();
               loadShop();
               loadLedger();

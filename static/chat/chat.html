@@ -647,6 +647,12 @@
                                 <option value="confetti">Confetti</option>
                             </select>
                         </label>
+                        <label style="margin-top: 6px">Display badge
+                            <select id="edit-display-badge">
+                                <option value="">None</option>
+                            </select>
+                        </label>
+                        <div class="hint" id="edit-badge-hint" style="font-size:11px;margin-top:2px;">Buy badges in the XP shop, then pick one here.</div>
                         <label style="display: flex; align-items: center; margin-top: 6px">
                             <input type="checkbox" id="edit-show-peer-backgrounds"
                                 style="width: 22px; height: 22px; margin: 0 6px 0 0" />
@@ -2797,9 +2803,12 @@ If you need to run an action AND want to provide a text answer, use action {"act
                     xpRow.style.display = "none";
                 }
                 var badgesRow = document.getElementById("info-badges-row");
-                if (p.badges && p.badges.length) {
+                var badgeText = '';
+                if (p.display_badge) badgeText = p.display_badge;
+                else if (p.badges && p.badges.length) badgeText = p.badges.join(" ");
+                if (badgeText) {
                     badgesRow.style.display = "";
-                    document.getElementById("info-badges").textContent = p.badges.join(" ");
+                    document.getElementById("info-badges").textContent = badgeText;
                 } else {
                     badgesRow.style.display = "none";
                 }
@@ -2827,13 +2836,32 @@ If you need to run an action AND want to provide a text answer, use action {"act
                         xhr.setRequestHeader("Authorization", "Bearer " + token);
                         xhr.onreadystatechange = function () {
                             if (xhr.readyState !== 4 || xhr.status !== 200) return;
-                            var owned = [];
-                            try { owned = JSON.parse(xhr.responseText).backgrounds || []; } catch (e) { }
+                            var inv = {};
+                            try { inv = JSON.parse(xhr.responseText) || {}; } catch (e) { }
+                            var owned = inv.backgrounds || [];
                             var select = document.getElementById("edit-background");
                             for (var i = 0; i < select.options.length; i++) {
                                 var option = select.options[i];
                                 var free = option.value === "none" || option.value === "dots" || option.value === "ruled";
                                 option.disabled = !free && owned.indexOf(option.value) < 0;
+                            }
+
+                            var badgeSelect = document.getElementById("edit-display-badge");
+                            if (badgeSelect) {
+                                while (badgeSelect.options.length > 1) badgeSelect.remove(1);
+                                var ownedBadges = inv.badges || [];
+                                for (var j = 0; j < ownedBadges.length; j++) {
+                                    var opt = document.createElement('option');
+                                    opt.value = ownedBadges[j];
+                                    opt.textContent = ownedBadges[j];
+                                    badgeSelect.appendChild(opt);
+                                }
+                                badgeSelect.value = p.display_badge || "";
+                                if (badgeSelect.value !== (p.display_badge || "")) badgeSelect.value = "";
+                                var hint = document.getElementById("edit-badge-hint");
+                                if (hint) hint.textContent = ownedBadges.length
+                                    ? "Owned badges: " + ownedBadges.join(" ") + ". Pick one to show on your profile."
+                                    : "Buy badges in the XP shop, then pick one here.";
                             }
                         };
                         xhr.send();
@@ -2916,6 +2944,7 @@ If you need to run an action AND want to provide a text answer, use action {"act
                 var imageData = avatarType === "picture" ? getProfilePictureBase64() : "";
                 if (avatarType === "picture" && !imageData) return unAlert("Draw or import a picture before saving.");
                 var background = document.getElementById("edit-background").value;
+                var displayBadge = (document.getElementById("edit-display-badge") || {}).value || "";
                 setPeerMessageBackgroundsVisible(document.getElementById("edit-show-peer-backgrounds").checked);
                 log("Sending profile update packet.");
                 var xhr = new XMLHttpRequest();
@@ -2942,7 +2971,8 @@ If you need to run an action AND want to provide a text answer, use action {"act
                     avatar_emoji: av,
                     avatar_type: avatarType,
                     image_data: imageData,
-                    message_background: background
+                    message_background: background,
+                    display_badge: displayBadge
                 }));
             }
 

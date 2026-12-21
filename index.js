@@ -14,7 +14,7 @@ import { ImapFlow } from 'imapflow';
 import Pop3Command from 'node-pop3';
 import PostalMime from 'postal-mime';
 import { log } from './shared.js'
-import { initDiscord } from './uncord.js';
+import { initDiscord, sendSuggestionEmbed } from './uncord.js';
 import { createSessionAuth } from './auth-session.js';
 import { registerOasisRoutes, performOasisAction } from './oasis.js';
 
@@ -439,6 +439,10 @@ function enqueueKarmaAward(username, reason) {
   const previous = karmaQueues.get(user) || Promise.resolve();
   const next = previous
     .then(() => awardKarma(user, reason))
+    .then((total) => {
+      if (total != null) awardXpForKarmaTotal(user, total).catch((err) => log('Karma XP award failed:', err.message));
+      return total;
+    })
     .catch((err) => log(`Karma award failed (${reason}):`, err.message))
     .finally(() => {
       if (karmaQueues.get(user) === next) karmaQueues.delete(user);
@@ -901,6 +905,136 @@ async function purchaseXpItem(username, itemId, idempotencyKey) {
     );
     return { duplicate: false, item, balance: Number(updated.rows[0].balance) };
   }));
+}
+
+async function awardXp(username, amount, kind, note, idempotencyKey, { dailyCap = null } = {}) {
+  const value = Number(amount);
+  if (!username || !Number.isSafeInteger(value) || value <= 0) return { awarded: 0 };
+  const cleanKind = typeof kind === 'string' && /^[a-z0-9_:-]{1,40}$/.test(kind) ? kind : 'bonus';
+  const cleanNote = typeof note === 'string' ? sanitize(note).slice(0, 140) : '';
+  const idem = typeof idempotencyKey === 'string' && /^[a-zA-Z0-9_:-]{1,80}$/.test(idempotencyKey)
+    ? idempotencyKey
+    : null;
+  if (!idem) return { awarded: 0 };
+  await ensureXpAccount(username);
+  return enqueueXp(username, () => withDbTransaction(async (client) => {
+    const now = Date.now();
+    const found = await client.query(
+      'SELECT balance FROM xp_wallets WHERE username = $1 FOR UPDATE;',
+      [username],
+    );
+    if (!found.rows[0]) return { awarded: 0 };
+    const previous = await client.query(
+      'SELECT id FROM xp_ledger WHERE username = $1 AND idempotency_key = $2;',
+      [username, idem],
+    );
+    if (previous.rowCount) return { awarded: 0, duplicate: true };
+
+    if (dailyCap != null) {
+      const cap = Number(dailyCap);
+      if (Number.isSafeInteger(cap) && cap >= 0) {
+        const earned = await client.query(
+          "SELECT COALESCE(SUM(delta), 0)::int AS earned FROM xp_ledger WHERE username = $1 AND kind = $2 AND created_at >= $3 AND delta > 0;",
+          [username, cleanKind, xpDayStart(now)],
+        );
+        if (Number(earned.rows[0].earned) + value > cap) return { awarded: 0, capped: true };
+      }
+    }
+
+    await client.query(
+      'UPDATE xp_wallets SET balance = balance + $2, updated_at = $3 WHERE username = $1;',
+      [username, value, now],
+    );
+    await client.query(
+      "INSERT INTO xp_ledger (username, delta, kind, note, idempotency_key, created_at) VALUES ($1, $2, $3, $4, $5, $6);",
+      [username, value, cleanKind, cleanNote, idem, now],
+    );
+    return { awarded: value };
+  }));
+}
+
+const CHAT_XP_DAILY_CAP = 5;
+const CHAT_XP_MILESTONES = [1, 10, 25, 50, 100];
+
+async function awardXpForChatMessage(username) {
+  const user = sanitizeUsername(username);
+  if (!user) return;
+  try {
+    const now = Date.now();
+    const day = new Date(now).toISOString().slice(0, 10);
+    const countResult = await db.query(
+      `SELECT (
+        (SELECT COUNT(*)::int FROM messages WHERE username = $1 AND timestamp >= $2)
+        + (SELECT COUNT(*)::int FROM topic_messages WHERE username = $1 AND timestamp >= $2)
+        + (SELECT COUNT(*)::int FROM dms WHERE username = $1 AND timestamp >= $2)
+        + (SELECT COUNT(*)::int FROM chat_group_messages WHERE username = $1 AND timestamp >= $2)
+        + (SELECT COUNT(*)::int FROM neighborhood_posts WHERE username = $1 AND timestamp >= $2)
+        + (SELECT COUNT(*)::int FROM neighborhood_comments WHERE username = $1 AND timestamp >= $2)
+      ) AS n;`,
+      [user, String(xpDayStart(now))],
+    );
+    const n = Number(countResult.rows[0]?.n || 0);
+    for (let i = 0; i < CHAT_XP_MILESTONES.length; i++) {
+      const milestone = CHAT_XP_MILESTONES[i];
+      if (n < milestone) break;
+      await awardXp(
+        user,
+        1,
+        'chat',
+        `Chat milestone (${milestone} messages today)`,
+        `chat:${day}:m${milestone}`,
+        { dailyCap: CHAT_XP_DAILY_CAP },
+      );
+    }
+  } catch (err) {
+    log('Chat XP award failed:', err.message);
+  }
+}
+
+const DOODLE_XP_MILESTONES = [500, 1000, 2500, 5000, 10000];
+
+async function awardXpForDoodleScore(username, score) {
+  const user = sanitizeUsername(username);
+  const value = Number(score);
+  if (!user || !Number.isFinite(value)) return;
+  try {
+    for (let i = 0; i < DOODLE_XP_MILESTONES.length; i++) {
+      const milestone = DOODLE_XP_MILESTONES[i];
+      if (value < milestone) break;
+      await awardXp(
+        user,
+        milestone >= 5000 ? 5 : milestone >= 1000 ? 2 : 1,
+        'game',
+        `Doodle Jump milestone (${milestone} score)`,
+        `doodle:${milestone}`,
+      );
+    }
+  } catch (err) {
+    log('Doodle XP award failed:', err.message);
+  }
+}
+
+const KARMA_XP_MILESTONES = [10, 25, 50, 100, 250, 500];
+
+async function awardXpForKarmaTotal(username, total) {
+  const user = sanitizeUsername(username);
+  const value = Number(total);
+  if (!user || !Number.isFinite(value)) return;
+  try {
+    for (let i = 0; i < KARMA_XP_MILESTONES.length; i++) {
+      const milestone = KARMA_XP_MILESTONES[i];
+      if (value < milestone) break;
+      await awardXp(
+        user,
+        milestone >= 250 ? 10 : milestone >= 50 ? 5 : 2,
+        'milestone',
+        `Karma milestone (${milestone} karma)`,
+        `karma:${milestone}`,
+      );
+    }
+  } catch (err) {
+    log('Karma XP award failed:', err.message);
+  }
 }
 
 const standardJsonParser = express.json({ limit: '1mb' });
@@ -3702,6 +3836,7 @@ app.post('/api/doodle/score', authenticateToken, async (req, res) => {
     // The score is client-reported because the game runs in the browser, so
     // game karma stays small and hard-capped instead of trusting the number.
     await enqueueKarmaAward(req.user.username, 'game');
+    awardXpForDoodleScore(req.user.username, score).catch((err) => log('Doodle XP award failed:', err.message));
     res.json({ success: true, score: result.rows[0].score });
   } catch (err) {
     log('Doodle score save failed:', err.message);
@@ -3743,7 +3878,7 @@ app.get('/api/profile/:username', authenticateToken, async (req, res) => {
     }
   }
   const r = await db.query(
-    `SELECT u.username, COALESCE(p.bio, 'Hello world.') AS bio, COALESCE(p.location, 'Cyberspace') AS location, COALESCE(p.avatar_emoji, '👤') AS avatar_emoji, COALESCE(p.message_background, 'none') AS message_background, COALESCE(k.total, 0) AS karma, CASE WHEN u.username = $2 THEN COALESCE(w.balance, 0) ELSE NULL END AS xp, CASE WHEN u.username = $2 THEN COALESCE(w.starter_locked, 0) ELSE 0 END AS xp_locked, (SELECT COALESCE(json_agg(i.item_id ORDER BY i.item_id), '[]'::json) FROM xp_inventory i WHERE i.username = u.username AND i.item_id LIKE 'badge-%') AS badge_items, i.image_data, ${adminUserSql('u')} AS is_admin, ${moderatorUserSql('u')} AS is_moderator FROM users u LEFT JOIN profiles p ON p.username = u.username LEFT JOIN karma k ON k.username = u.username LEFT JOIN xp_wallets w ON w.username = u.username LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(u.username) ORDER BY (username = u.username) DESC LIMIT 1) i ON true WHERE u.username = $1;`,
+    `SELECT u.username, COALESCE(p.bio, 'Hello world.') AS bio, COALESCE(p.location, 'Cyberspace') AS location, COALESCE(p.avatar_emoji, '👤') AS avatar_emoji, COALESCE(p.message_background, 'none') AS message_background, COALESCE(p.display_badge, '') AS display_badge, COALESCE(k.total, 0) AS karma, CASE WHEN u.username = $2 THEN COALESCE(w.balance, 0) ELSE NULL END AS xp, CASE WHEN u.username = $2 THEN COALESCE(w.starter_locked, 0) ELSE 0 END AS xp_locked, (SELECT COALESCE(json_agg(i.item_id ORDER BY i.item_id), '[]'::json) FROM xp_inventory i WHERE i.username = u.username AND i.item_id LIKE 'badge-%') AS badge_items, i.image_data, ${adminUserSql('u')} AS is_admin, ${moderatorUserSql('u')} AS is_moderator FROM users u LEFT JOIN profiles p ON p.username = u.username LEFT JOIN karma k ON k.username = u.username LEFT JOIN xp_wallets w ON w.username = u.username LEFT JOIN LATERAL (SELECT image_data FROM profile_images WHERE LOWER(TRIM(LEADING '@' FROM username)) = LOWER(u.username) ORDER BY (username = u.username) DESC LIMIT 1) i ON true WHERE u.username = $1;`,
     [targetUsername, req.user.username],
   );
   if (!r.rows[0]) {
@@ -3757,6 +3892,7 @@ app.get('/api/profile/:username', authenticateToken, async (req, res) => {
       location: 'Cyberspace',
       avatar_emoji: '👤',
       message_background: 'none',
+      display_badge: '',
       karma: 0,
       xp: null,
       xp_locked: 0,
@@ -3798,6 +3934,22 @@ app.post('/api/profile', authenticateToken, async (req, res) => {
       return res.status(403).json({ error: 'Buy that background in the XP shop first.' });
   }
 
+  let displayBadge = undefined;
+  if (req.body.display_badge !== undefined) {
+    displayBadge = typeof req.body.display_badge === 'string' ? req.body.display_badge.trim() : '';
+    if (displayBadge) {
+      const badgeItem = COSMETIC_ITEMS.find(
+        (candidate) => candidate.kind === 'badge' && candidate.value === displayBadge,
+      );
+      const owned = badgeItem && await db.query(
+        'SELECT 1 FROM xp_inventory WHERE username = $1 AND item_id = $2;',
+        [req.user.username, badgeItem.id],
+      );
+      if (!badgeItem || !owned.rowCount)
+        return res.status(403).json({ error: 'Buy that badge in the XP shop first.' });
+    }
+  }
+
   if (avatar_type !== undefined && !['emoji', 'picture'].includes(avatar_type))
     return res.status(400).json({ error: 'Choose an emoji or picture avatar.' });
   if (avatar_type === 'emoji') image_data = '';
@@ -3814,11 +3966,12 @@ app.post('/api/profile', authenticateToken, async (req, res) => {
   }
 
   await db.query(
-    `INSERT INTO profiles (username, bio, location, avatar_emoji, message_background)
-     VALUES ($4, $1, $2, $3, COALESCE($5, 'none'))
+    `INSERT INTO profiles (username, bio, location, avatar_emoji, message_background, display_badge)
+     VALUES ($4, $1, $2, $3, COALESCE($5, 'none'), COALESCE($6, ''))
      ON CONFLICT (username) DO UPDATE SET bio=$1, location=$2, avatar_emoji=$3,
-       message_background = COALESCE($5, profiles.message_background);`,
-    [bio, location, avatar_emoji, req.user.username, background],
+       message_background = COALESCE($5, profiles.message_background),
+       display_badge = COALESCE($6, profiles.display_badge);`,
+    [bio, location, avatar_emoji, req.user.username, background, displayBadge],
   );
   if (image_data === '') {
     await db.query('DELETE FROM profile_images WHERE username = $1;', [
@@ -5250,12 +5403,18 @@ const SUGG_MAX_BODY = 4000;
 const SUGG_MAX_FILTER = 200;
 const SUGG_MAX_COMMENT = 2000;
 
-// New suggestions are mirrored into Discord through a webhook. The URL is a
-// secret (anyone holding it can post as the bot), so it only ever comes from
-// the environment and is never logged or sent back to a client.
-function notifyDiscordSuggestion(suggestion) {
+// New suggestions are mirrored into Discord through a webhook, or through the
+// already-connected Un-Cord bot when no webhook is configured (the bot needs no
+// extra environment variable). A webhook URL is a secret (anyone holding it can
+// post as the bot), so it only ever comes from the environment and is never
+// logged or sent back to a client.
+const SUGG_DISCORD_TIMEOUT_MS = 3000;
+// The #suggestions channel the webhook lives in; only used by the bot fallback.
+const SUGG_DISCORD_CHANNEL_ID = process.env.DISCORD_SUGGESTIONS_CHANNEL_ID || '1583711377460035665';
+let discordSuggestionWebhookWarned = false;
+
+async function notifyDiscordSuggestion(suggestion) {
   const webhook = process.env.DISCORD_SUGGESTIONS_WEBHOOK;
-  if (!webhook) return;
   const base = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || '').replace(/\/$/, '');
   const embed = {
     title: String(suggestion.title || 'Suggestion').slice(0, 256),
@@ -5266,20 +5425,33 @@ function notifyDiscordSuggestion(suggestion) {
     timestamp: new Date().toISOString(),
   };
   if (base) embed.url = `${base}/suggestions/suggestions.html`;
-  fetch(webhook, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      username: 'Un-Reader Suggestions',
-      embeds: [embed],
-      // Suggestion text is user content: never let it ping anyone.
-      allowed_mentions: { parse: [] },
-    }),
-  })
-    .then((response) => {
-      if (!response.ok) log(`Discord suggestion webhook rejected the post: HTTP ${response.status}`);
-    })
-    .catch((error) => log('Discord suggestion webhook failed:', error.message));
+  if (!webhook) {
+    if (await sendSuggestionEmbed(embed, SUGG_DISCORD_CHANNEL_ID)) return;
+    if (!discordSuggestionWebhookWarned) {
+      discordSuggestionWebhookWarned = true;
+      log('No Discord suggestions webhook and no connected bot: new suggestions are not mirrored into Discord.');
+    }
+    return;
+  }
+  try {
+    // Awaited by the caller: a floating promise is dropped when the server runs
+    // as a serverless function and the response ends the invocation.
+    const response = await fetch(webhook, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: 'Un-Reader Suggestions',
+        embeds: [embed],
+        // Suggestion text is user content: never let it ping anyone.
+        allowed_mentions: { parse: [] },
+      }),
+      signal: AbortSignal.timeout(SUGG_DISCORD_TIMEOUT_MS),
+    });
+    if (!response.ok)
+      log(`Discord suggestion webhook rejected the post: HTTP ${response.status}`);
+  } catch (error) {
+    log('Discord suggestion webhook failed:', error.message);
+  }
 }
 
 function suggClean(value, maxLen) {
@@ -5348,7 +5520,8 @@ app.post('/api/suggestions', authenticateToken, async (req, res) => {
       [`${title}\n${body}`, req.user.username],
     );
     log(`Suggestion #${r.rows[0].id} posted by ${req.user.username}`);
-    notifyDiscordSuggestion({ id: r.rows[0].id, username: req.user.username, title, body });
+    await notifyDiscordSuggestion({ id: r.rows[0].id, username: req.user.username, title, body });
+    awardXp(req.user.username, 2, 'suggestion', `Posted suggestion #${r.rows[0].id}`, `suggestion:${r.rows[0].id}`).catch((err) => log('Suggestion XP award failed:', err.message));
     res.json({ success: true, id: r.rows[0].id });
   } catch (err) {
     log('Suggestion post failure:', err.message);
@@ -7495,6 +7668,7 @@ wss.on('connection', (ws, req) => {
           ].includes(data.type)
         ) {
           enqueueKarmaAward(authUser, 'chat');
+          awardXpForChatMessage(authUser).catch((err) => log('Chat XP award failed:', err.message));
         }
 
         if (clientMessageId && storedMessageId !== null && ws.readyState === WebSocket.OPEN) {

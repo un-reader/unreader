@@ -140,6 +140,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   username TEXT PRIMARY KEY REFERENCES users(username) ON DELETE CASCADE, bio TEXT DEFAULT 'Being a human fahhh.', location TEXT DEFAULT 'Earth', avatar_emoji TEXT DEFAULT '👤'
 );
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS message_background TEXT NOT NULL DEFAULT 'none';
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS display_badge TEXT NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS profile_images (
   username TEXT PRIMARY KEY REFERENCES users(username) ON DELETE CASCADE,
   image_data TEXT NOT NULL,
