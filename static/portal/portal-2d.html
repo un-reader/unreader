@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>Portal: The Kindle Version</title>
-    <script src="/shared/common.js"></script>
+
     <style>
         * { transition: none !important; animation: none !important; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         html, body { margin: 0; padding: 0; background: #e5e5e5; font-family: Verdana, Geneva, sans-serif; color: #000; user-select: none; -webkit-user-select: none; }
@@ -15,7 +15,7 @@
         .title-bar { position: relative; height: 34px; display: flex; align-items: center; justify-content: center; border-bottom: 2px solid #000; background: #fff; }
         .title-stripes { position: absolute; top: 4px; bottom: 4px; left: 4px; right: 4px; background-image: repeating-linear-gradient(0deg, transparent, transparent 2px, #000 3px, #000 4px); }
         .title-text { position: relative; background: #fff; padding: 0 14px; font-weight: bold; font-size: 14px; }
-        .close-box { position: absolute; left: 8px; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; background: #fff; border: 2px solid #000; box-shadow: 2px 2px 0 #000; font: bold 13px "Courier New", monospace; cursor: pointer; touch-action: manipulation; z-index: 2; }
+        .close-box { position: absolute; left: 8px; width: 58px; height: 24px; display: flex; align-items: center; justify-content: center; background: #fff; border: 2px solid #000; box-shadow: 2px 2px 0 #000; font: bold 11px "Courier New", monospace; text-decoration: none; cursor: pointer; touch-action: manipulation; z-index: 2; }
         .close-box:active { background: #000; color: #fff; box-shadow: none; }
 
         .mode-tabs { display: grid; grid-template-columns: repeat(4, 1fr); border-bottom: 2px solid #000; background: #ddd; }
@@ -136,14 +136,25 @@
             .joystick { width: 84px; height: 84px; }
             .joystick-stick { left: 22px; top: 22px; }
         }
-    </style>
+    #clueBox,#demo-controls{display:none!important}
+.mode-tabs{grid-template-columns:repeat(4,1fr)}
+body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;font-size:15px}
+#clueBox button{min-height:46px;margin-right:10px}
+
+.tool-grid .btn, .online-actions .btn, .list-item button { min-height: 44px; }
+.editor-help { margin: 6px 0; padding: 10px; border: 1px solid #000; line-height: 1.5; background: #fff; }
+.online-panel { background: #fff; }
+.online-actions { margin: 10px 0; }
+.list-item { padding: 12px; border-bottom: 1px solid #777; line-height: 1.6; }
+.list-item button { margin: 6px 8px 0 0; }
+</style>
 </head>
 <body data-mode="play">
 
     <div class="window">
         <div class="title-bar">
             <div class="title-stripes"></div>
-            <div class="close-box" onclick="if (window.top !== window.self) { window.top.location.href = '/index/index.html'; } else { window.location.href = '/index/index.html'; }">X</div>
+            <a id="back-btn" class="close-box" href="/index/index.html" target="_top">◀ HOME</a>
             <span class="title-text" id="app-title">PORTAL: THE KINDLE VERSION</span>
         </div>
 
@@ -165,6 +176,7 @@
                 </span>
             </div>
 
+            <div id="clueBox"><button class="btn" onclick="var h=document.getElementById('clue');h.hidden=!h.hidden">HINT</button><span id="clue" hidden></span></div>
             <div class="canvas-wrap">
                 <canvas id="game" width="640" height="400"></canvas>
             </div>
@@ -200,10 +212,10 @@
                 <div class="tc-act">
                     <button class="touch-btn blue small-label"
                             ontouchstart="touchFire('blue', event)" ontouchend="touchFireEnd(event)" ontouchcancel="touchFireEnd(event)"
-                            onmousedown="touchFire('blue', event)" onmouseup="touchFireEnd(event)">BLUE</button>
+                            onmousedown="touchFire('blue', event)" onmouseup="touchFireEnd(event)">1 BLUE</button>
                     <button class="touch-btn yellow small-label"
                             ontouchstart="touchFire('yellow', event)" ontouchend="touchFireEnd(event)" ontouchcancel="touchFireEnd(event)"
-                            onmousedown="touchFire('yellow', event)" onmouseup="touchFireEnd(event)">ORANGE</button>
+                            onmousedown="touchFire('yellow', event)" onmouseup="touchFireEnd(event)">2 ORANGE</button>
                     <button class="touch-btn green small-label"
                             ontouchstart="touchDown('w', event)" ontouchend="touchUp('w', event)" ontouchcancel="touchUp('w', event)"
                             onmousedown="touchDown('w', event)" onmouseup="touchUp('w', event)" onmouseleave="touchUp('w', event)">JUMP</button>
@@ -221,6 +233,7 @@
 
             <div class="toolbar" id="user-editor-toolbar" style="display:none;">
                 <div class="tool-hint" id="tool-hint">TOOL: SELECT</div>
+                <details class="editor-help"><summary>EDITOR HELP</summary><p>Select a tool, then use the chamber canvas to place or draw. Use SELECT to inspect objects and ERASE to remove them. WIRE connects a button or trigger to a door or laser.</p><p>Use TEST to play the current chamber. SAVE keeps your pack in this browser. Export a copy from PACKS to keep a backup.</p></details>
                 <div class="tool-group">
                     <div class="group-title">DRAW</div>
                     <div class="tool-grid">
@@ -288,14 +301,14 @@
             </div>
 
             <div class="online-panel" id="online-panel">
-                <h3>ONLINE LEVELS</h3>
+                <h3>ONLINE PACKS</h3><p>Browse community chambers or import a pack using its ID.</p>
                 <p class="online-status" id="online-status">Checking login...</p>
                 <div class="online-actions">
-                    <button class="btn" onclick="onlineBrowse(0, false)">BROWSE</button>
-                    <button class="btn" onclick="onlineBrowse(0, true)">MY PACKS</button>
+                    <button class="btn selected" id="online-all" onclick="onlineBrowse(0, false)">ALL PACKS</button>
+                    <button class="btn" id="online-mine" onclick="onlineBrowse(0, true)">MY PACKS</button>
                     <button class="btn" onclick="onlineImportById()">IMPORT BY ID</button>
                 </div>
-                <p class="online-note">Published packs are shared with every Un-Reader user. Importing saves a local copy you can play.</p>
+                <div id="online-list" aria-live="polite"></div><p class="online-note">Published packs are shared with every Un-Reader user. Importing saves a local copy you can play.</p>
             </div>
 
             <div class="info" id="pc-controls" style="display:none;"></div>
@@ -323,7 +336,7 @@
 
 <script>
         // ============================================================
-        //  PORTAL: THE KINDLE VERSION
+        //  PERSONNEL TESTING / E-INK
         //  Local packs live in localStorage; published packs live in the
         //  "portal-2d" table on the Un-Reader server (/api/portal2d/*).
         //  Constraints: no ?.  ??  no flex gap  no animations
@@ -426,684 +439,7 @@
             var packs = [];
             var activePackId = 'builtin';
 
-            function makeBuiltinPack() {
-                return {
-                    id: 'builtin', name: 'Built-in Chambers',
-                    levels: [
-                        /* PORTAL2D_BUILTIN_LEVELS_START */
-{
-                    "name": "Chamber 01 - Hello, Portal",
-                    "start": {
-                              "x": 60,
-                              "y": 360
-                    },
-                    "exit": {
-                              "x": 540,
-                              "y": 340,
-                              "w": 40,
-                              "h": 40
-                    },
-                    "platforms": [
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 620,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 380,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 300,
-                                        "y": 140,
-                                        "w": 40,
-                                        "h": 240
-                              }
-                    ],
-                    "hazards": [],
-                    "button": null,
-                    "exitClosed": false,
-                    "cubeStart": null,
-                    "buttons": [],
-                    "triggers": [],
-                    "laserTriggers": [],
-                    "doors": [],
-                    "wires": [],
-                    "lasers": [],
-                    "portalGunUpgrades": [],
-                    "portalGunStage": 2
-          },
-          {
-                    "name": "Chamber 02 - Leap of Faith",
-                    "start": {
-                              "x": 40,
-                              "y": 240
-                    },
-                    "exit": {
-                              "x": 560,
-                              "y": 340,
-                              "w": 40,
-                              "h": 40
-                    },
-                    "platforms": [
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 620,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 260,
-                                        "w": 200,
-                                        "h": 140
-                              },
-                              {
-                                        "x": 460,
-                                        "y": 380,
-                                        "w": 160,
-                                        "h": 20
-                              }
-                    ],
-                    "hazards": [
-                              {
-                                        "x": 200,
-                                        "y": 360,
-                                        "w": 260,
-                                        "h": 40
-                              }
-                    ],
-                    "button": null,
-                    "exitClosed": false,
-                    "cubeStart": null
-          },
-          {
-                    "name": "Chamber 03 - Flingshot",
-                    "start": {
-                              "x": 60,
-                              "y": 180
-                    },
-                    "exit": {
-                              "x": 560,
-                              "y": 70,
-                              "w": 40,
-                              "h": 40
-                    },
-                    "platforms": [
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 620,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 380,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 20,
-                                        "y": 200,
-                                        "w": 140,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 440,
-                                        "y": 110,
-                                        "w": 180,
-                                        "h": 20
-                              }
-                    ],
-                    "hazards": [],
-                    "noPortal": [
-                              {
-                                        "x": 340,
-                                        "y": 0,
-                                        "w": 300,
-                                        "h": 24
-                              },
-                              {
-                                        "x": 612,
-                                        "y": 0,
-                                        "w": 28,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 436,
-                                        "y": 106,
-                                        "w": 188,
-                                        "h": 28
-                              }
-                    ],
-                    "button": null,
-                    "exitClosed": false,
-                    "cubeStart": null
-          },
-          {
-                    "name": "Chamber 04 - Faith Plate",
-                    "start": {
-                              "x": 40,
-                              "y": 360
-                    },
-                    "exit": {
-                              "x": 570,
-                              "y": 210,
-                              "w": 40,
-                              "h": 40
-                    },
-                    "platforms": [
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 620,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 380,
-                                        "w": 200,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 380,
-                                        "y": 250,
-                                        "w": 240,
-                                        "h": 150
-                              }
-                    ],
-                    "hazards": [
-                              {
-                                        "x": 200,
-                                        "y": 360,
-                                        "w": 180,
-                                        "h": 40
-                              }
-                    ],
-                    "noPortal": [
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 640,
-                                        "h": 24
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 24,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 612,
-                                        "y": 0,
-                                        "w": 28,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 372,
-                                        "w": 204,
-                                        "h": 32
-                              }
-                    ],
-                    "plates": [
-                              {
-                                        "x": 150,
-                                        "y": 374,
-                                        "w": 40,
-                                        "h": 6,
-                                        "vx": 4,
-                                        "vy": -14
-                              }
-                    ],
-                    "button": null,
-                    "exitClosed": false,
-                    "cubeStart": null
-          },
-          {
-                    "name": "Chamber 05 - Metal Detector",
-                    "start": {
-                              "x": 60,
-                              "y": 360
-                    },
-                    "exit": {
-                              "x": 560,
-                              "y": 340,
-                              "w": 40,
-                              "h": 40
-                    },
-                    "platforms": [
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 620,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 380,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 300,
-                                        "y": 200,
-                                        "w": 40,
-                                        "h": 180
-                              },
-                              {
-                                        "x": 350,
-                                        "y": 100,
-                                        "w": 170,
-                                        "h": 20
-                              }
-                    ],
-                    "hazards": [],
-                    "noPortal": [
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 640,
-                                        "h": 24
-                              }
-                    ],
-                    "button": null,
-                    "exitClosed": false,
-                    "cubeStart": null
-          },
-          {
-                    "name": "Chamber 06 - Cube Duty",
-                    "start": {
-                              "x": 50,
-                              "y": 360
-                    },
-                    "exit": {
-                              "x": 560,
-                              "y": 340,
-                              "w": 40,
-                              "h": 40
-                    },
-                    "platforms": [
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 620,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 380,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 300,
-                                        "y": 140,
-                                        "w": 40,
-                                        "h": 240
-                              }
-                    ],
-                    "hazards": [],
-                    "button": {
-                              "x": 400,
-                              "y": 360,
-                              "w": 40,
-                              "h": 20,
-                              "pressed": false
-                    },
-                    "exitClosed": true,
-                    "cubeStart": {
-                              "x": 100,
-                              "y": 360,
-                              "w": 20,
-                              "h": 20
-                    }
-          },
-          {
-                    "name": "Chamber 07 - Open Door",
-                    "start": {
-                              "x": 40,
-                              "y": 360
-                    },
-                    "exit": {
-                              "x": 570,
-                              "y": 210,
-                              "w": 40,
-                              "h": 40
-                    },
-                    "platforms": [
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 620,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 380,
-                                        "w": 200,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 380,
-                                        "y": 250,
-                                        "w": 240,
-                                        "h": 150
-                              }
-                    ],
-                    "hazards": [
-                              {
-                                        "x": 200,
-                                        "y": 360,
-                                        "w": 180,
-                                        "h": 40
-                              }
-                    ],
-                    "noPortal": [
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 640,
-                                        "h": 24
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 24,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 612,
-                                        "y": 0,
-                                        "w": 28,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 372,
-                                        "w": 204,
-                                        "h": 32
-                              },
-                              {
-                                        "x": 504,
-                                        "y": 242,
-                                        "w": 116,
-                                        "h": 16
-                              }
-                    ],
-                    "doors": [
-                              {
-                                        "x": 520,
-                                        "y": 20,
-                                        "w": 20,
-                                        "h": 230
-                              }
-                    ],
-                    "plates": [
-                              {
-                                        "x": 150,
-                                        "y": 374,
-                                        "w": 40,
-                                        "h": 6,
-                                        "vx": 4,
-                                        "vy": -14
-                              }
-                    ],
-                    "button": {
-                              "x": 430,
-                              "y": 230,
-                              "w": 40,
-                              "h": 20,
-                              "pressed": false
-                    },
-                    "exitClosed": false,
-                    "cubeStart": {
-                              "x": 100,
-                              "y": 360,
-                              "w": 20,
-                              "h": 20
-                    }
-          },
-          {
-                    "name": "Chamber 08 - Heavy Lifting",
-                    "start": {
-                              "x": 50,
-                              "y": 180
-                    },
-                    "exit": {
-                              "x": 470,
-                              "y": 340,
-                              "w": 40,
-                              "h": 40
-                    },
-                    "platforms": [
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 620,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 380,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 20,
-                                        "y": 200,
-                                        "w": 140,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 440,
-                                        "y": 130,
-                                        "w": 180,
-                                        "h": 20
-                              }
-                    ],
-                    "hazards": [],
-                    "noPortal": [
-                              {
-                                        "x": 340,
-                                        "y": 0,
-                                        "w": 300,
-                                        "h": 24
-                              },
-                              {
-                                        "x": 612,
-                                        "y": 0,
-                                        "w": 28,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 436,
-                                        "y": 126,
-                                        "w": 188,
-                                        "h": 28
-                              }
-                    ],
-                    "button": {
-                              "x": 560,
-                              "y": 110,
-                              "w": 40,
-                              "h": 20,
-                              "pressed": false
-                    },
-                    "exitClosed": true,
-                    "cubeStart": {
-                              "x": 110,
-                              "y": 180,
-                              "w": 20,
-                              "h": 20
-                    }
-          },
-          {
-                    "name": "Chamber 09 - Fizzler Gate",
-                    "start": {
-                              "x": 50,
-                              "y": 360
-                    },
-                    "exit": {
-                              "x": 560,
-                              "y": 340,
-                              "w": 40,
-                              "h": 40
-                    },
-                    "platforms": [
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 640,
-                                        "h": 20
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 620,
-                                        "y": 0,
-                                        "w": 20,
-                                        "h": 400
-                              },
-                              {
-                                        "x": 0,
-                                        "y": 380,
-                                        "w": 640,
-                                        "h": 20
-                              }
-                    ],
-                    "hazards": [],
-                    "grids": [
-                              {
-                                        "x": 300,
-                                        "y": 130,
-                                        "w": 12,
-                                        "h": 250
-                              }
-                    ],
-                    "button": {
-                              "x": 400,
-                              "y": 360,
-                              "w": 40,
-                              "h": 20,
-                              "pressed": false
-                    },
-                    "exitClosed": true,
-                    "cubeStart": {
-                              "x": 100,
-                              "y": 360,
-                              "w": 20,
-                              "h": 20
-                    }
-          }
-                        /* PORTAL2D_BUILTIN_LEVELS_END */
-                    ]
-                };
-            }
-
+            function makeBuiltinPack(){return {"id": "builtin", "name": "Aperture Science Personnel Testing Pack for E-Ink Devices", "levels": [{"name": "Test Chamber 00", "start": {"x": 60, "y": 300}, "exit": {"x": 580, "y": 340, "w": 40, "h": 40}, "platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}], "hazards": [], "buttons": [], "triggers": [], "laserTriggers": [], "doors": [], "wires": [], "lasers": [], "portalGunUpgrades": [], "portalGunStage": 0, "noPortal": [], "plates": [], "grids": [], "button": null, "exitClosed": false, "cubeStart": null, "cubes": [], "_ok": false, "fixedPortals": []}, {"name": "Test Chamber 01", "start": {"x": 60, "y": 300}, "exit": {"x": 580, "y": 340, "w": 40, "h": 40}, "platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}], "hazards": [], "buttons": [{"x": 380, "y": 360, "w": 40, "h": 20, "pressed": false}], "triggers": [], "laserTriggers": [], "doors": [{"x": 540, "y": 20, "w": 40, "h": 360, "logic": "all"}], "wires": [{"sourceType": "button", "sourceId": 0, "targetType": "door", "targetId": 0}], "lasers": [], "portalGunUpgrades": [], "portalGunStage": 0, "button": {"x": 380, "y": 360, "w": 40, "h": 20, "pressed": false}, "exitClosed": true, "cubeStart": {"x": 100, "y": 40, "w": 20, "h": 20}, "cubes": [{"x": 100, "y": 40, "w": 20, "h": 20}], "_ok": false, "fixedPortals": []}, {"name": "Test Chamber 02", "start": {"x": 40, "y": 140}, "exit": {"x": 580, "y": 40, "w": 40, "h": 40}, "platforms": [{"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 20, "y": 160, "w": 80, "h": 220}, {"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 100, "y": 340, "w": 520, "h": 40}, {"x": 200, "y": 300, "w": 40, "h": 40}, {"x": 200, "y": 20, "w": 40, "h": 240}, {"x": 520, "y": 80, "w": 100, "h": 260}, {"x": 340, "y": 320, "w": 40, "h": 20}], "hazards": [], "buttons": [], "triggers": [], "laserTriggers": [], "doors": [], "wires": [], "lasers": [], "portalGunUpgrades": [{"x": 360, "y": 280, "w": 20, "h": 20, "stage": 1, "collected": false}], "portalGunStage": 0, "button": null, "exitClosed": false, "cubeStart": null, "cubes": [], "_ok": false, "fixedPortals": [{"color": "orange", "x": 550, "y": 20, "normal": {"x": 0, "y": 1}}]}, {"name": "Test Chamber 03", "start": {"x": 60, "y": 260}, "exit": {"x": 560, "y": 60, "w": 40, "h": 40}, "platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 600, "y": 20, "w": 40, "h": 360}, {"x": 20, "y": 280, "w": 120, "h": 100}, {"x": 140, "y": 300, "w": 40, "h": 80}, {"x": 180, "y": 320, "w": 40, "h": 60}, {"x": 220, "y": 340, "w": 40, "h": 40}, {"x": 260, "y": 360, "w": 40, "h": 20}, {"x": 380, "y": 100, "w": 220, "h": 280}, {"x": 380, "y": 20, "w": 40, "h": 80}], "hazards": [], "buttons": [], "triggers": [], "laserTriggers": [], "doors": [], "wires": [], "lasers": [], "portalGunUpgrades": [], "portalGunStage": 1, "button": null, "exitClosed": false, "cubeStart": null, "cubes": [], "fixedPortals": [{"color": "orange", "x": 420, "y": 70, "normal": {"x": 1, "y": 0}}], "_ok": false}, {"name": "Test Chamber 04", "start": {"x": 300, "y": 360}, "exit": {"x": 300, "y": 20, "w": 40, "h": 40}, "platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 200, "y": 60, "w": 260, "h": 20}, {"x": 540, "y": 220, "w": 40, "h": 160}, {"x": 500, "y": 180, "w": 120, "h": 40}, {"x": 60, "y": 220, "w": 40, "h": 160}, {"x": 20, "y": 180, "w": 120, "h": 40}], "hazards": [], "buttons": [{"x": 200, "y": 360, "w": 40, "h": 20, "pressed": false}, {"x": 420, "y": 360, "w": 40, "h": 20, "pressed": false}], "triggers": [], "laserTriggers": [], "doors": [{"x": 440, "y": 20, "w": 20, "h": 40, "logic": "all"}, {"x": 200, "y": 20, "w": 20, "h": 40, "logic": "all"}], "wires": [{"sourceType": "button", "sourceId": 0, "targetType": "door", "targetId": 0}, {"sourceType": "button", "sourceId": 0, "targetType": "door", "targetId": 1}, {"sourceType": "button", "sourceId": 1, "targetType": "door", "targetId": 1}, {"sourceType": "button", "sourceId": 1, "targetType": "door", "targetId": 0}], "lasers": [], "portalGunUpgrades": [], "portalGunStage": 1, "button": {"x": 200, "y": 360, "w": 40, "h": 20, "pressed": false}, "exitClosed": true, "cubeStart": {"x": 80, "y": 160, "w": 20, "h": 20}, "cubes": [{"x": 80, "y": 160, "w": 20, "h": 20}, {"x": 540, "y": 160, "w": 20, "h": 20}], "fixedPortals": [{"color": "orange", "x": 20, "y": 150, "normal": {"x": 1, "y": 0}}], "_ok": false, "noPortal": [{"x": 20, "y": 0, "w": 180, "h": 20}, {"x": 460, "y": 0, "w": 160, "h": 20}]}, {"name": "Test Chamber 05", "start": {"x": 60, "y": 300}, "exit": {"x": 560, "y": 340, "w": 40, "h": 40}, "platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 240, "y": 140, "w": 140, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 600, "y": 20, "w": 40, "h": 360}, {"x": 560, "y": 300, "w": 40, "h": 40}], "hazards": [], "buttons": [], "triggers": [], "laserTriggers": [{"x": 20, "y": 40, "w": 40, "h": 60, "active": true, "triggerType": "laser"}], "doors": [{"x": 520, "y": 300, "w": 40, "h": 80, "logic": "all"}], "wires": [{"sourceType": "laserTrigger", "sourceId": 0, "targetType": "door", "targetId": 0}], "lasers": [{"x": 310, "y": 30, "angle": 1.5707963267948966, "enabled": true, "baseEnabled": true, "logic": "all"}], "portalGunUpgrades": [], "portalGunStage": 1, "button": null, "exitClosed": false, "cubeStart": null, "cubes": [], "fixedPortals": [{"color": "orange", "x": 310, "y": 140, "normal": {"x": 0, "y": -1}}], "_ok": false, "noPortal": [{"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 600, "y": 120, "w": 40, "h": 260}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 380, "w": 640, "h": 20}]}, {"name": "Test Chamber 06", "start": {"x": 40, "y": 180}, "exit": {"x": 580, "y": 160, "w": 40, "h": 40}, "platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 20, "y": 200, "w": 100, "h": 40}, {"x": 540, "y": 120, "w": 80, "h": 40}, {"x": 180, "y": 200, "w": 40, "h": 40}, {"x": 260, "y": 200, "w": 40, "h": 40}, {"x": 340, "y": 200, "w": 40, "h": 40}, {"x": 420, "y": 200, "w": 40, "h": 40}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 500, "y": 200, "w": 120, "h": 40}], "hazards": [{"x": 20, "y": 260, "w": 600, "h": 120}], "buttons": [], "triggers": [], "laserTriggers": [{"x": 20, "y": 40, "w": 40, "h": 40, "active": false, "triggerType": "laser"}], "doors": [{"x": 540, "y": 160, "w": 40, "h": 40, "logic": "all"}], "wires": [{"sourceType": "laserTrigger", "sourceId": 0, "targetType": "door", "targetId": 0}], "lasers": [{"x": 590, "y": 110, "angle": -1.5707963267948966, "enabled": true, "baseEnabled": true, "logic": "all"}], "portalGunUpgrades": [], "portalGunStage": 1, "button": null, "exitClosed": false, "cubeStart": null, "cubes": [], "fixedPortals": [{"color": "orange", "x": 590, "y": 20, "normal": {"x": 0, "y": 1}}], "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}], "hazards": [{"x": 220, "y": 340, "w": 240, "h": 40}], "buttons": [], "triggers": [], "laserTriggers": [], "doors": [], "wires": [], "lasers": [], "portalGunUpgrades": [{"x": 140, "y": 360, "w": 20, "h": 20, "stage": 2, "collected": false}], "noPortal": [], "plates": [], "grids": [], "cubes": [], "fixedPortals": [], "name": "Test Chamber 07 - Second Opinion", "start": {"x": 60, "y": 360}, "exit": {"x": 560, "y": 340, "w": 40, "h": 40}, "portalGunStage": 1, "button": null, "cubeStart": null, "exitClosed": false, "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 20, "y": 140, "w": 240, "h": 40}, {"x": 260, "y": 260, "w": 80, "h": 120}], "hazards": [], "buttons": [], "triggers": [], "laserTriggers": [], "doors": [], "wires": [], "lasers": [], "portalGunUpgrades": [], "noPortal": [{"x": 20, "y": 140, "w": 240, "h": 40}], "plates": [], "grids": [], "cubes": [], "fixedPortals": [], "name": "Test Chamber 08 - Upper Management", "start": {"x": 540, "y": 360}, "exit": {"x": 60, "y": 100, "w": 40, "h": 40}, "portalGunStage": 2, "button": null, "cubeStart": null, "exitClosed": false, "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}], "hazards": [{"x": 260, "y": 340, "w": 180, "h": 40}], "buttons": [{"x": 180, "y": 360, "w": 60, "h": 20, "pressed": false}], "triggers": [], "laserTriggers": [], "doors": [{"x": 100, "y": 20, "w": 20, "h": 360, "logic": "all"}], "wires": [{"sourceType": "button", "sourceId": 0, "targetType": "door", "targetId": 0}], "lasers": [], "portalGunUpgrades": [], "noPortal": [], "plates": [], "grids": [], "cubes": [{"x": 540, "y": 360, "w": 20, "h": 20}], "fixedPortals": [], "name": "Test Chamber 09 - Return Post", "start": {"x": 140, "y": 360}, "exit": {"x": 40, "y": 340, "w": 40, "h": 40}, "portalGunStage": 2, "button": {"x": 180, "y": 360, "w": 60, "h": 20, "pressed": false}, "cubeStart": {"x": 540, "y": 360, "w": 20, "h": 20}, "exitClosed": true, "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 500, "y": 160, "w": 120, "h": 220}], "hazards": [], "buttons": [{"x": 200, "y": 360, "w": 60, "h": 20, "pressed": false}], "triggers": [], "laserTriggers": [], "doors": [{"x": 300, "y": 20, "w": 20, "h": 360, "logic": "all"}], "wires": [{"sourceType": "button", "sourceId": 0, "targetType": "door", "targetId": 0}], "lasers": [], "portalGunUpgrades": [], "noPortal": [{"x": 500, "y": 160, "w": 120, "h": 220}], "plates": [], "grids": [{"x": 340, "y": 20, "w": 20, "h": 360}], "cubes": [{"x": 100, "y": 360, "w": 20, "h": 20}], "fixedPortals": [], "name": "Test Chamber 10 - Clean Break", "start": {"x": 60, "y": 360}, "exit": {"x": 560, "y": 120, "w": 40, "h": 40}, "portalGunStage": 2, "button": {"x": 200, "y": 360, "w": 60, "h": 20, "pressed": false}, "cubeStart": {"x": 100, "y": 360, "w": 20, "h": 20}, "exitClosed": true, "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 480, "y": 200, "w": 140, "h": 180}], "hazards": [{"x": 180, "y": 340, "w": 300, "h": 40}], "buttons": [], "triggers": [], "laserTriggers": [], "doors": [], "wires": [], "lasers": [], "portalGunUpgrades": [], "noPortal": [{"x": 480, "y": 200, "w": 140, "h": 180}, {"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}], "plates": [{"x": 100, "y": 360, "w": 60, "h": 20, "tx": 540, "ty": 200, "arc": 100, "vx": 6, "vy": -10}], "grids": [{"x": 300, "y": 20, "w": 20, "h": 360}], "cubes": [], "fixedPortals": [], "name": "Test Chamber 11 - Air Mail", "start": {"x": 60, "y": 360}, "exit": {"x": 560, "y": 160, "w": 40, "h": 40}, "portalGunStage": 2, "button": null, "cubeStart": null, "exitClosed": false, "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 20, "y": 140, "w": 180, "h": 20}, {"x": 440, "y": 220, "w": 180, "h": 160}], "hazards": [{"x": 200, "y": 340, "w": 240, "h": 40}], "buttons": [{"x": 100, "y": 120, "w": 60, "h": 20, "pressed": false}], "triggers": [], "laserTriggers": [], "doors": [], "wires": [], "lasers": [], "portalGunUpgrades": [], "noPortal": [{"x": 20, "y": 140, "w": 180, "h": 20}], "plates": [{"x": 120, "y": 360, "w": 60, "h": 20, "tx": 540, "ty": 220, "arc": 100, "vx": 6, "vy": -10}], "grids": [], "cubes": [{"x": 560, "y": 200, "w": 20, "h": 20}], "fixedPortals": [], "name": "Test Chamber 12 - Round Trip", "start": {"x": 60, "y": 360}, "exit": {"x": 40, "y": 100, "w": 40, "h": 40}, "portalGunStage": 2, "button": {"x": 100, "y": 120, "w": 60, "h": 20, "pressed": false}, "cubeStart": {"x": 560, "y": 200, "w": 20, "h": 20}, "exitClosed": true, "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 500, "y": 280, "w": 120, "h": 20}], "hazards": [], "buttons": [], "triggers": [], "laserTriggers": [{"x": 20, "y": 60, "w": 40, "h": 60, "active": false, "triggerType": "laser"}], "doors": [{"x": 500, "y": 300, "w": 20, "h": 80, "logic": "all"}], "wires": [{"sourceType": "laserTrigger", "sourceId": 0, "targetType": "door", "targetId": 0}], "lasers": [{"x": 260, "y": 190, "angle": -1.5707963267948966, "enabled": true, "baseEnabled": true, "logic": "all"}], "portalGunUpgrades": [], "noPortal": [{"x": 500, "y": 280, "w": 120, "h": 20}, {"x": 520, "y": 300, "w": 100, "h": 80}, {"x": 520, "y": 380, "w": 100, "h": 20}], "plates": [], "grids": [], "cubes": [], "fixedPortals": [], "name": "Test Chamber 13 - Light Reading", "start": {"x": 60, "y": 360}, "exit": {"x": 560, "y": 340, "w": 40, "h": 40}, "portalGunStage": 2, "button": null, "cubeStart": null, "exitClosed": false, "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 500, "y": 280, "w": 120, "h": 20}], "hazards": [], "buttons": [{"x": 360, "y": 360, "w": 60, "h": 20, "pressed": false}], "triggers": [], "laserTriggers": [{"x": 580, "y": 80, "w": 40, "h": 60, "active": false, "triggerType": "laser"}], "doors": [{"x": 500, "y": 300, "w": 20, "h": 80, "logic": "all"}], "wires": [{"sourceType": "laserTrigger", "sourceId": 0, "targetType": "door", "targetId": 0}, {"sourceType": "button", "sourceId": 0, "targetType": "door", "targetId": 0}, {"sourceType": "button", "sourceId": 0, "targetType": "laser", "targetId": 0}], "lasers": [{"x": 200, "y": 160, "angle": -1.5707963267948966, "enabled": true, "baseEnabled": true, "logic": "all"}], "portalGunUpgrades": [], "noPortal": [{"x": 500, "y": 280, "w": 120, "h": 20}, {"x": 520, "y": 300, "w": 100, "h": 80}, {"x": 520, "y": 380, "w": 100, "h": 20}], "plates": [], "grids": [], "cubes": [{"x": 120, "y": 360, "w": 20, "h": 20}], "fixedPortals": [], "name": "Test Chamber 14 - Power Supply", "start": {"x": 60, "y": 360}, "exit": {"x": 560, "y": 340, "w": 40, "h": 40}, "portalGunStage": 2, "button": {"x": 360, "y": 360, "w": 60, "h": 20, "pressed": false}, "cubeStart": {"x": 120, "y": 360, "w": 20, "h": 20}, "exitClosed": true, "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 220, "y": 120, "w": 200, "h": 40}, {"x": 20, "y": 220, "w": 140, "h": 160}, {"x": 480, "y": 220, "w": 140, "h": 160}], "hazards": [], "buttons": [{"x": 200, "y": 360, "w": 60, "h": 20, "pressed": false}, {"x": 380, "y": 360, "w": 60, "h": 20, "pressed": false}], "triggers": [], "laserTriggers": [], "doors": [{"x": 220, "y": 20, "w": 20, "h": 100, "logic": "all"}, {"x": 380, "y": 20, "w": 20, "h": 100, "logic": "all"}], "wires": [{"sourceType": "button", "sourceId": 0, "targetType": "door", "targetId": 0}, {"sourceType": "button", "sourceId": 1, "targetType": "door", "targetId": 0}, {"sourceType": "button", "sourceId": 0, "targetType": "door", "targetId": 1}, {"sourceType": "button", "sourceId": 1, "targetType": "door", "targetId": 1}], "lasers": [], "portalGunUpgrades": [], "noPortal": [{"x": 220, "y": 120, "w": 200, "h": 40}, {"x": 20, "y": 220, "w": 140, "h": 160}, {"x": 480, "y": 220, "w": 140, "h": 160}, {"x": 220, "y": 0, "w": 180, "h": 20}], "plates": [], "grids": [], "cubes": [{"x": 60, "y": 200, "w": 20, "h": 20}, {"x": 560, "y": 200, "w": 20, "h": 20}], "fixedPortals": [], "name": "Test Chamber 15 - Division of Labour", "start": {"x": 300, "y": 360}, "exit": {"x": 300, "y": 80, "w": 40, "h": 40}, "portalGunStage": 2, "button": {"x": 200, "y": 360, "w": 60, "h": 20, "pressed": false}, "cubeStart": {"x": 60, "y": 200, "w": 20, "h": 20}, "exitClosed": true, "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 500, "y": 280, "w": 120, "h": 20}], "hazards": [{"x": 180, "y": 340, "w": 180, "h": 40}], "buttons": [{"x": 420, "y": 360, "w": 60, "h": 20, "pressed": false}], "triggers": [], "laserTriggers": [], "doors": [{"x": 500, "y": 300, "w": 20, "h": 80, "logic": "all"}], "wires": [{"sourceType": "button", "sourceId": 0, "targetType": "door", "targetId": 0}], "lasers": [], "portalGunUpgrades": [], "noPortal": [{"x": 500, "y": 280, "w": 120, "h": 20}, {"x": 520, "y": 300, "w": 100, "h": 80}, {"x": 520, "y": 380, "w": 100, "h": 20}], "plates": [], "grids": [{"x": 480, "y": 20, "w": 20, "h": 360}], "cubes": [{"x": 100, "y": 360, "w": 20, "h": 20}], "fixedPortals": [], "name": "Test Chamber 16 - Forwarding Address", "start": {"x": 60, "y": 360}, "exit": {"x": 560, "y": 340, "w": 40, "h": 40}, "portalGunStage": 2, "button": {"x": 420, "y": 360, "w": 60, "h": 20, "pressed": false}, "cubeStart": {"x": 100, "y": 360, "w": 20, "h": 20}, "exitClosed": true, "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 460, "y": 260, "w": 160, "h": 120}, {"x": 540, "y": 120, "w": 80, "h": 20}], "hazards": [{"x": 380, "y": 340, "w": 80, "h": 40}], "buttons": [{"x": 140, "y": 360, "w": 60, "h": 20, "pressed": false}], "triggers": [], "laserTriggers": [], "doors": [{"x": 220, "y": 20, "w": 20, "h": 360, "logic": "all"}], "wires": [{"sourceType": "button", "sourceId": 0, "targetType": "door", "targetId": 0}], "lasers": [], "portalGunUpgrades": [], "noPortal": [{"x": 540, "y": 120, "w": 80, "h": 20}], "plates": [{"x": 300, "y": 360, "w": 60, "h": 20, "tx": 500, "ty": 260, "arc": 100, "vx": 6, "vy": -10}], "grids": [{"x": 260, "y": 20, "w": 20, "h": 360}, {"x": 400, "y": 20, "w": 20, "h": 360}], "cubes": [{"x": 80, "y": 360, "w": 20, "h": 20}], "fixedPortals": [], "name": "Test Chamber 17 - Connecting Flight", "start": {"x": 60, "y": 360}, "exit": {"x": 560, "y": 80, "w": 40, "h": 40}, "portalGunStage": 2, "button": {"x": 140, "y": 360, "w": 60, "h": 20, "pressed": false}, "cubeStart": {"x": 80, "y": 360, "w": 20, "h": 20}, "exitClosed": true, "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 20, "y": 180, "w": 380, "h": 20}, {"x": 20, "y": 80, "w": 120, "h": 20}], "hazards": [], "buttons": [], "triggers": [], "laserTriggers": [{"x": 580, "y": 100, "w": 40, "h": 60, "active": false, "triggerType": "laser"}], "doors": [{"x": 120, "y": 100, "w": 20, "h": 80, "logic": "all"}], "wires": [{"sourceType": "laserTrigger", "sourceId": 0, "targetType": "door", "targetId": 0}], "lasers": [{"x": 300, "y": 150, "angle": -1.5707963267948966, "enabled": true, "baseEnabled": true, "logic": "all"}], "portalGunUpgrades": [], "noPortal": [{"x": 20, "y": 180, "w": 380, "h": 20}, {"x": 20, "y": 80, "w": 120, "h": 20}, {"x": 20, "y": 100, "w": 100, "h": 80}], "plates": [], "grids": [], "cubes": [], "fixedPortals": [], "name": "Test Chamber 18 - High Voltage", "start": {"x": 540, "y": 360}, "exit": {"x": 40, "y": 140, "w": 40, "h": 40}, "portalGunStage": 2, "button": null, "cubeStart": null, "exitClosed": false, "_ok": false}, {"platforms": [{"x": 0, "y": 380, "w": 640, "h": 20}, {"x": 0, "y": 0, "w": 640, "h": 20}, {"x": 0, "y": 20, "w": 20, "h": 360}, {"x": 620, "y": 20, "w": 20, "h": 360}, {"x": 460, "y": 220, "w": 160, "h": 160}, {"x": 560, "y": 140, "w": 60, "h": 20}], "hazards": [{"x": 400, "y": 340, "w": 60, "h": 40}], "buttons": [{"x": 180, "y": 360, "w": 60, "h": 20, "pressed": false}], "triggers": [], "laserTriggers": [{"x": 440, "y": 40, "w": 40, "h": 60, "active": false, "triggerType": "laser"}], "doors": [{"x": 260, "y": 20, "w": 20, "h": 360, "logic": "all"}, {"x": 560, "y": 160, "w": 20, "h": 60, "logic": "all"}], "wires": [{"sourceType": "button", "sourceId": 0, "targetType": "door", "targetId": 0}, {"sourceType": "button", "sourceId": 0, "targetType": "door", "targetId": 1}, {"sourceType": "laserTrigger", "sourceId": 0, "targetType": "door", "targetId": 1}], "lasers": [{"x": 500, "y": 90, "angle": -1.5707963267948966, "enabled": true, "baseEnabled": true, "logic": "all"}], "portalGunUpgrades": [], "noPortal": [{"x": 460, "y": 220, "w": 160, "h": 160}, {"x": 560, "y": 140, "w": 60, "h": 20}, {"x": 560, "y": 160, "w": 60, "h": 60}], "plates": [{"x": 320, "y": 360, "w": 60, "h": 20, "tx": 480, "ty": 220, "arc": 80, "vx": 6, "vy": -10}], "grids": [{"x": 280, "y": 20, "w": 20, "h": 360}, {"x": 420, "y": 20, "w": 20, "h": 360}], "cubes": [{"x": 100, "y": 360, "w": 20, "h": 20}], "fixedPortals": [], "name": "Test Chamber 19 - Exit Interview", "start": {"x": 60, "y": 360}, "exit": {"x": 580, "y": 180, "w": 40, "h": 40}, "portalGunStage": 2, "button": {"x": 180, "y": 360, "w": 60, "h": 20, "pressed": false}, "cubeStart": {"x": 100, "y": 360, "w": 20, "h": 20}, "exitClosed": true, "_ok": false}]};}
             var levels = [];
             var player = { x: 80, y: 300, w: PLAYER_SIZE, h: PLAYER_SIZE, vx: 0, vy: 0, onGround: false, push: 0 };
             var aimBlocked = false;
@@ -1111,6 +447,19 @@
             var testMode = false;
             var advanceTimer = null;
             var bootDone = false;
+
+            function portalGoHome() {
+                try {
+                    if (window.top && window.top !== window) {
+                        window.top.location.assign('/index/index.html');
+                    } else {
+                        window.location.assign('/index/index.html');
+                    }
+                } catch (e) {
+                    window.location.href = '/index/index.html';
+                }
+            }
+            window.portalGoHome = portalGoHome;
             var sledgehammerMode = /(?:^|&)sledgehammer=1(?:&|$)/.test(window.location.search.substring(1));
 
             // ---------- Pack storage ----------
@@ -1508,14 +857,14 @@
                 pcControls.style.display = 'none';
 
                 if (mode === 'packs') {
-                    instructions.innerText = 'Create, copy, delete, import, publish, and edit your Portal: The Kindle Version level packs.';
+                    instructions.innerText = 'Create, copy, delete, import, publish, and edit your Personnel Testing / E-Ink level packs.';
                     toast('PACKS');
                     renderPackManager();
                 } else if (mode === 'online') {
                     onlinePanel.classList.add('active');
                     instructions.innerText = 'Browse, import, and edit published level packs.';
                     onlineRefreshStatus();
-                    toast('ONLINE LEVELS');
+                    onlineBrowse(0, false);
                 } else if (mode === 'edit') {
                     packBar.style.display = 'flex';
                     userToolbar.style.display = 'flex';
@@ -1550,6 +899,10 @@
                 if (demoRecording && index !== levelIndex) stopPortalDemoRecording();
                 if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; }
                 levelIndex = index;
+                var clue=document.getElementById('clue');
+                clue.hidden=true;
+                clue.textContent=["Walk to the lit exit.", "Grab the falling cube. Drop it on the switch and walk through.", "Jump through the slot, collect the upgrade and shoot the floor.", "Place blue on a step. Orange is already upstairs.", "Bring one cube down at a time. From the left shelf, aim at the ceiling above the exit.", "The beam enters orange. Look for a bare patch high on the right wall.", "Line up a shot across the receiver before jumping. Pause on each island.", "Collect the second firing mode. Aim along the floor beyond the pit.", "Look up from the far right. The ceiling above the ledge is visible.", "Keep your home portal. Move the far end under the cube carrier, then move the home end away from the door.", "Leave the weight behind before crossing the field.", "Walk onto the launch plate and let it steer.", "Take the flight out. Bring the cargo back through the ceiling.", "Catch the beam at the ceiling and send it across the room.", "Power the emitter with the cube. The receiver is on the right.", "Drop onto each shelf from above. For the last trip, aim just outside the central roof.", "Carry the cube across the pit. Leave it before the field.", "After landing, look up past the edge of the final shelf.", "Drop just past the upper floor\u2019s right edge and steer left. Then reuse both portals.", "Leave a cube on duty. After landing, route the overhead beam toward the field."][index] || '';
+                document.getElementById('clueBox').style.visibility=getActivePack().id==='builtin'?'visible':'hidden';
                 var lvl = levels[index];
                 ensureLevelMechanics(lvl);
                 purgeUselessUpgrades(lvl);
@@ -2493,10 +1846,12 @@
             var browseMine = false;
 
             function looksLikePack(d) {
-                if (!d || !d.levels || !d.levels.length) return false;
+                if (!d || !Array.isArray(d.levels) || !d.levels.length) return false;
                 for (var i = 0; i < d.levels.length; i++) {
                     var l = d.levels[i];
-                    if (!l || !l.start || !l.exit || !l.platforms || !l.hazards) return false;
+                    if (!l || !l.start || !l.exit) return false;
+                    if (l.platforms !== undefined && !Array.isArray(l.platforms)) return false;
+                    if (l.hazards !== undefined && !Array.isArray(l.hazards)) return false;
                 }
                 return true;
             }
@@ -2529,7 +1884,7 @@
             window.refreshViewer = function() {
                 if (!getToken()) {
                     viewer.name = null; viewer.isAdmin = false; applyDevUi(); statusText();
-                    if (sledgehammerMode) window.location.href = 'portal-2d.html';
+                    if (sledgehammerMode) window.location.href = '/portal/portal-2d.html';
                     return;
                 }
                 api('GET', '/api/portal2d/me', null, function(err, res) {
@@ -2538,7 +1893,7 @@
                     if (sledgehammerMode) {
                         if (!viewer.isAdmin) {
                             showModal('Sledgehammer Editor is restricted to administrators.', false);
-                            setTimeout(function() { window.location.href = 'portal-2d.html'; }, 1200);
+                            setTimeout(function() { window.location.href = '/portal/portal-2d.html'; }, 1200);
                             return;
                         }
                         document.getElementById('app-title').innerText = 'SLEDGEHAMMER EDITOR';
@@ -2588,12 +1943,22 @@
                 publishNew();
             };
 
+            var onlineRequest = 0;
             window.onlineBrowse = function(page, mine) {
                 browsePage = page > 0 ? page : 0;
                 browseMine = !!mine;
-                toast('LOADING...');
+                var request = ++onlineRequest;
+                var list = document.getElementById('online-list');
+                document.getElementById('online-all').className = 'btn' + (!browseMine ? ' selected' : '');
+                document.getElementById('online-mine').className = 'btn' + (browseMine ? ' selected' : '');
+                list.innerHTML = '<div class="list-item">Loading packs...</div>';
                 api('GET', '/api/portal2d/levels?index=' + browsePage + (browseMine ? '&mine=1' : ''), null, function(err, res) {
-                    if (err) { showModal('Could not load packs: ' + err.error, false); return; }
+                    if (request !== onlineRequest) return;
+                    if (err || !res || !Array.isArray(res.levels)) {
+                        var browseError = err && err.error ? escapeHtml(err.error) : 'Check your connection and sign-in.';
+                        list.innerHTML = '<div class="list-item">Could not load packs: ' + browseError + '</div><div class="list-item"><button class="btn" onclick="onlineBrowse(' + browsePage + ', ' + browseMine + ')">RETRY</button></div>';
+                        return;
+                    }
                     if (res.viewer) { viewer.name = res.viewer.username; viewer.isAdmin = !!res.viewer.isAdmin; applyDevUi(); }
                     var html = '';
                     if (!res.levels.length) {
@@ -2602,7 +1967,8 @@
                     for (var i = 0; i < res.levels.length; i++) {
                         var r = res.levels[i];
                         var id = parseInt(r.id, 10);
-                        html += '<div class="list-item"><b>' + escapeHtml(r.name) + '</b><br><img width="24" height="24" alt="' + (profilePictureDataUrl(r.image_data) ? 'Profile picture' : '') + '" style="vertical-align:middle;image-rendering:pixelated" src="' + (profilePictureDataUrl(r.image_data) || 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=') + '"> by @' + escapeHtml(r.username) + ' (#' + id + ')<br>' +
+                        var profileImageUrl = portalProfilePictureDataUrl(r.image_data);
+                        html += '<div class="list-item"><b>' + escapeHtml(r.name) + '</b><br><img width="24" height="24" alt="' + (profileImageUrl ? 'Profile picture' : '') + '" style="vertical-align:middle;image-rendering:pixelated" src="' + (profileImageUrl || 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=') + '"> by @' + escapeHtml(r.username) + ' (#' + id + ')<br>' +
                             '<button onclick="onlineImport(' + id + ')">IMPORT</button>';
                         if (r.canDelete) html += ' <button onclick="onlineDeleteMine(' + id + ')">DELETE</button>';
                         html += '</div>';
@@ -2611,7 +1977,7 @@
                     if (browsePage > 0) html += '<button onclick="onlineBrowse(' + (browsePage - 1) + ', ' + browseMine + ')">PREV</button>';
                     if (res.hasMore) html += '<button onclick="onlineBrowse(' + (browsePage + 1) + ', ' + browseMine + ')">NEXT</button>';
                     html += '</div>';
-                    showListModal((browseMine ? 'MY PACKS' : 'ONLINE PACKS') + ' - page ' + (browsePage + 1), html);
+                    list.innerHTML = '<div class="list-item"><b>' + (browseMine ? 'MY PACKS' : 'ALL PACKS') + ' · PAGE ' + (browsePage + 1) + '</b></div>' + html;
                 });
             };
 
@@ -2654,6 +2020,14 @@
                     if (!yes) { onlineBrowse(browsePage, browseMine); return; }
                     api('DELETE', '/api/portal2d/levels/' + id, null, function(err) {
                         if (err) { showModal('Delete failed: ' + err.error, false); return; }
+                        if (getActivePack().onlineId === id) {
+                            packs = packs.filter(function(p) { return p.onlineId !== id; });
+                            activePackId = 'builtin';
+                            levels = getActivePack().levels;
+                            savePacksToStorage();
+                            refreshPackSelect();
+                            loadLevel(0);
+                        }
                         toast('DELETED');
                         onlineBrowse(browsePage, browseMine);
                     });
@@ -2976,7 +2350,7 @@
                         advanceTimer = setTimeout(function() { advanceTimer = null; switchMode('edit'); toast('LEVEL TESTED OK'); }, 1000);
                     } else if (levelIndex < levels.length - 1) {
                         var nextIdx = levelIndex + 1;
-                        toast('CHAMBER ' + (levelIndex + 1) + ' CLEARED');
+                        toast(lvl.name + ' CLEARED');
                         advanceTimer = setTimeout(function() { advanceTimer = null; loadLevel(nextIdx); }, 1300);
                     } else {
                         showConfirm('PACK COMPLETE! Play it again from the start?', function(yes) { if (yes) loadLevel(0); });
@@ -3411,15 +2785,22 @@
             function drawPortal(portal, color) {
                 if (!portal) return;
                 ctx.save(); ctx.translate(portal.x, portal.y);
-                ctx.strokeStyle = color; ctx.lineWidth = 4;
+                ctx.strokeStyle = '#111'; ctx.lineWidth = 6;
+                if(color==='#ff7a00')ctx.setLineDash([11,6]);
                 ctx.beginPath(); ctx.arc(0, 0, PORTAL_RADIUS, 0, Math.PI * 2); ctx.stroke();
+                ctx.setLineDash([]);
                 ctx.fillStyle = color; ctx.globalAlpha = 0.3;
                 ctx.beginPath(); ctx.arc(0, 0, PORTAL_RADIUS - 4, 0, Math.PI * 2); ctx.fill();
                 ctx.globalAlpha = 1;
                 ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
                 ctx.beginPath(); ctx.moveTo(0, 0);
                 ctx.lineTo(portal.normal.x * (PORTAL_RADIUS + 8), portal.normal.y * (PORTAL_RADIUS + 8));
-                ctx.stroke(); ctx.restore();
+                ctx.stroke();
+                var dx=portal.normal.x*10, dy=portal.normal.y*10;
+                ctx.fillStyle='#fff';ctx.fillRect(dx-7,dy-9,14,18);
+                ctx.fillStyle='#000';ctx.font='bold 16px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+                ctx.fillText(color==='#0088ff'?'1':'2',dx,dy);
+                ctx.restore();
             }
 
             // ---------- UI helpers ----------
@@ -3429,6 +2810,13 @@
                 if (portalB) count++;
                 document.getElementById('portal-count').innerText = count + '/2';
             }
+            function portalProfilePictureDataUrl(imageData) {
+                if (!imageData) return '';
+                if (typeof imageData === 'string' && /^data:image\//i.test(imageData)) return imageData;
+                if (typeof imageData === 'string' && /^[A-Za-z0-9+/=]+$/.test(imageData)) return 'data:image/png;base64,' + imageData;
+                return '';
+            }
+
             function escapeHtml(s) {
                 if (!s) return '';
                 return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -3901,38 +3289,8 @@
             resetAim();
             bootDone = true;
             gameLoop();
-            if (getToken()) refreshViewer();
+            if (location.protocol === "https:") refreshViewer();
 
         })();
     </script>
-    <script src="/interlope/interlope.js"></script>
-    <script>
-        (function () {
-            function startDemo() {
-                var output = [
-                    'getting socket for s.interlope.pull...',
-                    'extracting data from terminal',
-                    'submitting envelope',
-                    'received',
-                    'request from archive submitted',
-                    'Message from server administrator:',
-                    'CONGRATULATIONS AND WELCOME',
-                    'PLEASE ENTER WITH CAUTION',
-                    'YOU ARE NOT WELCOME HERE'
-                ];
-                var index = 0;
-                function printNext() {
-                    console.log(output[index]);
-                    index++;
-                    if (index < output.length) setTimeout(printNext, 350);
-                    else window.dispatchEvent(new CustomEvent('interlope:generate'));
-                }
-                printNext();
-            }
-            window.addEventListener('interlope:pull', startDemo);
-            if (new URLSearchParams(window.location.search).get('interlope') === '1') startDemo();
-        })();
-    </script>
-
-</body>
-</html>
+    </body></html>

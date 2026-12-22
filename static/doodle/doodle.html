@@ -549,12 +549,16 @@ p { font-size: 12px; margin: 10px auto 2px; max-width: 480px; }
     if (state === 'over') box(['GAME OVER', why, 'Score ' + score() + (newBest ? '  NEW BEST!' : ''), scoreStatus, 'Tap to play again']);
   }
 
+  var lastDrawAt = 0;
   function loop(t) {
     if (state === 'play' && !leaderboardPaused) {
       var dt = Math.min((t - last) / 1000, 0.2) * SLOW, n = Math.ceil(dt / 0.034), k;
       last = t;
       for (k = 0; k < n && state === 'play'; k++) step(dt / n);
-      draw();
+      if (t - lastDrawAt >= 33) {
+        draw();
+        lastDrawAt = t;
+      }
     } else if (dirty) {
       draw(); dirty = false;
     }

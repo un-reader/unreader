@@ -5812,6 +5812,23 @@ function p2dLaser(o) {
     angle: p2dNum(o.angle, -6.283185, 6.283185),
     length: p2dInt(o.length, 1, 900),
     enabled: o.enabled !== false,
+    baseEnabled: o.baseEnabled !== false,
+    logic: p2dLogic(o.logic),
+  };
+}
+
+function p2dFixedPortal(o) {
+  if (!o || typeof o !== 'object' || !o.normal || typeof o.normal !== 'object')
+    throw new Error('Fixed portal is invalid.');
+  const color = String(o.color || '').toLowerCase() === 'orange' ? 'orange' : 'blue';
+  return {
+    color,
+    x: p2dInt(o.x, 0, P2D_CANVAS_W),
+    y: p2dInt(o.y, 0, P2D_CANVAS_H),
+    normal: {
+      x: p2dNum(o.normal.x, -1, 1),
+      y: p2dNum(o.normal.y, -1, 1),
+    },
   };
 }
 
@@ -5819,9 +5836,10 @@ function p2dWire(o) {
   if (!o || typeof o !== 'object') throw new Error('Wire is invalid.');
   const sourceType = String(o.sourceType || o.source_type || '').toLowerCase();
   const targetType = String(o.targetType || o.target_type || '').toLowerCase();
-  if (sourceType !== 'button' && sourceType !== 'trigger')
-    throw new Error('Wire source must be a button or trigger.');
-  if (targetType !== 'door') throw new Error('Wire target must be a door.');
+  if (sourceType !== 'button' && sourceType !== 'trigger' && sourceType !== 'laserTrigger')
+    throw new Error('Wire source must be a button, trigger, or laser trigger.');
+  if (targetType !== 'door' && targetType !== 'laser')
+    throw new Error('Wire target must be a door or laser.');
   return {
     sourceType,
     sourceId: p2dInt(
@@ -5880,8 +5898,22 @@ function p2dNormalizePack(input, fallbackName, maxLevels = P2D_MAX_LEVELS) {
       button: lvl.button ? { ...p2dRect(lvl.button), pressed: false } : null,
       triggers: p2dList(lvl.triggers, P2D_MAX_EXTRAS, 'triggers', (t) => ({
         ...p2dRect(t),
+        triggerType: 'touchPlayer',
         active: false,
       })),
+      laserTriggers: p2dList(lvl.laserTriggers, P2D_MAX_EXTRAS, 'laser triggers', (t) => ({
+        ...p2dRect(t),
+        triggerType: 'laser',
+        active: false,
+      })),
+      portalGunStage: p2dInt(lvl.portalGunStage, 0, 2),
+      portalGunUpgrades: p2dList(lvl.portalGunUpgrades, P2D_MAX_EXTRAS, 'portal gun upgrades', (u) => ({
+        ...p2dRect(u),
+        stage: p2dInt(u.stage, 1, 2),
+        collected: false,
+      })),
+      fixedPortals: p2dList(lvl.fixedPortals, P2D_MAX_EXTRAS, 'fixed portals', p2dFixedPortal),
+      cubes: p2dList(lvl.cubes, P2D_MAX_EXTRAS, 'cubes'),
       exitClosed: !!lvl.exitClosed,
       cubeStart: lvl.cubeStart ? p2dRect(lvl.cubeStart) : null,
       noPortal: p2dList(lvl.noPortal, P2D_MAX_EXTRAS, 'no-portal zones'),
@@ -5892,11 +5924,19 @@ function p2dNormalizePack(input, fallbackName, maxLevels = P2D_MAX_LEVELS) {
       wires: p2dList(lvl.wires, P2D_MAX_WIRES, 'wires', p2dWire),
       lasers: p2dList(lvl.lasers, P2D_MAX_EXTRAS, 'lasers', p2dLaser),
       grids: p2dList(lvl.grids, P2D_MAX_EXTRAS, 'grids'),
-      plates: p2dList(lvl.plates, P2D_MAX_EXTRAS, 'plates', (p) => ({
-        ...p2dRect(p),
-        vx: p2dNum(p.vx, -20, 20),
-        vy: p2dNum(p.vy, -25, 0),
-      })),
+      plates: p2dList(lvl.plates, P2D_MAX_EXTRAS, 'plates', (p) => {
+        const plate = {
+          ...p2dRect(p),
+          vx: p2dNum(p.vx, -20, 20),
+          vy: p2dNum(p.vy, -25, 0),
+        };
+        if (Number.isFinite(Number(p.tx)) && Number.isFinite(Number(p.ty))) {
+          plate.tx = p2dInt(p.tx, 0, P2D_CANVAS_W);
+          plate.ty = p2dInt(p.ty, 0, P2D_CANVAS_H);
+          plate.arc = p2dInt(p.arc, 1, 300);
+        }
+        return plate;
+      }),
     };
     if (!explicitWires && lvl.button && out.doors.length) {
       out.wires = out.doors.map((_, doorId) => ({
@@ -5907,15 +5947,19 @@ function p2dNormalizePack(input, fallbackName, maxLevels = P2D_MAX_LEVELS) {
       }));
     }
     for (const wire of out.wires) {
-      const sourceCount =
-        wire.sourceType === 'button' ? out.buttons.length : out.triggers.length;
+      const sourceCount = wire.sourceType === 'button'
+        ? out.buttons.length
+        : wire.sourceType === 'laserTrigger'
+          ? out.laserTriggers.length
+          : out.triggers.length;
       if (wire.sourceId >= sourceCount)
         throw new Error(
           `Wire ${wire.sourceType} source ${wire.sourceId + 1} does not exist.`,
         );
-      if (wire.targetId >= out.doors.length)
+      const targetCount = wire.targetType === 'laser' ? out.lasers.length : out.doors.length;
+      if (wire.targetId >= targetCount)
         throw new Error(
-          `Wire door target ${wire.targetId + 1} does not exist.`,
+          `Wire ${wire.targetType} target ${wire.targetId + 1} does not exist.`,
         );
     }
     if (out.platforms.length < 1)

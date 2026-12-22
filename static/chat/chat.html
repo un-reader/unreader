@@ -877,6 +877,8 @@
                 lastMessageContainer = null;
             }
             var messageAckSequence = 0;
+            var messageHtmlCache = Object.create(null);
+            var messageHtmlCacheCount = 0;
             var pendingSearchMessageId = null;
             var messageSearchRequest = null;
             var historyFailurePrompted = false;
@@ -1626,7 +1628,7 @@
                 return true;
             }
 
-            function appendMessage(data) {
+            function appendMessage(data, targetWrapper) {
                 // --- CLIENT-SIDE INTERCEPTION SPOOFING FLAG ---
                 var isSystemBotMessage = data.content && data.content.startsWith("\u200B[SYSTEM_BOT]\u200B");
                 if (isSystemBotMessage) {
@@ -1642,7 +1644,8 @@
                 // ----------------------------------------------
 
                 log("APPEND_MESSAGE payload details:", JSON.stringify(data));
-                var chatWrapper = document.getElementById("chat-scroll-wrapper");
+                var chatWrapper = targetWrapper || document.getElementById("chat-scroll-wrapper");
+                var batchAppend = !!targetWrapper;
                 var containerDiv = document.createElement("div");
                 containerDiv.className = "message-container";
                 var msgDiv = document.createElement("div");
@@ -1722,8 +1725,19 @@
                 if (data.is_deleted) {
                     txtBody.innerHTML = "<em>[MESSAGE PURGED]</em>";
                 } else {
-                    txtBody.innerHTML = censor(parseMarkup(data.content));
-                    renderTwemoji(txtBody);
+                    var messageHtmlKey = String(data.content || '');
+                    if (messageHtmlCache[messageHtmlKey] !== undefined) {
+                        txtBody.innerHTML = messageHtmlCache[messageHtmlKey];
+                    } else {
+                        txtBody.innerHTML = censor(parseMarkup(messageHtmlKey));
+                        renderTwemoji(txtBody);
+                        if (messageHtmlCacheCount >= 500) {
+                            messageHtmlCache = Object.create(null);
+                            messageHtmlCacheCount = 0;
+                        }
+                        messageHtmlCache[messageHtmlKey] = txtBody.innerHTML;
+                        messageHtmlCacheCount++;
+                    }
                     if (isMe && data.id !== -1) {
                         var selfDelBtn = document.createElement("button");
                         selfDelBtn.className = "user-delete-btn";
@@ -1756,7 +1770,7 @@
                     roleClass: data.role.class || '',
                     ok: !data.is_deleted && isFinite(msgTime),
                 };
-                chatWrapper.scrollTop = chatWrapper.scrollHeight;
+                if (!batchAppend) chatWrapper.scrollTop = chatWrapper.scrollHeight;
             }
 
             function setReplyTarget(data) {
@@ -2018,9 +2032,12 @@
                         var data = JSON.parse(xhr.responseText);
                         document.getElementById("page-display-index").textContent =
                             "PAGE: " + currentHistoryIndex;
+                        var historyFragment = document.createElement('div');
                         for (var i = 0; i < data.length; i++) {
-                            appendMessage(data[i]);
+                            appendMessage(data[i], historyFragment);
                         }
+                        wrapper.appendChild(historyFragment);
+                        wrapper.scrollTop = wrapper.scrollHeight;
                         if (pendingSearchMessageId !== null) {
                             var foundMessage = document.getElementById('msg-id-' + pendingSearchMessageId);
                             if (foundMessage) {

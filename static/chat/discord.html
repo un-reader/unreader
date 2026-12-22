@@ -684,6 +684,26 @@
       var messageAckWaiters = Object.create(null);
       var messageAckSequence = 0;
       var discordProfilePictures = Object.create(null);
+      var discordUpscaledProfilePictures = Object.create(null);
+
+      function upscaleDiscordProfilePicture(imageData, callback) {
+        var sourceUrl = profilePictureDataUrl(imageData);
+        if (!sourceUrl) { if (callback) callback(''); return; }
+        if (discordUpscaledProfilePictures[sourceUrl]) { if (callback) callback(discordUpscaledProfilePictures[sourceUrl]); return; }
+        var source = new Image();
+        source.onload = function () {
+          var canvas = document.createElement('canvas');
+          canvas.width = 1024;
+          canvas.height = 1024;
+          var context = canvas.getContext('2d');
+          context.imageSmoothingEnabled = false;
+          context.drawImage(source, 0, 0, 1024, 1024);
+          var url = canvas.toDataURL('image/png');
+          discordUpscaledProfilePictures[sourceUrl] = url;
+          if (callback) callback(url);
+        };
+        source.src = sourceUrl;
+      }
       // shortcut: suggestions cover users in the latest five messages and live chat; add guild search if broader lookup is needed.
       var knownDiscordUsers = Object.create(null);
       var userRoles = {
@@ -1018,6 +1038,12 @@
         var nameDisplay = "@" + effectiveUsername;
         var savedProfilePicture = profilePictureDataUrl(discordProfilePictures[effectiveUsername]);
         var profilePicture = createProfilePicture(discordProfilePictures[effectiveUsername] || null);
+        var initialUpscaledData = discordProfilePictures[effectiveUsername];
+        if (initialUpscaledData) {
+          upscaleDiscordProfilePicture(initialUpscaledData, function (upscaledUrl) {
+            if (upscaledUrl) profilePicture.src = upscaledUrl;
+          });
+        }
         if (data.avatar_url && !savedProfilePicture) profilePicture.src = data.avatar_url;
         meta.appendChild(profilePicture);
         if ((data.is_unreader_account || data.isMe) && !Object.prototype.hasOwnProperty.call(discordProfilePictures, effectiveUsername)) {
@@ -1031,7 +1057,12 @@
               var profile = JSON.parse(profileXhr.responseText);
               discordProfilePictures[effectiveUsername] = profile.image_data || null;
               var imageUrl = profilePictureDataUrl(discordProfilePictures[effectiveUsername]);
-              if (imageUrl) profilePicture.src = imageUrl;
+              if (imageUrl) {
+                profilePicture.src = imageUrl;
+                upscaleDiscordProfilePicture(discordProfilePictures[effectiveUsername], function (upscaledUrl) {
+                  if (upscaledUrl) profilePicture.src = upscaledUrl;
+                });
+              }
             } catch (error) { log('Discord profile picture lookup failed:', error); }
           };
           profileXhr.send();
