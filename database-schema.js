@@ -124,6 +124,34 @@ INSERT INTO site_launcher_sites (id, name, description, url, rpc_name, open_mode
   ('rekindle', 'ReKindle', 'Open ReKindle directly.', 'https://rekindle.ink/', 'ReKindle', 'direct', 0),
   ('readium', 'Readium', 'Readium in the launcher viewer.', 'https://readium.ink/', 'Readium!', 'iframe', 1)
 ON CONFLICT (id) DO NOTHING;
+CREATE TABLE IF NOT EXISTS casino_matches (
+  id SERIAL PRIMARY KEY,
+  game TEXT NOT NULL,
+  mode TEXT NOT NULL DEFAULT 'free',
+  status TEXT NOT NULL DEFAULT 'open',
+  creator TEXT NOT NULL,
+  bet_amount INTEGER NOT NULL DEFAULT 0 CHECK (bet_amount >= 0),
+  max_players INTEGER NOT NULL DEFAULT 2,
+  state_json TEXT NOT NULL DEFAULT '{}',
+  winner TEXT,
+  idempotency_key TEXT,
+  created_at BIGINT NOT NULL,
+  updated_at BIGINT NOT NULL,
+  settled_at BIGINT
+);
+CREATE INDEX IF NOT EXISTS casino_matches_status_idx ON casino_matches (status, id DESC);
+CREATE INDEX IF NOT EXISTS casino_matches_creator_idx ON casino_matches (creator, id DESC);
+CREATE TABLE IF NOT EXISTS casino_match_players (
+  match_id INTEGER NOT NULL REFERENCES casino_matches(id) ON DELETE CASCADE,
+  username TEXT NOT NULL,
+  seat INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'invited',
+  accepted_at BIGINT,
+  locked_amount INTEGER NOT NULL DEFAULT 0,
+  result_delta INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (match_id, username)
+);
+CREATE INDEX IF NOT EXISTS casino_match_players_user_idx ON casino_match_players (username, match_id DESC);
 CREATE TABLE IF NOT EXISTS ai_memory (
   id SERIAL PRIMARY KEY,
   subject TEXT NOT NULL DEFAULT '',

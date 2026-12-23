@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Slots - Un-Reader Casino</title>
+  <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+  <script src="/shared/common.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg-color,#f6f1e7);color:var(--text-color,#111);font-family:var(--body-font,"Courier New",Courier,monospace);min-height:100vh}
+    .wrap{max-width:900px;margin:0 auto;padding:14px}
+    .topbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;border-bottom:4px double var(--text-color,#111);padding-bottom:12px}
+    .brand{font-size:24px;font-weight:900;letter-spacing:3px}
+    .spacer{flex:1}
+    .btn,button.btn{display:inline-block;min-height:44px;padding:10px 16px;border:2px solid var(--text-color,#111);background:var(--bg-color,#f6f1e7);color:var(--text-color,#111);font:inherit;font-size:12px;font-weight:900;letter-spacing:1px;text-decoration:none;cursor:pointer}
+    .btn:hover,.btn:active{background:var(--text-color,#111);color:var(--bg-color,#f6f1e7)}
+    .wallet{border:2px solid var(--text-color,#111);padding:10px 14px;font-size:13px;font-weight:bold}
+    .layout{display:grid;grid-template-columns:1.4fr .9fr;gap:14px}
+    .panel{border:2px solid var(--text-color,#111);padding:16px;background:var(--bg-color,#f6f1e7)}
+    .panel h2{font-size:13px;letter-spacing:2px;margin-bottom:10px;border-bottom:1px solid var(--text-color,#111);padding-bottom:6px}
+    .machine{border:4px solid var(--text-color,#111);padding:16px;text-align:center;}
+    .machine-label{font-size:11px;letter-spacing:3px;margin-bottom:12px}
+    .reels{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}
+    .reel{border:3px solid var(--text-color,#111);min-height:120px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;letter-spacing:1px;padding:10px;background:var(--bg-color,#fff);word-break:break-word}
+    .result{min-height:54px;border:2px solid var(--text-color,#111);padding:12px;font-size:14px;font-weight:bold;line-height:1.5;margin-top:12px}
+    .result.win{background:var(--text-color,#111);color:var(--bg-color,#f6f1e7)}
+    label{display:block;font-size:11px;font-weight:900;letter-spacing:1px;margin:10px 0 4px}
+    input,select{width:100%;min-height:44px;padding:8px;border:2px solid var(--text-color,#111);background:var(--bg-color,#f6f1e7);color:var(--text-color,#111);font:inherit;font-size:14px}
+    .check{display:flex;gap:8px;align-items:flex-start;font-size:11px;line-height:1.5;margin-top:10px}
+    .check input{width:auto;min-height:auto;margin-top:2px}
+    .muted{font-size:11px;line-height:1.7;opacity:.85}
+    #status{font-size:12px;min-height:18px;margin-top:10px;white-space:pre-wrap}
+    .paytable{margin-top:10px;font-size:11px;line-height:1.8}
+    .spin-row{margin-top:14px}
+    .spin-row .btn{width:100%;font-size:16px;min-height:56px;letter-spacing:3px}
+    @media(max-width:760px){.layout{grid-template-columns:1fr}.reel{min-height:90px;font-size:18px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">SLOTS</div>
+      <div class="spacer"></div>
+      <div class="wallet" id="xpLine">XP: ...</div>
+      <a class="btn" href="/casino/casino.html">CASINO</a>
+    </div>
+    <div class="layout">
+      <div class="panel">
+        <h2>MACHINE</h2>
+        <div class="machine">
+          <div class="machine-label">SLOTS</div>
+          <div class="reels">
+            <div class="reel" id="r0">?</div>
+            <div class="reel" id="r1">?</div>
+            <div class="reel" id="r2">?</div>
+          </div>
+          <div class="muted">Match 3 symbols. Two cherries return your stake.</div>
+        </div>
+        <div class="result" id="result">Press SPIN to play.</div>
+        <div id="status" class="muted"></div>
+      </div>
+      <div class="panel">
+        <h2>BET</h2>
+        <label for="mode">MODE</label>
+        <select id="mode">
+          <option value="free">Free play (no XP)</option>
+          <option value="bet">Bet XP</option>
+        </select>
+        <label for="bet">STAKE (1-50 XP)</label>
+        <input id="bet" type="number" min="1" max="50" value="5" />
+        <label class="check"><input type="checkbox" id="confirmBet" /> <span>I confirm I want to stake this XP (bet mode only).</span></label>
+        <div class="spin-row"><button class="btn" id="spinBtn" type="button">SPIN</button></div>
+        <div class="paytable">
+          <b>PAYTABLE</b><br>
+          STAR STAR STAR = 15x<br>
+          7 7 7 = 10x<br>
+          DIAMOND x3 = 6x<br>
+          BAR x3 = 4x<br>
+          LEMON x3 = 3x<br>
+          CHERRY x3 = 2x<br>
+          2 CHERRIES = stake back
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    function token(){return localStorage.getItem('auth_token')||localStorage.getItem('token')||''}
+    async function api(path,opts){const res=await fetch(path,Object.assign({headers:{'Content-Type':'application/json','Authorization':'Bearer '+token()}},opts||{}));const data=await res.json().catch(()=>({}));if(!res.ok){if(res.status===401||res.status===403) throw new Error((data.error||'Auth failed')+' — go to /index/index.html and log in.');throw new Error(data.error||'Request failed');}return data;}
+    function setStatus(msg){document.getElementById('status').textContent=msg||''}
+    async function loadXp(){try{const d=await api('/api/xp/me');document.getElementById('xpLine').textContent=`XP ${d.balance} • UNLOCKED ${d.unlocked}`;}catch(e){document.getElementById('xpLine').textContent='XP: LOG IN';}}
+    function showReels(reels){['r0','r1','r2'].forEach((id,i)=>document.getElementById(id).textContent=String((reels&&reels[i])||'?').toUpperCase());}
+    document.getElementById('spinBtn').addEventListener('click', async () => {
+      setStatus('');
+      const mode=document.getElementById('mode').value;
+      const bet=Number(document.getElementById('bet').value||0);
+      if(mode==='bet'&&!document.getElementById('confirmBet').checked){setStatus('Check the confirm box to stake XP.');return;}
+      const btn=document.getElementById('spinBtn');
+      try{
+        btn.disabled=true; btn.textContent='SPINNING...';
+        showReels(['...','...','...']);
+        const d=await api('/api/casino/solo/start',{method:'POST',body:JSON.stringify({game:'slots',mode,bet_amount:bet})});
+        const m=d.match; const s=m.state||{};
+        showReels(s.reels||['?','?','?']);
+        const resEl=document.getElementById('result');
+        resEl.textContent=s.message||'Done.';
+        resEl.className='result ' + (s.outcome==='win'?'win':'');
+        await loadXp();
+      }catch(e){setStatus(e.message); showReels(['?','?','?']);}
+      finally{btn.disabled=false; btn.textContent='SPIN';}
+    });
+    loadXp();
+  </script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Half or Nothing - Un-Reader Casino</title>
+  <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+  <script src="/shared/common.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg-color,#f6f1e7);color:var(--text-color,#111);font-family:var(--body-font,"Courier New",Courier,monospace);min-height:100vh}
+    .wrap{max-width:980px;margin:0 auto;padding:14px}
+    .topbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;border-bottom:4px double var(--text-color,#111);padding-bottom:12px}
+    .brand{font-size:24px;font-weight:900;letter-spacing:3px}
+    .spacer{flex:1}
+    .btn,button.btn{display:inline-block;min-height:44px;padding:10px 16px;border:2px solid var(--text-color,#111);background:var(--bg-color,#f6f1e7);color:var(--text-color,#111);font:inherit;font-size:12px;font-weight:900;letter-spacing:1px;text-decoration:none;cursor:pointer}
+    .btn:hover,.btn:active{background:var(--text-color,#111);color:var(--bg-color,#f6f1e7)}
+    .wallet{border:2px solid var(--text-color,#111);padding:10px 14px;font-size:13px;font-weight:bold}
+    .layout{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}
+    .panel{border:2px solid var(--text-color,#111);padding:16px;background:var(--bg-color,#f6f1e7)}
+    .panel h2{font-size:13px;letter-spacing:2px;margin-bottom:10px;border-bottom:1px solid var(--text-color,#111);padding-bottom:6px}
+    .coin-wrap{border:4px solid var(--text-color,#111);padding:24px;text-align:center;}
+    .coin{width:160px;height:160px;border:4px solid var(--text-color,#111);border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:900;letter-spacing:2px;background:var(--bg-color,#fff)}
+    .result{min-height:54px;border:2px solid var(--text-color,#111);padding:12px;font-size:14px;font-weight:bold;line-height:1.5;margin-top:14px}
+    .result.win{background:var(--text-color,#111);color:var(--bg-color,#f6f1e7)}
+    label{display:block;font-size:11px;font-weight:900;letter-spacing:1px;margin:10px 0 4px}
+    input,select{width:100%;min-height:44px;padding:8px;border:2px solid var(--text-color,#111);background:var(--bg-color,#f6f1e7);color:var(--text-color,#111);font:inherit;font-size:14px}
+    .check{display:flex;gap:8px;align-items:flex-start;font-size:11px;line-height:1.5;margin-top:10px}
+    .check input{width:auto;min-height:auto;margin-top:2px}
+    .muted{font-size:11px;line-height:1.7;opacity:.85}
+    #status{font-size:12px;min-height:18px;margin-top:10px;white-space:pre-wrap}
+    .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .match-box{border:2px solid var(--text-color,#111);padding:12px;margin-top:12px;font-size:12px;line-height:1.7}
+    @media(max-width:760px){.layout{grid-template-columns:1fr}.coin{width:130px;height:130px;font-size:18px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">HALF OR NOTHING</div>
+      <div class="spacer"></div>
+      <div class="wallet" id="xpLine">XP: ...</div>
+      <a class="btn" href="/casino/casino.html">CASINO</a>
+    </div>
+    <div class="layout">
+      <div class="panel">
+        <h2>COIN</h2>
+        <div class="coin-wrap">
+          <div class="coin" id="coin">?</div>
+          <div class="muted" id="coinSub">Heads or tails.</div>
+        </div>
+        <div class="result" id="result">Ready.</div>
+        <div id="status" class="muted"></div>
+        <div id="matchPanel" class="match-box" style="display:none">
+          <div id="matchInfo"></div>
+          <div class="row" id="matchActions"></div>
+        </div>
+      </div>
+      <div>
+        <div class="panel" style="margin-bottom:14px">
+          <h2>SOLO</h2>
+          <label for="mode">MODE</label>
+          <select id="mode">
+            <option value="free">Free play (no XP)</option>
+            <option value="bet">Bet XP</option>
+          </select>
+          <label for="bet">STAKE (1-50 XP)</label>
+          <input id="bet" type="number" min="1" max="50" value="5" />
+          <label for="call">YOUR CALL</label>
+          <select id="call"><option value="heads">Heads</option><option value="tails">Tails</option></select>
+          <label class="check"><input type="checkbox" id="confirmBet" /> <span>I confirm I want to stake this XP (bet mode only).</span></label>
+          <div class="row"><button class="btn" id="flipBtn" type="button" style="width:100%;min-height:54px;font-size:15px">FLIP</button></div>
+        </div>
+        <div class="panel">
+          <h2>PVP CHALLENGE</h2>
+          <p class="muted">Pick a call and opponent. They have to accept before XP locks.</p>
+          <label for="opp">OPPONENT</label>
+          <input id="opp" type="text" placeholder="username" />
+          <label for="pvpBet">STAKE EACH (1-50 XP)</label>
+          <input id="pvpBet" type="number" min="1" max="50" value="5" />
+          <label for="pvpCall">YOUR CALL</label>
+          <select id="pvpCall"><option value="heads">Heads</option><option value="tails">Tails</option></select>
+          <label class="check"><input type="checkbox" id="confirmPvp" /> <span>I understand this is a real XP bet; XP locks only after opponent accepts.</span></label>
+          <div class="row"><button class="btn" id="challengeBtn" type="button" style="width:100%">CREATE CHALLENGE</button></div>
+          <div id="pvpResult" class="muted" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    function token(){return localStorage.getItem('auth_token')||localStorage.getItem('token')||''}
+    function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+    function me(){return (localStorage.getItem('username')||localStorage.getItem('user')||'').toLowerCase()}
+    async function api(path,opts){const res=await fetch(path,Object.assign({headers:{'Content-Type':'application/json','Authorization':'Bearer '+token()}},opts||{}));const data=await res.json().catch(()=>({}));if(!res.ok){if(res.status===401||res.status===403) throw new Error((data.error||'Auth failed')+' — go to /index/index.html and log in.');throw new Error(data.error||'Request failed');}return data;}
+    function setStatus(msg){document.getElementById('status').textContent=msg||''}
+    async function loadXp(){try{const d=await api('/api/xp/me');document.getElementById('xpLine').textContent=`XP ${d.balance} • UNLOCKED ${d.unlocked}`;}catch(e){document.getElementById('xpLine').textContent='XP: LOG IN';}}
+    function setResult(msg,win){const el=document.getElementById('result'); el.textContent=msg; el.className='result '+(win?'win':'');}
+
+    document.getElementById('flipBtn').addEventListener('click', async () => {
+      setStatus('');
+      const mode=document.getElementById('mode').value; const bet=Number(document.getElementById('bet').value||0);
+      if(mode==='bet'&&!document.getElementById('confirmBet').checked){setStatus('Check the confirm box to stake XP.');return;}
+      const btn=document.getElementById('flipBtn');
+      try{
+        btn.disabled=true; document.getElementById('coin').textContent='...';
+        const d=await api('/api/casino/solo/start',{method:'POST',body:JSON.stringify({game:'half_or_nothing',mode,bet_amount:bet,call:document.getElementById('call').value})});
+        const s=d.match.state||{};
+        document.getElementById('coin').textContent=String(s.flip||'?').toUpperCase();
+        setResult(s.message||'Done.', s.outcome==='win');
+        await loadXp();
+      }catch(e){setStatus(e.message);} finally{btn.disabled=false;}
+    });
+
+    document.getElementById('challengeBtn').addEventListener('click', async () => {
+      setStatus('');
+      if(!document.getElementById('confirmPvp').checked){setStatus('Check the confirm box to propose a PvP bet.');return;}
+      try{
+        const d=await api('/api/casino/pvp/create',{method:'POST',body:JSON.stringify({game:'half_or_nothing',bet_amount:Number(document.getElementById('pvpBet').value||0),opponent:document.getElementById('opp').value.trim(),call:document.getElementById('pvpCall').value})});
+        document.getElementById('pvpResult').textContent=`Challenge #${d.match.id} created. Waiting for opponent to accept.`;
+        showMatch(d.match); await loadXp();
+      }catch(e){setStatus(e.message);}
+    });
+
+    function showMatch(m){
+      const panel=document.getElementById('matchPanel'); panel.style.display='block';
+      const players=(m.players||[]).map(p=>`${esc(p.username)} (${esc(p.status)})`).join(', ');
+      document.getElementById('matchInfo').innerHTML=`<b>Match #${m.id}</b> — ${esc(m.status)} — ${m.bet_amount} XP each<br>Players: ${players}<br>Creator call: ${esc((m.state&&m.state.creatorCall)||'?')}<br>${esc((m.state&&m.state.message)||'')}`;
+      const actions=document.getElementById('matchActions'); actions.innerHTML='';
+      const my=me();
+      const invited=(m.players||[]).find(p=>p.username.toLowerCase()===my && p.status==='invited');
+      const isCreator=(m.creator||'').toLowerCase()===my;
+      if(invited && m.status==='pending_accept'){
+        const b=document.createElement('button'); b.className='btn'; b.textContent='ACCEPT BET (agree & lock XP)';
+        b.onclick=async()=>{try{const d=await api('/api/casino/pvp/accept',{method:'POST',body:JSON.stringify({match_id:m.id})}); showMatch(d.match); if(d.match.state&&d.match.state.flip){document.getElementById('coin').textContent=String(d.match.state.flip).toUpperCase(); setResult(d.match.state.message||'Done.', d.match.state.winner && d.match.state.winner.toLowerCase()===my);} await loadXp();}catch(e){setStatus(e.message);}};
+        actions.appendChild(b);
+      }
+      if((isCreator||invited) && (m.status==='pending_accept'||m.status==='open')){
+        const b2=document.createElement('button'); b2.className='btn'; b2.textContent='DECLINE / CANCEL';
+        b2.onclick=async()=>{try{const d=await api('/api/casino/pvp/decline',{method:'POST',body:JSON.stringify({match_id:m.id})}); showMatch(d.match); await loadXp();}catch(e){setStatus(e.message);}};
+        actions.appendChild(b2);
+      }
+      if(m.state && m.state.flip){ document.getElementById('coin').textContent=String(m.state.flip).toUpperCase(); setResult(m.state.message||'Done.', m.state.winner && m.state.winner.toLowerCase()===my); }
+    }
+
+    async function loadMatchFromQuery(){ const id=new URLSearchParams(location.search).get('match'); if(!id) return; try{ const d=await api('/api/casino/match/'+encodeURIComponent(id)); showMatch(d.match);}catch(e){setStatus(e.message);} }
+    loadXp(); loadMatchFromQuery();
+  </script>
+</body>
+</html>

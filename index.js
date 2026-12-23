@@ -1,5 +1,5 @@
 import express from 'express';
-import { randomUUID, randomBytes, createHash } from 'node:crypto';
+import { randomUUID, randomBytes, createHash, randomInt } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import bcrypt from 'bcryptjs';
 import { createDatabase, coordinatorAuthorized } from './database.js';
@@ -1035,6 +1035,800 @@ async function awardXpForKarmaTotal(username, total) {
   } catch (err) {
     log('Karma XP award failed:', err.message);
   }
+}
+
+// ── Casino (XP betting games) ───────────────────────────────────────────────
+const CASINO_GAMES = new Set(['blackjack', 'slots', 'roulette', 'half_or_nothing', 'holdem']);
+const CASINO_BET_MIN = 1;
+const CASINO_BET_MAX = 50;
+const CASINO_DAILY_WAGER_CAP = 200;
+const CASINO_DAILY_NET_WIN_CAP = 200; // solo house games net win cap per day
+const CASINO_PENDING_TTL_MS = 5 * 60 * 1000;
+const CASINO_TURN_TTL_MS = 2 * 60 * 1000;
+
+function casinoProblem(message) {
+  const error = new Error(message);
+  error.expose = true;
+  error.status = 400;
+  return error;
+}
+
+function casinoNow() { return Date.now(); }
+
+function casinoShuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randomInt(0, i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function casinoCardDeck() {
+  const suits = ['S', 'H', 'D', 'C'];
+  const ranks = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+  const deck = [];
+  for (const s of suits) for (const r of ranks) deck.push(r + s);
+  return casinoShuffle(deck);
+}
+
+function casinoCardValue(rank) {
+  if (rank === 'A') return 11;
+  if (['K', 'Q', 'J'].includes(rank)) return 10;
+  return Number(rank);
+}
+
+function casinoRank(card) { return card.slice(0, -1); }
+function casinoSuit(card) { return card.slice(-1); }
+
+function casinoHandTotal(cards) {
+  let total = 0;
+  let aces = 0;
+  for (const c of cards) {
+    const r = casinoRank(c);
+    total += casinoCardValue(r);
+    if (r === 'A') aces++;
+  }
+  while (total > 21 && aces > 0) { total -= 10; aces--; }
+  return total;
+}
+
+function casinoIsBlackjack(cards) {
+  return cards.length === 2 && casinoHandTotal(cards) === 21;
+}
+
+function safeJsonParse(str, fallback) {
+  try { return JSON.parse(str); } catch { return fallback; }
+}
+
+function casinoPublicMatch(row, players, viewer) {
+  const state = safeJsonParse(row.state_json, {});
+  const pubState = casinoPublicState(row.game, state, viewer);
+  return {
+    id: row.id,
+    game: row.game,
+    mode: row.mode,
+    status: row.status,
+    creator: row.creator,
+    bet_amount: Number(row.bet_amount),
+    max_players: Number(row.max_players),
+    winner: row.winner || null,
+    created_at: Number(row.created_at),
+    updated_at: Number(row.updated_at),
+    settled_at: row.settled_at ? Number(row.settled_at) : null,
+    players: (players || []).map((p) => ({
+      username: p.username,
+      seat: Number(p.seat),
+      status: p.status,
+      accepted_at: p.accepted_at ? Number(p.accepted_at) : null,
+      locked_amount: Number(p.locked_amount || 0),
+      result_delta: Number(p.result_delta || 0),
+    })),
+    state: pubState,
+  };
+}
+
+function casinoPublicState(game, state, viewer) {
+  if (!state || typeof state !== 'object') return {};
+  if (game === 'blackjack') {
+    const hideDealerHole = state.phase === 'player' && Array.isArray(state.dealerCards) && state.dealerCards.length > 1;
+    return {
+      phase: state.phase,
+      playerCards: state.playerCards || [],
+      dealerCards: hideDealerHole ? [state.dealerCards[0], '??'] : (state.dealerCards || []),
+      playerTotal: casinoHandTotal(state.playerCards || []),
+      dealerTotal: hideDealerHole ? null : casinoHandTotal(state.dealerCards || []),
+      result: state.result || null,
+      payout: state.payout || 0,
+      message: state.message || '',
+      canDouble: !!state.canDouble,
+    };
+  }
+  if (game === 'slots') {
+    return {
+      reels: state.reels || ['?', '?', '?'],
+      result: state.result || null,
+      payout: state.payout || 0,
+      message: state.message || '',
+    };
+  }
+  if (game === 'roulette') {
+    return {
+      betType: state.betType || null,
+      betValue: state.betValue ?? null,
+      spin: state.spin ?? null,
+      color: state.color || null,
+      result: state.result || null,
+      payout: state.payout || 0,
+      message: state.message || '',
+    };
+  }
+  if (game === 'half_or_nothing') {
+    return {
+      creatorCall: state.creatorCall || null,
+      flip: state.flip || null,
+      result: state.result || null,
+      payout: state.payout || 0,
+      message: state.message || '',
+    };
+  }
+  if (game === 'holdem') {
+    const players = (state.players || []).map((p) => {
+      const show = !!state.showdown || p.username === viewer;
+      return {
+        username: p.username,
+        seat: p.seat,
+        folded: !!p.folded,
+        allIn: !!p.allIn,
+        committed: Number(p.committed || 0),
+        hole: show ? (p.hole || []) : (p.hole ? ['??', '??'] : []),
+      };
+    });
+    return {
+      phase: state.phase,
+      community: state.community || [],
+      pot: Number(state.pot || 0),
+      currentBet: Number(state.currentBet || 0),
+      turnUser: state.turnUser || null,
+      dealerSeat: state.dealerSeat || 0,
+      players,
+      result: state.result || null,
+      winners: state.winners || [],
+      message: state.message || '',
+      handRank: state.handRank || null,
+    };
+  }
+  return state;
+}
+
+async function casinoGetMatch(matchId, client = db) {
+  const r = await client.query('SELECT * FROM casino_matches WHERE id = $1;', [matchId]);
+  return r.rows[0] || null;
+}
+
+async function casinoGetPlayers(matchId, client = db) {
+  const r = await client.query('SELECT * FROM casino_match_players WHERE match_id = $1 ORDER BY seat ASC, username ASC;', [matchId]);
+  return r.rows;
+}
+
+async function casinoLoadMatch(matchId, client = db) {
+  const match = await casinoGetMatch(matchId, client);
+  if (!match) return null;
+  const players = await casinoGetPlayers(matchId, client);
+  return { match, players };
+}
+
+function casinoAssertGame(game) {
+  if (!CASINO_GAMES.has(game)) throw casinoProblem('Unknown casino game.');
+}
+
+function casinoAssertBetAmount(amount, mode) {
+  const n = Number(amount);
+  if (mode === 'free') return 0;
+  if (!Number.isSafeInteger(n) || n < CASINO_BET_MIN || n > CASINO_BET_MAX) {
+    throw casinoProblem(`Bet must be between ${CASINO_BET_MIN} and ${CASINO_BET_MAX} XP.`);
+  }
+  return n;
+}
+
+async function casinoDailyTotals(username, now = Date.now()) {
+  const dayStart = xpDayStart(now);
+  const r = await db.query(
+    `SELECT
+      COALESCE(SUM(CASE WHEN kind = 'casino_bet_lock' THEN -delta ELSE 0 END), 0)::int AS wagered,
+      COALESCE(SUM(CASE WHEN kind IN ('casino_win','casino_bet_lock','casino_refund','casino_push','casino_loss') THEN delta ELSE 0 END), 0)::int AS net
+     FROM xp_ledger
+     WHERE username = $1 AND created_at >= $2 AND kind LIKE 'casino_%';`,
+    [username, dayStart],
+  );
+  return { wagered: Number(r.rows[0]?.wagered || 0), net: Number(r.rows[0]?.net || 0) };
+}
+
+async function casinoCheckWagerLimits(username, amount, mode, game) {
+  if (mode !== 'bet') return;
+  const totals = await casinoDailyTotals(username);
+  if (totals.wagered + amount > CASINO_DAILY_WAGER_CAP) {
+    throw casinoProblem(`Daily casino wager limit is ${CASINO_DAILY_WAGER_CAP} XP. You have ${Math.max(0, CASINO_DAILY_WAGER_CAP - totals.wagered)} XP left today.`);
+  }
+  // Solo house games: cap net winnings to keep "hard to win big amounts" real.
+  const soloHouse = (game === 'slots' || game === 'roulette' || (game === 'blackjack') || (game === 'half_or_nothing'));
+  // net cap checked at settle time too; here just a soft guard.
+  if (soloHouse && totals.net >= CASINO_DAILY_NET_WIN_CAP) {
+    throw casinoProblem(`You have hit today's casino win cap (${CASINO_DAILY_NET_WIN_CAP} XP net). Try again tomorrow or play free.`);
+  }
+}
+
+async function casinoLockStake(client, username, amount, matchId, note, { allowStarter = false } = {}) {
+  if (amount <= 0) return { balance: null, locked: 0 };
+  const now = Date.now();
+  const idem = `casino:${matchId}:lock:${username}`;
+  const existing = await client.query(
+    'SELECT id FROM xp_ledger WHERE username = $1 AND idempotency_key = $2;',
+    [username, idem],
+  );
+  if (existing.rowCount) return { already: true, locked: amount };
+
+  const walletRow = await client.query(
+    'SELECT username, balance, starter_locked FROM xp_wallets WHERE username = $1 FOR UPDATE;',
+    [username],
+  );
+  const w = walletRow.rows[0];
+  if (!w) throw casinoProblem('Wallet not found.');
+  const unlocked = Math.max(0, Number(w.balance) - Number(w.starter_locked));
+  const starterAvail = allowStarter ? Math.min(Number(w.starter_locked), Number(w.balance)) : 0;
+  const available = allowStarter ? Number(w.balance) : unlocked;
+  if (amount > available) {
+    throw casinoProblem(`You need ${amount} XP to bet. You have ${available} XP available${allowStarter ? '' : ' (starter XP stays locked for PvP bets)'}.`);
+  }
+  // If allowing starter (solo only), consume unlocked first then shrink starter bucket.
+  let starterSpend = 0;
+  if (allowStarter) {
+    starterSpend = Math.max(0, Math.min(Number(w.starter_locked), amount - unlocked));
+  }
+  const updated = await client.query(
+    'UPDATE xp_wallets SET balance = balance - $2, starter_locked = starter_locked - $3, updated_at = $4 WHERE username = $1 RETURNING balance;',
+    [username, amount, starterSpend, now],
+  );
+  await client.query(
+    `INSERT INTO xp_ledger (username, delta, kind, note, idempotency_key, created_at)
+     VALUES ($1, $2, 'casino_bet_lock', $3, $4, $5)
+     ON CONFLICT DO NOTHING;`,
+    [username, -amount, note || `Casino bet lock (match #${matchId})`, idem, now],
+  );
+  await client.query(
+    'UPDATE casino_match_players SET locked_amount = $3 WHERE match_id = $1 AND username = $2;',
+    [matchId, username, amount],
+  );
+  return { balance: Number(updated.rows[0].balance), locked: amount, starterSpend };
+}
+
+async function casinoCredit(client, username, amount, kind, matchId, note) {
+  if (amount <= 0) return { balance: null, credited: 0 };
+  const now = Date.now();
+  const idem = `casino:${matchId}:${kind}:${username}`;
+  const existing = await client.query(
+    'SELECT id FROM xp_ledger WHERE username = $1 AND idempotency_key = $2;',
+    [username, idem],
+  );
+  if (existing.rowCount) return { already: true, credited: 0 };
+  const updated = await client.query(
+    'UPDATE xp_wallets SET balance = balance + $2, updated_at = $3 WHERE username = $1 RETURNING balance;',
+    [username, amount, now],
+  );
+  if (!updated.rowCount) {
+    // Should not happen (wallet locked earlier). Leave ledger insert as record; balance update missed.
+  }
+  await client.query(
+    `INSERT INTO xp_ledger (username, delta, kind, note, idempotency_key, created_at)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     ON CONFLICT DO NOTHING;`,
+    [username, amount, kind, note || `Casino ${kind} (match #${matchId})`, idem, now],
+  );
+  return { balance: Number(updated.rows[0]?.balance || 0), credited: amount };
+}
+
+async function casinoSettlePvp({ matchId, winnerUsername, payoutsByUser, state, note }) {
+  // payoutsByUser: { username: totalReturned } (sum must equal total locked)
+  return withDbTransaction(async (client) => {
+    const locked = await client.query('SELECT * FROM casino_matches WHERE id = $1 FOR UPDATE;', [matchId]);
+    const match = locked.rows[0];
+    if (!match) throw casinoProblem('Match not found.');
+    if (match.status === 'settled' || match.status === 'refunded') return { already: true, match };
+    const players = await casinoGetPlayers(matchId, client);
+    const now = Date.now();
+    const totalLocked = players.reduce((s, p) => s + Number(p.locked_amount || 0), 0);
+    const totalPayout = Object.values(payoutsByUser || {}).reduce((s, n) => s + Number(n || 0), 0);
+    if (totalPayout !== totalLocked) throw casinoProblem('Payout mismatch (must be zero-sum).');
+    for (const p of players) {
+      const payout = Number((payoutsByUser || {})[p.username] || 0);
+      const lockedAmt = Number(p.locked_amount || 0);
+      if (payout > 0) {
+        const kind = payout === lockedAmt ? 'casino_push' : 'casino_win';
+        await casinoCredit(client, p.username, payout, kind, matchId, note || `Casino ${kind} (match #${matchId})`);
+      }
+      const delta = payout - lockedAmt;
+      await client.query('UPDATE casino_match_players SET result_delta = $3, status = $4 WHERE match_id = $1 AND username = $2;',
+        [matchId, p.username, delta, 'done']);
+    }
+    const finalState = { ...(safeJsonParse(match.state_json, {})), ...(state || {}) };
+    await client.query(
+      "UPDATE casino_matches SET status = 'settled', winner = $2, state_json = $3, updated_at = $4, settled_at = $4 WHERE id = $1;",
+      [matchId, winnerUsername || null, JSON.stringify(finalState), now],
+    );
+    const refreshed = await casinoLoadMatch(matchId, client);
+    return { settled: true, match: refreshed.match, players: refreshed.players };
+  });
+}
+
+// ── Casino game engines ─────────────────────────────────────────────────────
+function casinoPlaySlots(betAmount) {
+  const symbols = [
+    { s: 'cherry', w: 30, icon: 'CHERRY' },
+    { s: 'lemon',  w: 24, icon: 'LEMON' },
+    { s: 'bar',    w: 20, icon: 'BAR' },
+    { s: 'diamond',w: 14, icon: 'DIAMOND' },
+    { s: 'seven',  w: 9,  icon: '7' },
+    { s: 'star',   w: 3,  icon: 'STAR' },
+  ];
+  const totalW = symbols.reduce((a, b) => a + b.w, 0);
+  function pick() {
+    let r = randomInt(0, totalW);
+    for (const sym of symbols) { r -= sym.w; if (r < 0) return sym.s; }
+    return symbols[0].s;
+  }
+  const reels = [pick(), pick(), pick()];
+  const [a, b, c] = reels;
+  let mult = 0;
+  if (a === b && b === c) {
+    if (a === 'star') mult = 15;
+    else if (a === 'seven') mult = 10;
+    else if (a === 'diamond') mult = 6;
+    else if (a === 'bar') mult = 4;
+    else if (a === 'lemon') mult = 3;
+    else if (a === 'cherry') mult = 2;
+  } else if ([a, b, c].filter((x) => x === 'cherry').length === 2) {
+    mult = 1; // return stake
+  }
+  const payout = betAmount * mult;
+  const outcome = mult === 0 ? 'lose' : mult === 1 ? 'push' : 'win';
+  const message = mult === 0
+    ? 'No match. Better luck next time.'
+    : mult === 1
+      ? 'Two cherries - stake returned.'
+      : `Three ${a.toUpperCase()}! You won ${payout} XP.`;
+  return { reels, mult, payout, outcome, message };
+}
+
+function casinoRouletteColor(n) {
+  if (n === 0) return 'green';
+  const reds = new Set([1,3,5,7,9,12,14,16,18,19,21,23,25,27,30,32,34,36]);
+  return reds.has(n) ? 'red' : 'black';
+}
+
+function casinoPlayRoulette(betAmount, betType, betValue) {
+  const spin = randomInt(0, 37); // 0-36 European
+  const color = casinoRouletteColor(spin);
+  let win = false;
+  let mult = 0;
+  if (betType === 'straight') {
+    const n = Number(betValue);
+    if (!Number.isInteger(n) || n < 0 || n > 36) throw casinoProblem('Pick a number 0-36.');
+    win = spin === n;
+    mult = 36; // total return (35:1 + stake)
+  } else if (betType === 'red' || betType === 'black') {
+    win = color === betType; mult = 2;
+  } else if (betType === 'even' || betType === 'odd') {
+    win = spin !== 0 && ((spin % 2 === 0) ? 'even' : 'odd') === betType; mult = 2;
+  } else if (betType === 'low' || betType === 'high') {
+    win = spin !== 0 && (betType === 'low' ? (spin >= 1 && spin <= 18) : (spin >= 19 && spin <= 36)); mult = 2;
+  } else if (betType === 'dozen1' || betType === 'dozen2' || betType === 'dozen3') {
+    const range = betType === 'dozen1' ? [1,12] : betType === 'dozen2' ? [13,24] : [25,36];
+    win = spin >= range[0] && spin <= range[1]; mult = 3;
+  } else {
+    throw casinoProblem('Invalid roulette bet type.');
+  }
+  const payout = win ? betAmount * mult : 0;
+  const outcome = win ? 'win' : 'lose';
+  const message = win
+    ? `Landed on ${spin} (${color}). You won ${payout} XP.`
+    : `Landed on ${spin} (${color}). No win this spin.`;
+  return { spin, color, betType, betValue: betValue ?? null, payout, outcome, message };
+}
+
+function casinoPlayHalfOrNothing(betAmount, call) {
+  const normalized = String(call || '').toLowerCase();
+  if (!['heads', 'tails'].includes(normalized)) throw casinoProblem('Call heads or tails.');
+  const flip = randomInt(0, 2) === 0 ? 'heads' : 'tails';
+  const win = flip === normalized;
+  return {
+    call: normalized,
+    flip,
+    payout: win ? betAmount * 2 : 0,
+    outcome: win ? 'win' : 'lose',
+    message: win ? `${flip.toUpperCase()}! You doubled to ${betAmount * 2} XP.` : `${flip.toUpperCase()}! You lost ${betAmount} XP.`,
+  };
+}
+
+function casinoBlackjackState() {
+  const deck = casinoCardDeck();
+  const playerCards = [deck.pop(), deck.pop()];
+  const dealerCards = [deck.pop(), deck.pop()];
+  const state = {
+    deck,
+    playerCards,
+    dealerCards,
+    phase: 'player',
+    result: null,
+    payout: 0,
+    message: 'Your move.',
+    canDouble: true,
+    doubled: false,
+  };
+  // Natural blackjack checks
+  const playerBJ = casinoIsBlackjack(playerCards);
+  const dealerBJ = casinoIsBlackjack(dealerCards);
+  if (playerBJ || dealerBJ) {
+    state.phase = 'done';
+    state.canDouble = false;
+    if (playerBJ && dealerBJ) { state.result = 'push'; state.message = 'Both blackjack - push.'; }
+    else if (playerBJ) { state.result = 'blackjack'; state.message = 'Blackjack! You win.'; }
+    else { state.result = 'lose'; state.message = 'Dealer has blackjack. You lose.'; }
+  }
+  return state;
+}
+
+function casinoBlackjackDealerPlay(state) {
+  while (casinoHandTotal(state.dealerCards) < 17) {
+    state.dealerCards.push(state.deck.pop());
+  }
+  const p = casinoHandTotal(state.playerCards);
+  const d = casinoHandTotal(state.dealerCards);
+  if (d > 21) { state.result = 'win'; state.message = `Dealer busts (${d}). You win.`; }
+  else if (p > d) { state.result = 'win'; state.message = `You ${p} vs dealer ${d}. You win.`; }
+  else if (p < d) { state.result = 'lose'; state.message = `You ${p} vs dealer ${d}. You lose.`; }
+  else { state.result = 'push'; state.message = `Both ${p}. Push.`; }
+  state.phase = 'done';
+  state.canDouble = false;
+  return state;
+}
+
+function casinoBlackjackPayout(betAmount, result, doubled) {
+  const stake = doubled ? betAmount * 2 : betAmount;
+  if (result === 'blackjack') return betAmount + Math.floor(betAmount * 3 / 2); // 3:2
+  if (result === 'win') return stake * 2;
+  if (result === 'push') return stake;
+  return 0;
+}
+
+function casinoApplyBlackjackAction(state, action) {
+  if (state.phase !== 'player') throw casinoProblem('This hand is already over.');
+  if (action === 'hit') {
+    state.playerCards.push(state.deck.pop());
+    state.canDouble = false;
+    const total = casinoHandTotal(state.playerCards);
+    if (total > 21) {
+      state.phase = 'done'; state.result = 'lose'; state.message = `Bust (${total}). You lose.`;
+    } else if (total === 21) {
+      casinoBlackjackDealerPlay(state);
+    } else {
+      state.message = `You have ${total}. Hit or stand?`;
+    }
+  } else if (action === 'stand') {
+    casinoBlackjackDealerPlay(state);
+  } else if (action === 'double') {
+    if (!state.canDouble || state.playerCards.length !== 2) throw casinoProblem('You can only double on your first move.');
+    state.doubled = true;
+    state.canDouble = false;
+    state.playerCards.push(state.deck.pop());
+    const total = casinoHandTotal(state.playerCards);
+    if (total > 21) {
+      state.phase = 'done'; state.result = 'lose'; state.message = `Doubled and bust (${total}). You lose.`;
+    } else {
+      casinoBlackjackDealerPlay(state);
+    }
+  } else {
+    throw casinoProblem('Unknown blackjack action.');
+  }
+  return state;
+}
+
+// ── Texas Hold'em (simplified v1) ───────────────────────────────────────────
+const HOLDEM_RANK_ORDER = '23456789TJQKA';
+function holdemRankIndex(r) { return HOLDEM_RANK_ORDER.indexOf(r); }
+function holdemCardRank(card) { const r = casinoRank(card); return r === '10' ? 'T' : r; }
+function holdemCardSuit(card) { return casinoSuit(card); }
+
+function holdemEvaluate5(cards) {
+  // cards: 5 card strings like 'AS','10H'
+  const ranks = cards.map(holdemCardRank).map(holdemRankIndex).sort((a,b)=>b-a);
+  const suits = cards.map(holdemCardSuit);
+  const isFlush = suits.every((s) => s === suits[0]);
+  // straight (A can be low)
+  let uniq = [...new Set(ranks)].sort((a,b)=>b-a);
+  let isStraight = false;
+  let straightHigh = ranks[0];
+  if (uniq.length === 5) {
+    if (uniq[0] - uniq[4] === 4) { isStraight = true; straightHigh = uniq[0]; }
+    // wheel A-2-3-4-5
+    if (uniq[0] === 12 && uniq[1] === 3 && uniq[2] === 2 && uniq[3] === 1 && uniq[4] === 0) {
+      isStraight = true; straightHigh = 3;
+    }
+  }
+  // counts
+  const counts = {};
+  for (const r of ranks) counts[r] = (counts[r] || 0) + 1;
+  const groups = Object.entries(counts).map(([r,c]) => ({ r: Number(r), c })).sort((a,b)=> b.c - a.c || b.r - a.r);
+  const cat = isStraight && isFlush ? 8
+    : groups[0].c === 4 ? 7
+    : groups[0].c === 3 && groups[1].c === 2 ? 6
+    : isFlush ? 5
+    : isStraight ? 4
+    : groups[0].c === 3 ? 3
+    : groups[0].c === 2 && groups[1].c === 2 ? 2
+    : groups[0].c === 2 ? 1
+    : 0;
+  const tiebreak = groups.map((g) => g.r);
+  if (isStraight || (isStraight && isFlush)) return { cat, tiebreak: [straightHigh], name: isFlush ? 'Straight Flush' : 'Straight' };
+  const names = ['High Card','Pair','Two Pair','Trips','Straight','Flush','Full House','Quads','Straight Flush'];
+  return { cat, tiebreak, name: names[cat] };
+}
+
+function holdemBestHand(seven) {
+  // choose best 5 of 7
+  let best = null;
+  for (let a=0;a<7;a++) for (let b=a+1;b<7;b++) for (let c=b+1;c<7;c++) for (let d=c+1;d<7;d++) for (let e=d+1;e<7;e++) {
+    const hand = [seven[a],seven[b],seven[c],seven[d],seven[e]];
+    const score = holdemEvaluate5(hand);
+    if (!best || holdemCompareScore(score, best.score) > 0) best = { score, hand };
+  }
+  return best;
+}
+
+function holdemCompareScore(a,b) {
+  if (a.cat !== b.cat) return a.cat - b.cat;
+  const len = Math.max(a.tiebreak.length, b.tiebreak.length);
+  for (let i=0;i<len;i++) {
+    const av = a.tiebreak[i] || 0, bv = b.tiebreak[i] || 0;
+    if (av !== bv) return av - bv;
+  }
+  return 0;
+}
+
+function holdemCreateState(players, betAmount) {
+  // players: [{username, seat}]
+  const deck = casinoCardDeck();
+  const statePlayers = players.map((p) => ({
+    username: p.username,
+    seat: p.seat,
+    hole: [deck.pop(), deck.pop()],
+    folded: false,
+    allIn: false,
+    committed: betAmount, // ante = bet amount
+    acted: false,
+  }));
+  return {
+    deck,
+    community: [],
+    pot: betAmount * statePlayers.length,
+    currentBet: betAmount, // ante baseline
+    phase: 'preflop', // preflop, flop, turn, river, showdown, done
+    players: statePlayers,
+    turnIndex: 0,
+    turnUser: statePlayers[0]?.username || null,
+    dealerSeat: 0,
+    betAmount,
+    winners: [],
+    result: null,
+    message: 'Texas Hold\'em: preflop. Your move.',
+    showdown: false,
+    lastAggressor: null,
+    roundStartIndex: 0,
+  };
+}
+
+function holdemActivePlayers(state) {
+  return state.players.filter((p) => !p.folded);
+}
+
+function holdemNextTurn(state) {
+  const n = state.players.length;
+  for (let i = 1; i <= n; i++) {
+    const idx = (state.turnIndex + i) % n;
+    const p = state.players[idx];
+    if (!p.folded && !p.allIn) return idx;
+  }
+  return -1;
+}
+
+function holdemAdvanceRound(state) {
+  // reset acted flags for active players
+  for (const p of state.players) { p.acted = false; }
+  state.currentBet = Math.max(...state.players.map((p) => p.committed));
+  // move to next phase
+  if (state.phase === 'preflop') {
+    state.community.push(state.deck.pop(), state.deck.pop(), state.deck.pop());
+    state.phase = 'flop';
+  } else if (state.phase === 'flop') {
+    state.community.push(state.deck.pop());
+    state.phase = 'turn';
+  } else if (state.phase === 'turn') {
+    state.community.push(state.deck.pop());
+    state.phase = 'river';
+  } else if (state.phase === 'river') {
+    return holdemShowdown(state);
+  }
+  // if only one non-folded can act (others all-in) fast-forward
+  const canAct = state.players.filter((p) => !p.folded && !p.allIn);
+  if (canAct.length <= 1) {
+    // deal remaining community and showdown
+    while (state.community.length < 5) state.community.push(state.deck.pop());
+    state.phase = 'river';
+    return holdemShowdown(state);
+  }
+  state.turnIndex = state.players.findIndex((p) => !p.folded && !p.allIn);
+  if (state.turnIndex < 0) state.turnIndex = 0;
+  state.turnUser = state.players[state.turnIndex].username;
+  state.message = `${state.phase}: ${state.turnUser}'s turn.`;
+  return state;
+}
+
+function holdemShowdown(state) {
+  state.phase = 'showdown';
+  state.showdown = true;
+  const active = holdemActivePlayers(state);
+  let best = null;
+  let winners = [];
+  for (const p of active) {
+    const res = holdemBestHand([...p.hole, ...state.community]);
+    p.handRank = res.score.name;
+    if (!best || holdemCompareScore(res.score, best) > 0) {
+      best = res.score; winners = [p.username];
+    } else if (holdemCompareScore(res.score, best) === 0) {
+      winners.push(p.username);
+    }
+  }
+  state.winners = winners;
+  state.result = winners.length === 1 ? 'win' : 'push';
+  state.phase = 'done';
+  state.turnUser = null;
+  state.message = winners.length === 1
+    ? `${winners[0]} wins the pot (${state.pot} XP) with ${best.name}.`
+    : `Split pot (${state.pot} XP) between ${winners.join(', ')} (${best.name}).`;
+  state.handRank = best.name;
+  return state;
+}
+
+function holdemApplyAction(state, username, action, amount) {
+  if (state.phase === 'done' || state.phase === 'showdown') throw casinoProblem('Hand is over.');
+  const p = state.players[state.turnIndex];
+  if (!p || p.username !== username) throw casinoProblem('Not your turn.');
+  if (p.folded || p.allIn) throw casinoProblem('You cannot act.');
+
+  if (action === 'fold') {
+    p.folded = true;
+    p.acted = true;
+    state.message = `${username} folds.`;
+  } else if (action === 'check') {
+    if (p.committed < state.currentBet) throw casinoProblem('You cannot check; you must call or fold.');
+    p.acted = true;
+    state.message = `${username} checks.`;
+  } else if (action === 'call') {
+    const toCall = Math.max(0, state.currentBet - p.committed);
+    if (toCall > 0) throw casinoProblem('No extra chips in this table (fixed-ante v1). Use check or fold.');
+    p.acted = true;
+    state.message = `${username} calls.`;
+  } else if (action === 'raise') {
+    throw casinoProblem('Raises are not available in fixed-ante v1. Use check or fold.');
+  } else {
+    throw casinoProblem('Unknown action. Use fold, check, call, or raise.');
+  }
+
+  // If only one left
+  const active = holdemActivePlayers(state);
+  if (active.length === 1) {
+    const winner = active[0];
+    state.phase = 'done';
+    state.showdown = false;
+    state.winners = [winner.username];
+    state.result = 'win';
+    state.turnUser = null;
+    state.message = `${winner.username} wins ${state.pot} XP (everyone else folded).`;
+    return state;
+  }
+
+  // Check if betting round complete
+  const roundDone = state.players.every((pl) => pl.folded || pl.allIn || (pl.acted && pl.committed === state.currentBet));
+  if (roundDone) {
+    return holdemAdvanceRound(state);
+  }
+
+  // next turn
+  const next = holdemNextTurn(state);
+  if (next === -1) return holdemAdvanceRound(state);
+  state.turnIndex = next;
+  state.turnUser = state.players[next].username;
+  return state;
+}
+
+async function casinoSettleSolo({ matchId, username, bet, payout, outcome, state }) {
+  // outcome: 'win' | 'lose' | 'push'
+  // payout: total XP returned to player (includes stake on win/push as appropriate)
+  return withDbTransaction(async (client) => {
+    const locked = await client.query('SELECT * FROM casino_matches WHERE id = $1 FOR UPDATE;', [matchId]);
+    const match = locked.rows[0];
+    if (!match) throw casinoProblem('Match not found.');
+    if (match.status === 'settled' || match.status === 'refunded') return { already: true, match };
+    const now = Date.now();
+    const players = await casinoGetPlayers(matchId, client);
+    const player = players.find((p) => p.username === username);
+    if (!player) throw casinoProblem('Player not found in match.');
+
+    let resultDelta = 0;
+    if (match.mode === 'bet') {
+      const lockedAmt = Number(player.locked_amount || 0);
+      // Enforce net win cap for solo house games.
+      let actualPayout = Number(payout || 0);
+      if (outcome === 'win' && actualPayout > lockedAmt) {
+        const totalsR = await client.query(
+          `SELECT COALESCE(SUM(CASE WHEN kind IN ('casino_win','casino_bet_lock','casino_refund','casino_push','casino_loss') THEN delta ELSE 0 END), 0)::int AS net
+           FROM xp_ledger WHERE username = $1 AND created_at >= $2 AND kind LIKE 'casino_%';`,
+          [username, xpDayStart(now)],
+        );
+        const net = Number(totalsR.rows[0]?.net || 0);
+        const maxNetGain = Math.max(0, CASINO_DAILY_NET_WIN_CAP - net);
+        const desiredGain = actualPayout - lockedAmt;
+        if (desiredGain > maxNetGain) {
+          actualPayout = lockedAmt + maxNetGain; // clamp win
+          state = { ...(state || {}), note: `Win capped by daily net cap (${CASINO_DAILY_NET_WIN_CAP} XP).` };
+        }
+      }
+      if (actualPayout > 0) {
+        const kind = outcome === 'push' ? 'casino_push' : outcome === 'win' ? 'casino_win' : 'casino_refund';
+        await casinoCredit(client, username, actualPayout, kind, matchId, `Casino ${outcome} (match #${matchId})`);
+      }
+      resultDelta = actualPayout - lockedAmt;
+      await client.query('UPDATE casino_match_players SET result_delta = $3, status = $4 WHERE match_id = $1 AND username = $2;', [matchId, username, resultDelta, 'done']);
+    } else {
+      await client.query("UPDATE casino_match_players SET status = 'done' WHERE match_id = $1 AND username = $2;", [matchId, username]);
+    }
+
+    const finalState = { ...(safeJsonParse(match.state_json, {})), ...(state || {}), outcome, payout: Number(payout || 0), resultDelta };
+    await client.query(
+      "UPDATE casino_matches SET status = 'settled', winner = $2, state_json = $3, updated_at = $4, settled_at = $4 WHERE id = $1;",
+      [matchId, outcome === 'win' ? username : outcome === 'push' ? null : null, JSON.stringify(finalState), now],
+    );
+    const refreshed = await casinoLoadMatch(matchId, client);
+    return { settled: true, match: refreshed.match, players: refreshed.players, resultDelta };
+  });
+}
+
+async function casinoRefundMatch(matchId, reason = 'cancelled') {
+  return withDbTransaction(async (client) => {
+    const locked = await client.query(
+      'SELECT * FROM casino_matches WHERE id = $1 FOR UPDATE;',
+      [matchId],
+    );
+    const match = locked.rows[0];
+    if (!match) throw casinoProblem('Match not found.');
+    if (match.status === 'settled' || match.status === 'refunded') return { already: true };
+    const players = await casinoGetPlayers(matchId, client);
+    for (const p of players) {
+      const amt = Number(p.locked_amount || 0);
+      if (amt > 0) {
+        // Refund stake. Use casino_refund kind.
+        await casinoCredit(client, p.username, amt, 'casino_refund', matchId, `Casino refund: ${reason}`);
+        await client.query(
+          'UPDATE casino_match_players SET result_delta = 0 WHERE match_id = $1 AND username = $2;',
+          [matchId, p.username],
+        );
+      }
+    }
+    await client.query(
+      "UPDATE casino_matches SET status = 'refunded', settled_at = $2, updated_at = $2, state_json = $3 WHERE id = $1;",
+      [matchId, Date.now(), JSON.stringify({ ...(safeJsonParse(match.state_json, {})), message: `Refunded: ${reason}` })],
+    );
+    return { refunded: true };
+  });
 }
 
 const standardJsonParser = express.json({ limit: '1mb' });
@@ -4176,6 +4970,455 @@ app.post('/api/admin/xp/adjust', authenticateToken, async (req, res) => {
   } catch (err) {
     log('XP admin adjustment failed:', err.message);
     res.status(400).json({ error: err.expose ? err.message : 'Could not adjust XP.' });
+  }
+});
+
+// ── Casino routes ───────────────────────────────────────────────────────────
+app.get('/api/casino/config', authenticateToken, async (req, res) => {
+  res.json({
+    games: [...CASINO_GAMES],
+    bet_min: CASINO_BET_MIN,
+    bet_max: CASINO_BET_MAX,
+    daily_wager_cap: CASINO_DAILY_WAGER_CAP,
+    daily_net_win_cap: CASINO_DAILY_NET_WIN_CAP,
+  });
+});
+
+app.get('/api/casino/lobby', authenticateToken, async (req, res) => {
+  try {
+    const me = req.user.username;
+    const mine = await db.query(
+      `SELECT m.* FROM casino_matches m
+        JOIN casino_match_players p ON p.match_id = m.id
+       WHERE p.username = $1 AND m.status IN ('open','pending_accept','active')
+       ORDER BY m.updated_at DESC LIMIT 30;`,
+      [me],
+    );
+    const open = await db.query(
+      `SELECT m.* FROM casino_matches m
+       WHERE m.status = 'pending_accept' AND m.mode = 'bet'
+       ORDER BY m.updated_at DESC LIMIT 30;`,
+    );
+    const mapRows = async (rows) => {
+      const out = [];
+      for (const row of rows) {
+        const players = await casinoGetPlayers(row.id);
+        out.push(casinoPublicMatch(row, players, me));
+      }
+      return out;
+    };
+    res.json({ mine: await mapRows(mine.rows), open: await mapRows(open.rows) });
+  } catch (err) {
+    log('Casino lobby failed:', err.message);
+    res.status(500).json({ error: 'Could not load casino lobby.' });
+  }
+});
+
+app.get('/api/casino/history', authenticateToken, async (req, res) => {
+  try {
+    const me = req.user.username;
+    const r = await db.query(
+      `SELECT m.* FROM casino_matches m
+        JOIN casino_match_players p ON p.match_id = m.id
+       WHERE p.username = $1 AND m.status IN ('settled','refunded')
+       ORDER BY m.updated_at DESC LIMIT 30;`,
+      [me],
+    );
+    const out = [];
+    for (const row of r.rows) {
+      const players = await casinoGetPlayers(row.id);
+      out.push(casinoPublicMatch(row, players, me));
+    }
+    res.json({ matches: out });
+  } catch (err) {
+    log('Casino history failed:', err.message);
+    res.status(500).json({ error: 'Could not load casino history.' });
+  }
+});
+
+app.get('/api/casino/match/:id', authenticateToken, async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ error: 'Bad match id.' });
+    const loaded = await casinoLoadMatch(id);
+    if (!loaded) return res.status(404).json({ error: 'Match not found.' });
+    res.json({ match: casinoPublicMatch(loaded.match, loaded.players, req.user.username) });
+  } catch (err) {
+    log('Casino match load failed:', err.message);
+    res.status(500).json({ error: 'Could not load match.' });
+  }
+});
+
+app.post('/api/casino/solo/start', authenticateToken, async (req, res) => {
+  const { game, mode, bet_amount, bet_type, bet_value, call } = req.body || {};
+  const me = sanitizeUsername(req.user.username);
+  try {
+    casinoAssertGame(game);
+    const gameMode = mode === 'bet' ? 'bet' : 'free';
+    if (!['slots', 'roulette', 'half_or_nothing', 'blackjack'].includes(game)) {
+      throw casinoProblem('This game does not support solo start. Use PvP/table flow.');
+    }
+    const bet = casinoAssertBetAmount(bet_amount, gameMode);
+    if (gameMode === 'bet') {
+      await ensureXpAccount(me);
+      await casinoCheckWagerLimits(me, bet, gameMode, game);
+    }
+
+    const now = Date.now();
+    // For blackjack, create a stateful hand; for others resolve immediately.
+    if (game === 'blackjack') {
+      const state = casinoBlackjackState();
+      const match = await withDbTransaction(async (client) => {
+        const ins = await client.query(
+          `INSERT INTO casino_matches (game, mode, status, creator, bet_amount, max_players, state_json, created_at, updated_at)
+           VALUES ($1,$2,$3,$4,$5,1,$6,$7,$7) RETURNING *;`,
+          [game, gameMode, state.phase === 'done' ? 'settled' : 'active', me, bet, JSON.stringify(state), now],
+        );
+        const m = ins.rows[0];
+        await client.query(
+          `INSERT INTO casino_match_players (match_id, username, seat, status, accepted_at, locked_amount)
+           VALUES ($1,$2,0,$3,$4,$5);`,
+          [m.id, me, 'active', now, 0],
+        );
+        if (gameMode === 'bet') {
+          await casinoLockStake(client, me, bet, m.id, `Blackjack stake (match #${m.id})`, { allowStarter: true });
+        }
+        return m;
+      });
+      // If natural blackjack resolved immediately, settle.
+      if (state.phase === 'done') {
+        const outcome = state.result === 'blackjack' ? 'win' : state.result === 'push' ? 'push' : 'lose';
+        const payout = casinoBlackjackPayout(bet, state.result, false);
+        const settled = await casinoSettleSolo({ matchId: match.id, username: me, bet, payout, outcome, state });
+        return res.json({ match: casinoPublicMatch(settled.match, settled.players, me) });
+      }
+      const loaded = await casinoLoadMatch(match.id);
+      return res.json({ match: casinoPublicMatch(loaded.match, loaded.players, me) });
+    }
+
+    // Immediate-result games: slots, roulette, half_or_nothing
+    let result;
+    if (game === 'slots') result = casinoPlaySlots(bet);
+    else if (game === 'roulette') result = casinoPlayRoulette(bet, bet_type, bet_value);
+    else if (game === 'half_or_nothing') result = casinoPlayHalfOrNothing(bet, call);
+    else throw casinoProblem('Unsupported game.');
+
+    const match = await withDbTransaction(async (client) => {
+      const ins = await client.query(
+        `INSERT INTO casino_matches (game, mode, status, creator, bet_amount, max_players, state_json, created_at, updated_at)
+         VALUES ($1,$2,$3,$4,$5,1,$6,$7,$7) RETURNING *;`,
+        [game, gameMode, 'active', me, bet, JSON.stringify(result), now],
+      );
+      const m = ins.rows[0];
+      await client.query(
+        `INSERT INTO casino_match_players (match_id, username, seat, status, accepted_at, locked_amount)
+         VALUES ($1,$2,0,'active',$3,0);`,
+        [m.id, me, now],
+      );
+      if (gameMode === 'bet') {
+        await casinoLockStake(client, me, bet, m.id, `${game} stake (match #${m.id})`, { allowStarter: true });
+      }
+      return m;
+    });
+    const settled = await casinoSettleSolo({ matchId: match.id, username: me, bet, payout: result.payout, outcome: result.outcome, state: result });
+    res.json({ match: casinoPublicMatch(settled.match, settled.players, me) });
+  } catch (err) {
+    log('Casino solo start failed:', err.message);
+    res.status(err.status || 400).json({ error: err.expose ? err.message : 'Could not start game.' });
+  }
+});
+
+app.post('/api/casino/solo/action', authenticateToken, async (req, res) => {
+  const { match_id, action } = req.body || {};
+  const me = sanitizeUsername(req.user.username);
+  try {
+    const id = Number(match_id);
+    if (!Number.isSafeInteger(id) || id < 1) throw casinoProblem('Bad match id.');
+    const loaded = await casinoLoadMatch(id);
+    if (!loaded) throw casinoProblem('Match not found.');
+    const { match, players } = loaded;
+    if (match.creator !== me) throw casinoProblem('This is not your match.');
+    if (match.game !== 'blackjack') throw casinoProblem('This game has no actions.');
+    if (match.status !== 'active') throw casinoProblem('Match is not active.');
+    const state = safeJsonParse(match.state_json, {});
+    const nextState = casinoApplyBlackjackAction(state, String(action || '').toLowerCase());
+
+    // Handle double: lock extra stake
+    if (nextState.doubled && !state._doubleLocked) {
+      if (match.mode === 'bet') {
+        const bet = Number(match.bet_amount);
+        await ensureXpAccount(me);
+        await casinoCheckWagerLimits(me, bet, 'bet', 'blackjack'); // counts extra
+        await withDbTransaction(async (client) => {
+          await client.query('SELECT * FROM casino_matches WHERE id = $1 FOR UPDATE;', [id]);
+          const idem = `casino:${id}:lock:${me}:double`;
+          const existing = await client.query('SELECT id FROM xp_ledger WHERE username = $1 AND idempotency_key = $2;', [me, idem]);
+          if (!existing.rowCount) {
+            const walletRow = await client.query('SELECT balance, starter_locked FROM xp_wallets WHERE username = $1 FOR UPDATE;', [me]);
+            const w = walletRow.rows[0];
+            const unlocked = Math.max(0, Number(w.balance) - Number(w.starter_locked));
+            const avail = Number(w.balance); // solo allows starter
+            if (bet > avail) throw casinoProblem('Not enough XP to double.');
+            const starterSpend = Math.max(0, Math.min(Number(w.starter_locked), bet - unlocked));
+            const now = Date.now();
+            await client.query('UPDATE xp_wallets SET balance = balance - $2, starter_locked = starter_locked - $3, updated_at = $4 WHERE username = $1;', [me, bet, starterSpend, now]);
+            await client.query(
+              `INSERT INTO xp_ledger (username, delta, kind, note, idempotency_key, created_at)
+               VALUES ($1,$2,'casino_bet_lock',$3,$4,$5) ON CONFLICT DO NOTHING;`,
+              [me, -bet, `Blackjack double (match #${id})`, idem, now],
+            );
+            await client.query('UPDATE casino_match_players SET locked_amount = locked_amount + $2 WHERE match_id = $1 AND username = $3;', [id, bet, me]);
+          }
+          nextState._doubleLocked = true;
+          await client.query('UPDATE casino_matches SET state_json = $2, updated_at = $3 WHERE id = $1;', [id, JSON.stringify(nextState), Date.now()]);
+        });
+      } else {
+        nextState._doubleLocked = true;
+        await db.query('UPDATE casino_matches SET state_json = $2, updated_at = $3 WHERE id = $1;', [id, JSON.stringify(nextState), Date.now()]);
+      }
+    } else {
+      await db.query('UPDATE casino_matches SET state_json = $2, updated_at = $3 WHERE id = $1;', [id, JSON.stringify(nextState), Date.now()]);
+    }
+
+    if (nextState.phase === 'done') {
+      const bet = Number(match.bet_amount);
+      const outcome = nextState.result === 'blackjack' || nextState.result === 'win' ? 'win' : nextState.result === 'push' ? 'push' : 'lose';
+      const payout = casinoBlackjackPayout(bet, nextState.result, !!nextState.doubled);
+      const settled = await casinoSettleSolo({ matchId: id, username: me, bet, payout, outcome, state: nextState });
+      return res.json({ match: casinoPublicMatch(settled.match, settled.players, me) });
+    }
+
+    const refreshed = await casinoLoadMatch(id);
+    res.json({ match: casinoPublicMatch(refreshed.match, refreshed.players, me) });
+  } catch (err) {
+    log('Casino solo action failed:', err.message);
+    res.status(err.status || 400).json({ error: err.expose ? err.message : 'Could not perform action.' });
+  }
+});
+
+app.post('/api/casino/pvp/create', authenticateToken, async (req, res) => {
+  const { game, bet_amount, opponent, call, max_players } = req.body || {};
+  const me = sanitizeUsername(req.user.username);
+  try {
+    casinoAssertGame(game);
+    if (!['half_or_nothing', 'holdem'].includes(game)) throw casinoProblem('PvP is supported for half_or_nothing and holdem.');
+    const bet = casinoAssertBetAmount(bet_amount, 'bet');
+    const opp = sanitizeUsername(opponent);
+    if (game === 'half_or_nothing') {
+      if (!opp) throw casinoProblem('Choose an opponent.');
+      if (opp === me) throw casinoProblem('You cannot challenge yourself.');
+      const exists = await db.query('SELECT 1 FROM users WHERE username = $1 AND is_banned = false;', [opp]);
+      if (!exists.rowCount) throw casinoProblem('Opponent not found.');
+      const normalizedCall = String(call || '').toLowerCase();
+      if (!['heads','tails'].includes(normalizedCall)) throw casinoProblem('Pick heads or tails.');
+      await ensureXpAccount(me);
+      await casinoCheckWagerLimits(me, bet, 'bet', game);
+      const now = Date.now();
+      const ins = await db.query(
+        `INSERT INTO casino_matches (game, mode, status, creator, bet_amount, max_players, state_json, created_at, updated_at)
+         VALUES ($1,'bet','pending_accept',$2,$3,2,$4,$5,$5) RETURNING *;`,
+        [game, me, bet, JSON.stringify({ creatorCall: normalizedCall, message: `${me} challenged ${opp} to half-or-nothing for ${bet} XP.` }), now],
+      );
+      const m = ins.rows[0];
+      await db.query(`INSERT INTO casino_match_players (match_id, username, seat, status, accepted_at) VALUES ($1,$2,0,'accepted',$3), ($1,$4,1,'invited',NULL);`, [m.id, me, now, opp]);
+      const loaded = await casinoLoadMatch(m.id);
+      return res.json({ match: casinoPublicMatch(loaded.match, loaded.players, me) });
+    }
+
+    // holdem: create table
+    const maxP = Math.max(2, Math.min(6, Number(max_players) || 4));
+    await ensureXpAccount(me);
+    await casinoCheckWagerLimits(me, bet, 'bet', game);
+    const now = Date.now();
+    const ins = await db.query(
+      `INSERT INTO casino_matches (game, mode, status, creator, bet_amount, max_players, state_json, created_at, updated_at)
+       VALUES ('holdem','bet','open',$1,$2,$3,$4,$5,$5) RETURNING *;`,
+      [me, bet, maxP, JSON.stringify({ phase: 'lobby', message: `${me} opened a Texas Hold'em table (${bet} XP ante).`, players: [] }), now],
+    );
+    const m = ins.rows[0];
+    await db.query(`INSERT INTO casino_match_players (match_id, username, seat, status, accepted_at) VALUES ($1,$2,0,'accepted',$3);`, [m.id, me, now]);
+    const loaded = await casinoLoadMatch(m.id);
+    res.json({ match: casinoPublicMatch(loaded.match, loaded.players, me) });
+  } catch (err) {
+    log('Casino pvp create failed:', err.message);
+    res.status(err.status || 400).json({ error: err.expose ? err.message : 'Could not create match.' });
+  }
+});
+
+app.post('/api/casino/pvp/accept', authenticateToken, async (req, res) => {
+  const { match_id } = req.body || {};
+  const me = sanitizeUsername(req.user.username);
+  try {
+    const id = Number(match_id);
+    if (!Number.isSafeInteger(id) || id < 1) throw casinoProblem('Bad match id.');
+    const loaded = await casinoLoadMatch(id);
+    if (!loaded) throw casinoProblem('Match not found.');
+    const { match, players } = loaded;
+    if (match.mode !== 'bet') throw casinoProblem('Not a bet match.');
+    if (!['pending_accept', 'open'].includes(match.status)) throw casinoProblem('Match is not accepting players.');
+
+    if (match.game === 'half_or_nothing') {
+      const oppRow = players.find((p) => p.username === me);
+      if (!oppRow) throw casinoProblem('You were not invited to this match.');
+      if (match.creator === me) throw casinoProblem('Creator cannot accept their own challenge.');
+      await ensureXpAccount(me);
+      await ensureXpAccount(match.creator);
+      await casinoCheckWagerLimits(me, Number(match.bet_amount), 'bet', match.game);
+      // lock both, flip, and settle atomically
+      const settled = await withDbTransaction(async (client) => {
+        const mrow = await client.query('SELECT * FROM casino_matches WHERE id = $1 FOR UPDATE;', [id]);
+        const m = mrow.rows[0];
+        if (!m || m.status !== 'pending_accept') throw casinoProblem('Match is no longer pending.');
+        const ps = await casinoGetPlayers(id, client);
+        const creator = ps.find((p) => p.username === m.creator);
+        const opponentP = ps.find((p) => p.username === me);
+        if (!creator || !opponentP) throw casinoProblem('Players missing.');
+        const now = Date.now();
+        const ordered = [m.creator, me].slice().sort((a,b)=>a.localeCompare(b));
+        for (const u of ordered) await client.query('SELECT username FROM xp_wallets WHERE username = $1 FOR UPDATE;', [u]);
+        for (const u of ordered) await casinoLockStake(client, u, Number(m.bet_amount), id, `Half-or-nothing stake (match #${id})`, { allowStarter: false });
+        await client.query("UPDATE casino_match_players SET status='accepted', accepted_at=$3 WHERE match_id=$1 AND username=$2;", [id, me, now]);
+        const state = safeJsonParse(m.state_json, {});
+        const flip = randomInt(0, 2) === 0 ? 'heads' : 'tails';
+        const creatorWon = flip === state.creatorCall;
+        const winner = creatorWon ? m.creator : me;
+        const loser = creatorWon ? me : m.creator;
+        const totalLocked = Number(m.bet_amount) * 2;
+        const payouts = { [winner]: totalLocked, [loser]: 0 };
+        for (const p of ps) {
+          const payout = Number(payouts[p.username] || 0);
+          if (payout > 0) await casinoCredit(client, p.username, payout, 'casino_win', id, `Half-or-nothing win (match #${id})`);
+          const delta = payout - Number(m.bet_amount);
+          await client.query('UPDATE casino_match_players SET result_delta=$3, status=$4, locked_amount=$5 WHERE match_id=$1 AND username=$2;', [id, p.username, delta, 'done', Number(m.bet_amount)]);
+        }
+        const finalState = { ...state, flip, winner, loser, outcome: 'win', message: `${flip.toUpperCase()}! ${winner} won ${totalLocked} XP.` };
+        await client.query("UPDATE casino_matches SET status='settled', winner=$2, state_json=$3, updated_at=$4, settled_at=$4 WHERE id=$1;", [id, winner, JSON.stringify(finalState), now]);
+        const refreshed = await casinoLoadMatch(id, client);
+        return { match: refreshed.match, players: refreshed.players };
+      });
+      return res.json({ match: casinoPublicMatch(settled.match, settled.players, me) });
+    }
+
+    // holdem join
+    if (match.game === 'holdem') {
+      if (players.find((p) => p.username === me)) {
+        // already joined; maybe start?
+        return res.json({ match: casinoPublicMatch(match, players, me) });
+      }
+      if (players.length >= Number(match.max_players)) throw casinoProblem('Table is full.');
+      await ensureXpAccount(me);
+      await casinoCheckWagerLimits(me, Number(match.bet_amount), 'bet', 'holdem');
+      const now = Date.now();
+      const seat = players.length;
+      await db.query(`INSERT INTO casino_match_players (match_id, username, seat, status, accepted_at) VALUES ($1,$2,$3,'accepted',$4) ON CONFLICT (match_id, username) DO NOTHING;`, [id, me, seat, now]);
+      const loaded2 = await casinoLoadMatch(id);
+      return res.json({ match: casinoPublicMatch(loaded2.match, loaded2.players, me) });
+    }
+
+    throw casinoProblem('Unsupported game.');
+  } catch (err) {
+    log('Casino pvp accept failed:', err.message);
+    res.status(err.status || 400).json({ error: err.expose ? err.message : 'Could not accept match.' });
+  }
+});
+
+app.post('/api/casino/pvp/decline', authenticateToken, async (req, res) => {
+  const { match_id } = req.body || {};
+  const me = sanitizeUsername(req.user.username);
+  try {
+    const id = Number(match_id);
+    const loaded = await casinoLoadMatch(id);
+    if (!loaded) throw casinoProblem('Match not found.');
+    const { match, players } = loaded;
+    const isPlayer = players.some((p) => p.username === me);
+    if (!isPlayer && match.creator !== me) throw casinoProblem('Not your match.');
+    await casinoRefundMatch(id, 'declined/cancelled');
+    const loaded2 = await casinoLoadMatch(id);
+    res.json({ match: casinoPublicMatch(loaded2.match, loaded2.players, me) });
+  } catch (err) {
+    log('Casino pvp decline failed:', err.message);
+    res.status(err.status || 400).json({ error: err.expose ? err.message : 'Could not decline match.' });
+  }
+});
+
+app.post('/api/casino/holdem/start', authenticateToken, async (req, res) => {
+  const { match_id } = req.body || {};
+  const me = sanitizeUsername(req.user.username);
+  try {
+    const id = Number(match_id);
+    const loaded = await casinoLoadMatch(id);
+    if (!loaded) throw casinoProblem('Match not found.');
+    const { match, players } = loaded;
+    if (match.game !== 'holdem') throw casinoProblem('Not a holdem match.');
+    if (match.creator !== me) throw casinoProblem('Only the creator can start the hand.');
+    if (match.status !== 'open') throw casinoProblem('Match is not open.');
+    if (players.length < 2) throw casinoProblem('Need at least 2 players.');
+    const bet = Number(match.bet_amount);
+    for (const p of players) { await ensureXpAccount(p.username); await casinoCheckWagerLimits(p.username, bet, 'bet', 'holdem'); }
+    const now = Date.now();
+    await withDbTransaction(async (client) => {
+      const mrow = await client.query('SELECT * FROM casino_matches WHERE id = $1 FOR UPDATE;', [id]);
+      const m = mrow.rows[0];
+      if (!m || m.status !== 'open') throw casinoProblem('Match is not open.');
+      const ps = await casinoGetPlayers(id, client);
+      // lock all in username order
+      const ordered = ps.slice().sort((a,b)=>a.username.localeCompare(b.username));
+      for (const p of ordered) {
+        await client.query('SELECT username FROM xp_wallets WHERE username = $1 FOR UPDATE;', [p.username]);
+      }
+      for (const p of ordered) {
+        await casinoLockStake(client, p.username, bet, id, `Hold'em ante (match #${id})`, { allowStarter: false });
+        await client.query("UPDATE casino_match_players SET status='active' WHERE match_id=$1 AND username=$2;", [id, p.username]);
+      }
+      const state = holdemCreateState(ps.map((p) => ({ username: p.username, seat: p.seat })), bet);
+      await client.query("UPDATE casino_matches SET status='active', state_json=$2, updated_at=$3 WHERE id=$1;", [id, JSON.stringify(state), now]);
+    });
+    const loaded2 = await casinoLoadMatch(id);
+    res.json({ match: casinoPublicMatch(loaded2.match, loaded2.players, me) });
+  } catch (err) {
+    log('Casino holdem start failed:', err.message);
+    res.status(err.status || 400).json({ error: err.expose ? err.message : 'Could not start holdem.' });
+  }
+});
+
+app.post('/api/casino/holdem/action', authenticateToken, async (req, res) => {
+  const { match_id, action, amount } = req.body || {};
+  const me = sanitizeUsername(req.user.username);
+  try {
+    const id = Number(match_id);
+    const loaded = await casinoLoadMatch(id);
+    if (!loaded) throw casinoProblem('Match not found.');
+    const { match, players } = loaded;
+    if (match.game !== 'holdem' || match.status !== 'active') throw casinoProblem('Holdem match is not active.');
+    const player = players.find((p) => p.username === me);
+    if (!player) throw casinoProblem('You are not in this match.');
+    const state = safeJsonParse(match.state_json, {});
+    holdemApplyAction(state, me, String(action || '').toLowerCase(), amount);
+
+    if (state.phase === 'done') {
+      // settle
+      const totalLocked = players.reduce((s,p)=>s + Number(p.locked_amount || 0), 0);
+      const winners = state.winners || [];
+      const payouts = {};
+      for (const p of players) payouts[p.username] = 0;
+      if (winners.length === 1) {
+        payouts[winners[0]] = totalLocked;
+      } else if (winners.length > 1) {
+        const share = Math.floor(totalLocked / winners.length);
+        let rem = totalLocked - share * winners.length;
+        for (const w of winners) { payouts[w] = share + (rem > 0 ? 1 : 0); rem--; }
+      }
+      const settled = await casinoSettlePvp({ matchId: id, winnerUsername: winners.length === 1 ? winners[0] : null, payoutsByUser: payouts, state, note: `Hold'em result (match #${id})` });
+      return res.json({ match: casinoPublicMatch(settled.match, settled.players, me) });
+    }
+
+    await db.query('UPDATE casino_matches SET state_json=$2, updated_at=$3 WHERE id=$1;', [id, JSON.stringify(state), Date.now()]);
+    const loaded2 = await casinoLoadMatch(id);
+    res.json({ match: casinoPublicMatch(loaded2.match, loaded2.players, me) });
+  } catch (err) {
+    log('Casino holdem action failed:', err.message);
+    res.status(err.status || 400).json({ error: err.expose ? err.message : 'Could not perform holdem action.' });
+
   }
 });
 

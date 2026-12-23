@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Casino - Un-Reader</title>
+  <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+  <script src="/shared/common.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --ink: var(--text-color,#111); --paper: var(--bg-color,#f6f1e7); --line: var(--text-color,#111); }
+    body { background: var(--paper); color: var(--ink); font-family: var(--body-font,"Courier New",Courier,monospace); min-height: 100vh; }
+    .wrap { max-width: 980px; margin: 0 auto; padding: 14px; }
+    .topbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:14px; border-bottom:4px double var(--line); padding-bottom:12px; }
+    .brand { font-size:28px; font-weight:900; letter-spacing:4px; }
+    .subbrand { font-size:12px; letter-spacing:2px; opacity:.8; }
+    .spacer { flex:1; }
+    .btn, button.btn { display:inline-block; min-height:44px; padding:10px 16px; border:2px solid var(--line); background:var(--paper); color:var(--ink); font:inherit; font-size:12px; font-weight:900; letter-spacing:1px; text-decoration:none; cursor:pointer; }
+    .btn:hover, .btn:active { background:var(--ink); color:var(--paper); }
+    .wallet { border:2px solid var(--line); padding:10px 14px; font-size:13px; font-weight:bold; min-width:220px; text-align:center; }
+    .hero { border:2px solid var(--line); padding:18px; margin-bottom:14px;  }
+    .hero h2 { font-size:16px; letter-spacing:2px; margin-bottom:8px; }
+    .hero p { font-size:12px; line-height:1.7; max-width:720px; }
+    .grid { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:14px; margin-bottom:14px; }
+    .card { border:2px solid var(--line); background:var(--paper); padding:14px; position:relative; min-height:190px; display:flex; flex-direction:column; }
+    .card .tag { position:absolute; top:10px; right:10px; font-size:10px; font-weight:900; border:1px solid var(--line); padding:3px 6px; letter-spacing:1px; }
+    .card h3 { font-size:20px; letter-spacing:2px; margin-bottom:8px; padding-right:70px; }
+    .card p { font-size:12px; line-height:1.6; margin-bottom:10px; flex:1; }
+    .meta { font-size:10px; letter-spacing:1px; margin-bottom:12px; opacity:.8; }
+    .card .actions { display:flex; gap:8px; flex-wrap:wrap; }
+    .panel { border:2px solid var(--line); padding:14px; margin-bottom:14px; }
+    .panel h2 { font-size:13px; letter-spacing:2px; margin-bottom:10px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+    .muted { font-size:12px; line-height:1.6; opacity:.85; }
+    #status { font-size:12px; margin-top:8px; min-height:18px; white-space:pre-wrap; }
+    .match { border:1px solid var(--line); padding:10px; margin:8px 0; font-size:12px; }
+    .match b { letter-spacing:1px; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    @media (max-width:600px){ .brand{font-size:22px;} .card{min-height:auto;} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <div class="brand">CASINO</div>
+        
+      </div>
+      <div class="spacer"></div>
+      <div class="wallet" id="xpLine">XP: ...</div>
+      <a class="btn" href="/xp/xp.html">WALLET</a>
+      <a class="btn" href="/index/index.html">HOME</a>
+    </div>
+
+    <div class="hero">
+      <p>Free play or bet XP. Solo bets need a confirm. PvP bets only lock after both players accept.</p>
+      <div id="status"></div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="tag">SOLO / PVP</div>
+        <h3>HALF OR NOTHING</h3>
+        <p>Call heads or tails. Challenge someone or play solo.</p>
+        
+        <div class="actions"><a class="btn" href="/casino/half-or-nothing.html">OPEN</a></div>
+      </div>
+      <div class="card">
+        <div class="tag">SOLO</div>
+        <h3>SLOTS</h3>
+        <p>Three reels. Match symbols to win.</p>
+        
+        <div class="actions"><a class="btn" href="/casino/slots.html">SPIN</a></div>
+      </div>
+      <div class="card">
+        <div class="tag">SOLO</div>
+        <h3>ROULETTE</h3>
+        <p>European wheel (0-36).</p>
+        
+        <div class="actions"><a class="btn" href="/casino/roulette.html">OPEN</a></div>
+      </div>
+      <div class="card">
+        <div class="tag">SOLO</div>
+        <h3>BLACKJACK</h3>
+        <p>Vs dealer. Blackjack pays 3:2.</p>
+        
+        <div class="actions"><a class="btn" href="/casino/blackjack.html">DEAL</a></div>
+      </div>
+      <div class="card">
+        <div class="tag">PVP</div>
+        <h3>TEXAS HOLD'EM</h3>
+        <p>2-6 players. Fixed ante, check/fold, best hand wins the pot.</p>
+        
+        <div class="actions"><a class="btn" href="/casino/holdem.html">OPEN</a></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>MY ACTIVE MATCHES</h2>
+      <div id="myMatches" class="muted">Loading...</div>
+    </div>
+
+    <div class="panel">
+      <h2>OPEN CHALLENGES / TABLES</h2>
+      <div id="openMatches" class="muted">Loading...</div>
+      <div class="row"><button class="btn" id="refreshBtn" type="button">REFRESH</button></div>
+    </div>
+  </div>
+
+  <script>
+    function token() { return localStorage.getItem('auth_token') || localStorage.getItem('token') || ''; }
+    function esc(s) { return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    async function api(path, opts) {
+      const res = await fetch(path, Object.assign({ headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token() } }, opts || {}));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) throw new Error((data.error || 'Auth failed') + ' — go to /index/index.html and log in.');
+        throw new Error(data.error || 'Request failed');
+      }
+      return data;
+    }
+    function setStatus(msg) { document.getElementById('status').textContent = msg || ''; }
+    async function loadXp() {
+      try {
+        const d = await api('/api/xp/me');
+        document.getElementById('xpLine').textContent = `XP ${d.balance} • UNLOCKED ${d.unlocked}`;
+      } catch (e) {
+        document.getElementById('xpLine').textContent = 'XP: LOG IN';
+        setStatus(e.message);
+      }
+    }
+    function gameLink(m) {
+      if (m.game === 'holdem') return '/casino/holdem.html?match=' + m.id;
+      if (m.game === 'half_or_nothing') return '/casino/half-or-nothing.html?match=' + m.id;
+      if (m.game === 'blackjack') return '/casino/blackjack.html?match=' + m.id;
+      return '/casino/casino.html';
+    }
+    function renderMatch(m) {
+      const players = (m.players || []).map(p => esc(p.username) + ' (' + esc(p.status) + ')').join(', ');
+      const canOpen = ['holdem','half_or_nothing','blackjack'].includes(m.game);
+      return `<div class="match">
+        <div><b>#${m.id} ${esc(m.game.replace(/_/g,' ').toUpperCase())}</b> — ${esc(m.mode)} ${m.bet_amount ? '('+m.bet_amount+' XP)' : '(free)'} — <b>${esc(m.status)}</b></div>
+        <div class="muted" style="margin-top:4px">Players: ${players || 'none'}</div>
+        <div class="muted" style="margin-top:4px">${esc((m.state && m.state.message) || '')}</div>
+        ${canOpen ? `<div class="row"><a class="btn" href="${gameLink(m)}">OPEN</a></div>` : ''}
+      </div>`;
+    }
+    async function loadLobby() {
+      try {
+        const d = await api('/api/casino/lobby');
+        document.getElementById('myMatches').innerHTML = d.mine.length ? d.mine.map(renderMatch).join('') : '<div class="muted">No active matches.</div>';
+        document.getElementById('openMatches').innerHTML = d.open.length ? d.open.map(renderMatch).join('') : '<div class="muted">No open challenges.</div>';
+      } catch (e) {
+        document.getElementById('myMatches').innerHTML = '<div class="muted">Could not load lobby.</div>';
+        document.getElementById('openMatches').innerHTML = '';
+      }
+    }
+    document.getElementById('refreshBtn').addEventListener('click', () => { loadXp(); loadLobby(); });
+    loadXp();
+    loadLobby();
+  </script>
+</body>
+</html>

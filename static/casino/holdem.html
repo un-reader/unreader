@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Texas Hold'em - Un-Reader Casino</title>
+  <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+  <script src="/shared/common.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg-color,#f6f1e7);color:var(--text-color,#111);font-family:var(--body-font,"Courier New",Courier,monospace);min-height:100vh}
+    .wrap{max-width:1040px;margin:0 auto;padding:14px}
+    .topbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;border-bottom:4px double var(--text-color,#111);padding-bottom:12px}
+    .brand{font-size:24px;font-weight:900;letter-spacing:3px}
+    .spacer{flex:1}
+    .btn,button.btn{display:inline-block;min-height:44px;padding:10px 16px;border:2px solid var(--text-color,#111);background:var(--bg-color,#f6f1e7);color:var(--text-color,#111);font:inherit;font-size:12px;font-weight:900;letter-spacing:1px;text-decoration:none;cursor:pointer}
+    .btn:hover,.btn:active{background:var(--text-color,#111);color:var(--bg-color,#f6f1e7)}
+    .wallet{border:2px solid var(--text-color,#111);padding:10px 14px;font-size:13px;font-weight:bold}
+    .layout{display:grid;grid-template-columns:1.4fr .8fr;gap:14px}
+    .panel{border:2px solid var(--text-color,#111);padding:16px;background:var(--bg-color,#f6f1e7);margin-bottom:14px}
+    .panel h2{font-size:13px;letter-spacing:2px;margin-bottom:10px;border-bottom:1px solid var(--text-color,#111);padding-bottom:6px}
+    .table{border:4px solid var(--text-color,#111);padding:16px;}
+    .community{display:flex;gap:10px;flex-wrap:wrap;min-height:96px;margin:10px 0}
+    .card{width:68px;height:92px;border:2px solid var(--text-color,#111);background:var(--bg-color,#fff);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900}
+    .card.empty{background:transparent;border-style:dashed;font-size:12px;opacity:.5}
+    .players{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+    .player{border:2px solid var(--text-color,#111);padding:10px;font-size:12px;line-height:1.7;background:var(--bg-color,#fff)}
+    .player.me{outline:3px solid var(--text-color,#111);outline-offset:2px}
+    .player .name{font-weight:900;font-size:13px;letter-spacing:1px}
+    .muted{font-size:11px;line-height:1.7;opacity:.85}
+    .msg{min-height:48px;border:2px solid var(--text-color,#111);padding:10px;font-size:13px;font-weight:bold;margin-top:12px;line-height:1.5}
+    label{display:block;font-size:11px;font-weight:900;letter-spacing:1px;margin:10px 0 4px}
+    input,select{width:100%;min-height:44px;padding:8px;border:2px solid var(--text-color,#111);background:var(--bg-color,#f6f1e7);color:var(--text-color,#111);font:inherit;font-size:14px}
+    .check{display:flex;gap:8px;align-items:flex-start;font-size:11px;line-height:1.5;margin-top:10px}
+    .check input{width:auto;min-height:auto;margin-top:2px}
+    .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    #status{font-size:12px;min-height:18px;margin-top:10px;white-space:pre-wrap}
+    @media(max-width:800px){.layout{grid-template-columns:1fr}.card{width:58px;height:80px;font-size:16px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">TEXAS HOLD'EM</div>
+      <div class="spacer"></div>
+      <div class="wallet" id="xpLine">XP: ...</div>
+      <a class="btn" href="/casino/casino.html">CASINO</a>
+    </div>
+
+    <div class="layout">
+      <div>
+        <div class="panel">
+          <h2>TABLE</h2>
+          <div class="table">
+            <div class="muted" id="matchInfo">No table loaded.</div>
+            <div style="margin-top:10px;font-size:11px;font-weight:900;letter-spacing:2px">COMMUNITY CARDS</div>
+            <div class="community" id="community"></div>
+            <div style="font-size:11px;font-weight:900;letter-spacing:2px;margin-top:6px">PLAYERS</div>
+            <div class="players" id="players"></div>
+          </div>
+          <div class="msg" id="matchMsg">Create or join a table.</div>
+          <div class="row" id="matchActions"></div>
+          <div id="status" class="muted"></div>
+        </div>
+
+        <div class="panel">
+          <h2>OPEN TABLES</h2>
+          <div id="tables" class="muted">Loading...</div>
+          <div class="row"><button class="btn" id="refreshBtn" type="button">REFRESH</button></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="panel">
+          <h2>CREATE TABLE</h2>
+          <p class="muted">Fixed ante. Everyone antes the same amount when the hand starts. Check or fold. Best hand wins.</p>
+          <label for="bet">ANTE (1-50 XP each)</label>
+          <input id="bet" type="number" min="1" max="50" value="5" />
+          <label for="maxPlayers">MAX PLAYERS (2-6)</label>
+          <input id="maxPlayers" type="number" min="2" max="6" value="4" />
+          <label class="check"><input type="checkbox" id="confirmCreate" /> <span>I understand this is a real XP table. Players agree by joining; XP locks when the hand starts.</span></label>
+          <div class="row"><button class="btn" id="createBtn" type="button" style="width:100%;min-height:54px;font-size:15px">CREATE TABLE</button></div>
+        </div>
+        <div class="panel">
+          <h2>HOW IT WORKS</h2>
+          <div class="muted">
+            1. Creator opens a table with an ante.<br>
+            2. Players join (agreeing to that ante).<br>
+            3. Creator starts the hand — antes lock.<br>
+            4. Each turn: CHECK or FOLD.<br>
+            5. Best 5-card hand wins the pot.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    function token(){return localStorage.getItem('auth_token')||localStorage.getItem('token')||''}
+    function esc(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+    function me(){return (localStorage.getItem('username')||localStorage.getItem('user')||'').toLowerCase()}
+    async function api(path,opts){const res=await fetch(path,Object.assign({headers:{'Content-Type':'application/json','Authorization':'Bearer '+token()}},opts||{}));const data=await res.json().catch(()=>({}));if(!res.ok){if(res.status===401||res.status===403) throw new Error((data.error||'Auth failed')+' — go to /index/index.html and log in.');throw new Error(data.error||'Request failed');}return data;}
+    function setStatus(msg){document.getElementById('status').textContent=msg||''}
+    async function loadXp(){try{const d=await api('/api/xp/me');document.getElementById('xpLine').textContent=`XP ${d.balance} • UNLOCKED ${d.unlocked}`;}catch(e){document.getElementById('xpLine').textContent='XP: LOG IN';}}
+    let currentMatchId=null, pollTimer=null;
+
+    function cardEl(c,empty){const d=document.createElement('div'); d.className='card'+(empty?' empty':''); d.textContent=c; return d;}
+    function renderMatch(m){
+      currentMatchId=m.id;
+      const s=m.state||{};
+      document.getElementById('matchInfo').textContent = `Match #${m.id} • ${m.status} • ante ${m.bet_amount} XP • pot ${s.pot||0} XP • phase ${s.phase||'?'}`;
+      const comm=document.getElementById('community'); comm.innerHTML='';
+      const cards=(s.community&&s.community.length)?s.community:[];
+      for(let i=0;i<5;i++) comm.appendChild(cardEl(cards[i]||'--', !cards[i]));
+      const myName=me();
+      const pEl=document.getElementById('players'); pEl.innerHTML='';
+      (s.players||m.players||[]).forEach(p=>{
+        const d=document.createElement('div'); d.className='player'+(p.username && p.username.toLowerCase()===myName?' me':'');
+        const hole=(p.hole||[]).join(' ');
+        const tags=[p.folded?'FOLDED':'', p.allIn?'ALL-IN':'', p.status||''].filter(Boolean).join(' • ');
+        d.innerHTML=`<div class="name">${esc(p.username||'?')}</div>
+          <div>${esc(tags)}</div>
+          <div>Cards: <b>${esc(hole||'?? ??')}</b></div>
+          <div>Committed: ${esc(String(p.committed ?? '-'))} XP</div>
+          ${p.handRank?`<div>Hand: ${esc(p.handRank)}</div>`:''}`;
+        pEl.appendChild(d);
+      });
+      if(!(s.players||m.players||[]).length) pEl.innerHTML='<div class="muted">No players yet.</div>';
+      document.getElementById('matchMsg').textContent=s.message||'';
+
+      const actions=document.getElementById('matchActions'); actions.innerHTML='';
+      const mine=(m.players||[]).some(p=>p.username.toLowerCase()===myName);
+      const isCreator=(m.creator||'').toLowerCase()===myName;
+      if(m.status==='open' && !mine){
+        const b=document.createElement('button'); b.className='btn'; b.textContent='JOIN TABLE (agree to ante)';
+        b.onclick=async()=>{try{const d=await api('/api/casino/pvp/accept',{method:'POST',body:JSON.stringify({match_id:m.id})}); renderMatch(d.match); await loadTables();}catch(e){setStatus(e.message);}};
+        actions.appendChild(b);
+      }
+      if(m.status==='open' && isCreator){
+        const b=document.createElement('button'); b.className='btn'; b.textContent='START HAND (locks antes)';
+        b.onclick=async()=>{try{const d=await api('/api/casino/holdem/start',{method:'POST',body:JSON.stringify({match_id:m.id})}); renderMatch(d.match); await loadXp(); await loadTables();}catch(e){setStatus(e.message);}};
+        actions.appendChild(b);
+        const c=document.createElement('button'); c.className='btn'; c.textContent='CANCEL TABLE';
+        c.onclick=async()=>{try{const d=await api('/api/casino/pvp/decline',{method:'POST',body:JSON.stringify({match_id:m.id})}); renderMatch(d.match); await loadTables();}catch(e){setStatus(e.message);}};
+        actions.appendChild(c);
+      }
+      if(m.status==='active' && s.turnUser && s.turnUser.toLowerCase()===myName){
+        ['check','fold'].forEach(act=>{ const b=document.createElement('button'); b.className='btn'; b.textContent=act.toUpperCase(); b.onclick=async()=>{try{const d=await api('/api/casino/holdem/action',{method:'POST',body:JSON.stringify({match_id:m.id,action:act})}); renderMatch(d.match); await loadXp();}catch(e){setStatus(e.message);}}; actions.appendChild(b); });
+      }
+      if(m.status==='active' || m.status==='open'){
+        const b=document.createElement('button'); b.className='btn'; b.textContent='REFRESH'; b.onclick=()=>loadMatch(m.id); actions.appendChild(b);
+      }
+    }
+
+    async function loadMatch(id){ try{ const d=await api('/api/casino/match/'+encodeURIComponent(id)); renderMatch(d.match);}catch(e){setStatus(e.message);} }
+    window.loadMatch = loadMatch;
+
+    async function loadTables(){
+      try{
+        const d=await api('/api/casino/lobby');
+        const holdem=(d.open||[]).filter(m=>m.game==='holdem').concat((d.mine||[]).filter(m=>m.game==='holdem'));
+        const seen=new Set(); const uniq=holdem.filter(m=>{if(seen.has(m.id)) return false; seen.add(m.id); return true;});
+        document.getElementById('tables').innerHTML = uniq.length ? uniq.map(m=>{
+          const players=(m.players||[]).map(p=>esc(p.username)).join(', ');
+          return `<div style="border:1px solid var(--text-color,#111);padding:10px;margin:8px 0;font-size:12px">
+            <b>#${m.id}</b> — ante ${m.bet_amount} XP — ${esc(m.status)}<br>
+            <span class="muted">Players: ${players||'none'}</span>
+            <div class="row"><button class="btn" onclick="window.loadMatch(${m.id})">OPEN</button></div>
+          </div>`;
+        }).join('') : '<div class="muted">No open holdem tables.</div>';
+      }catch(e){ document.getElementById('tables').textContent='Could not load tables.'; }
+    }
+
+    document.getElementById('createBtn').addEventListener('click', async () => {
+      setStatus('');
+      if(!document.getElementById('confirmCreate').checked){setStatus('Check the confirm box to create a real XP table.');return;}
+      try{
+        const d=await api('/api/casino/pvp/create',{method:'POST',body:JSON.stringify({game:'holdem',bet_amount:Number(document.getElementById('bet').value||0),max_players:Number(document.getElementById('maxPlayers').value||4)})});
+        renderMatch(d.match); await loadTables(); await loadXp();
+      }catch(e){setStatus(e.message);}
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', ()=>{ loadTables(); if(currentMatchId) loadMatch(currentMatchId); loadXp(); });
+    async function init(){ await loadXp(); await loadTables(); const id=new URLSearchParams(location.search).get('match'); if(id) await loadMatch(Number(id)); pollTimer=setInterval(()=>{ if(currentMatchId) loadMatch(currentMatchId); }, 4000); }
+    init();
+  </script>
+</body>
+</html>

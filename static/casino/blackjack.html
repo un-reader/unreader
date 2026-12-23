@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Blackjack - Un-Reader Casino</title>
+  <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+  <script src="/shared/common.js"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg-color,#f6f1e7);color:var(--text-color,#111);font-family:var(--body-font,"Courier New",Courier,monospace);min-height:100vh}
+    .wrap{max-width:980px;margin:0 auto;padding:14px}
+    .topbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px;border-bottom:4px double var(--text-color,#111);padding-bottom:12px}
+    .brand{font-size:24px;font-weight:900;letter-spacing:3px}
+    .spacer{flex:1}
+    .btn,button.btn{display:inline-block;min-height:44px;padding:10px 16px;border:2px solid var(--text-color,#111);background:var(--bg-color,#f6f1e7);color:var(--text-color,#111);font:inherit;font-size:12px;font-weight:900;letter-spacing:1px;text-decoration:none;cursor:pointer}
+    .btn:hover,.btn:active{background:var(--text-color,#111);color:var(--bg-color,#f6f1e7)}
+    .btn.primary{font-size:15px;min-height:54px;padding:12px 24px}
+    .wallet{border:2px solid var(--text-color,#111);padding:10px 14px;font-size:13px;font-weight:bold}
+    .layout{display:grid;grid-template-columns:1.5fr .8fr;gap:14px}
+    .panel{border:2px solid var(--text-color,#111);padding:16px;background:var(--bg-color,#f6f1e7)}
+    .panel h2{font-size:13px;letter-spacing:2px;margin-bottom:10px;border-bottom:1px solid var(--text-color,#111);padding-bottom:6px}
+    .table{border:4px solid var(--text-color,#111);padding:16px;}
+    .hand-label{font-size:11px;letter-spacing:2px;font-weight:900;margin-bottom:8px;margin-top:8px}
+    .cards{display:flex;gap:10px;flex-wrap:wrap;min-height:96px;align-items:flex-start}
+    .card{width:72px;height:96px;border:2px solid var(--text-color,#111);background:var(--bg-color,#fff);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:900;position:relative}
+    .card.back{background:repeating-linear-gradient(45deg,transparent,transparent 6px,rgba(0,0,0,.08) 6px,rgba(0,0,0,.08) 12px)}
+    .total{font-size:12px;margin-top:6px;font-weight:bold}
+    .result{min-height:54px;border:2px solid var(--text-color,#111);padding:12px;font-size:14px;font-weight:bold;line-height:1.5;margin-top:14px}
+    .result.win{background:var(--text-color,#111);color:var(--bg-color,#f6f1e7)}
+    .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    label{display:block;font-size:11px;font-weight:900;letter-spacing:1px;margin:10px 0 4px}
+    input,select{width:100%;min-height:44px;padding:8px;border:2px solid var(--text-color,#111);background:var(--bg-color,#f6f1e7);color:var(--text-color,#111);font:inherit;font-size:14px}
+    .check{display:flex;gap:8px;align-items:flex-start;font-size:11px;line-height:1.5;margin-top:10px}
+    .check input{width:auto;min-height:auto;margin-top:2px}
+    .muted{font-size:11px;line-height:1.7;opacity:.85}
+    #status{font-size:12px;min-height:18px;margin-top:10px;white-space:pre-wrap}
+    @media(max-width:760px){.layout{grid-template-columns:1fr}.card{width:60px;height:84px;font-size:17px}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">BLACKJACK</div>
+      <div class="spacer"></div>
+      <div class="wallet" id="xpLine">XP: ...</div>
+      <a class="btn" href="/casino/casino.html">CASINO</a>
+    </div>
+    <div class="layout">
+      <div class="panel">
+        <h2>TABLE</h2>
+        <div class="table">
+          <div class="hand-label">DEALER <span id="dealerTotal"></span></div>
+          <div class="cards" id="dealerCards"></div>
+          <div style="height:16px"></div>
+          <div class="hand-label">YOU <span id="playerTotal"></span></div>
+          <div class="cards" id="playerCards"></div>
+        </div>
+        <div class="result" id="result">Deal a hand to start.</div>
+        <div class="actions" id="actions"></div>
+        <div id="status" class="muted"></div>
+      </div>
+      <div class="panel">
+        <h2>NEW HAND</h2>
+        <label for="mode">MODE</label>
+        <select id="mode">
+          <option value="free">Free play (no XP)</option>
+          <option value="bet">Bet XP</option>
+        </select>
+        <label for="bet">STAKE (1-50 XP)</label>
+        <input id="bet" type="number" min="1" max="50" value="5" />
+        <label class="check"><input type="checkbox" id="confirmBet" /> <span>I confirm I want to stake this XP (bet mode only).</span></label>
+        <div style="margin-top:14px"><button class="btn primary" id="dealBtn" type="button" style="width:100%">DEAL</button></div>
+        <div class="muted" style="margin-top:14px">Dealer stands on 17. Blackjack pays 3:2. Double draws one card and ends your turn.</div>
+      </div>
+    </div>
+  </div>
+  <script>
+    function token(){return localStorage.getItem('auth_token')||localStorage.getItem('token')||''}
+    async function api(path,opts){const res=await fetch(path,Object.assign({headers:{'Content-Type':'application/json','Authorization':'Bearer '+token()}},opts||{}));const data=await res.json().catch(()=>({}));if(!res.ok){if(res.status===401||res.status===403) throw new Error((data.error||'Auth failed')+' — go to /index/index.html and log in.');throw new Error(data.error||'Request failed');}return data;}
+    function setStatus(msg){document.getElementById('status').textContent=msg||''}
+    async function loadXp(){try{const d=await api('/api/xp/me');document.getElementById('xpLine').textContent=`XP ${d.balance} • UNLOCKED ${d.unlocked}`;}catch(e){document.getElementById('xpLine').textContent='XP: LOG IN';}}
+    let currentMatchId=null;
+    function cardEl(c){
+      const d=document.createElement('div');
+      d.className='card'+(c==='??'?' back':'');
+      d.textContent=c==='??'?'?':c;
+      return d;
+    }
+    function renderCards(id,cards){const el=document.getElementById(id); el.innerHTML=''; (cards||[]).forEach(c=>el.appendChild(cardEl(c))); if(!cards||!cards.length) el.innerHTML='<div class="muted">No cards</div>'; }
+    function renderMatch(m){
+      currentMatchId=m.id; const s=m.state||{};
+      renderCards('dealerCards', s.dealerCards||[]);
+      renderCards('playerCards', s.playerCards||[]);
+      document.getElementById('dealerTotal').textContent = s.dealerTotal!=null ? `(${s.dealerTotal})` : '';
+      document.getElementById('playerTotal').textContent = s.playerTotal!=null ? `(${s.playerTotal})` : '';
+      const resEl=document.getElementById('result');
+      resEl.textContent=s.message||'';
+      const win = s.result==='win'||s.result==='blackjack';
+      resEl.className='result '+(win?'win':'');
+      const actions=document.getElementById('actions'); actions.innerHTML='';
+      if(s.phase==='player'){
+        ['hit','stand','double'].forEach(act=>{
+          if(act==='double'&&!s.canDouble) return;
+          const b=document.createElement('button'); b.className='btn'+(act==='hit'?' primary':''); b.textContent=act.toUpperCase();
+          b.onclick=()=>doAction(act); actions.appendChild(b);
+        });
+      } else if (m.status==='settled') {
+        const b=document.createElement('button'); b.className='btn'; b.textContent='NEW HAND'; b.onclick=()=>document.getElementById('dealBtn').click(); actions.appendChild(b);
+      }
+    }
+    async function doAction(action){
+      setStatus('');
+      try{
+        if(action==='double'){ if(!confirm('Double down? This doubles your stake.')) return; }
+        const d=await api('/api/casino/solo/action',{method:'POST',body:JSON.stringify({match_id:currentMatchId,action})});
+        renderMatch(d.match); await loadXp();
+      }catch(e){setStatus(e.message);}
+    }
+    document.getElementById('dealBtn').addEventListener('click', async () => {
+      setStatus('');
+      const mode=document.getElementById('mode').value; const bet=Number(document.getElementById('bet').value||0);
+      if(mode==='bet'&&!document.getElementById('confirmBet').checked){setStatus('Check the confirm box to stake XP.'); return;}
+      const btn=document.getElementById('dealBtn');
+      try{ btn.disabled=true; const d=await api('/api/casino/solo/start',{method:'POST',body:JSON.stringify({game:'blackjack',mode,bet_amount:bet})}); renderMatch(d.match); await loadXp(); }
+      catch(e){setStatus(e.message);} finally{btn.disabled=false;}
+    });
+    async function loadMatchFromQuery(){ const id=new URLSearchParams(location.search).get('match'); if(!id) return; try{ const d=await api('/api/casino/match/'+encodeURIComponent(id)); renderMatch(d.match);}catch(e){setStatus(e.message);} }
+    loadXp(); loadMatchFromQuery();
+  </script>
+</body>
+</html>
