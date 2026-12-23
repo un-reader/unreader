@@ -31,7 +31,7 @@
         body[data-mode="packs"] .canvas-wrap, body[data-mode="packs"] .hud,
         body[data-mode="online"] .canvas-wrap, body[data-mode="online"] .hud { display: none; }
 
-        .hud { display: flex; align-items: center; padding: 0 10px; min-height: 36px; border: 2px solid #000; border-bottom: 0; background: #f0f0f0; font: bold 12px "Courier New", monospace; white-space: nowrap; }
+        .hud { display: flex; align-items: center; padding: 0 10px; min-height: 36px; border: 2px solid #000; background: #f0f0f0; font: bold 12px "Courier New", monospace; white-space: nowrap; }
         .hud-name { flex: 1; min-width: 0; margin: 0 8px; overflow: hidden; text-overflow: ellipsis; font-weight: normal; }
         .hud-stats .stat { margin-left: 12px; }
 
@@ -86,8 +86,23 @@
         .toolbar { flex-wrap: wrap; margin-top: 6px; }
         .toolbar > * { width: 100%; }
         .tool-hint { padding: 7px 10px; border: 2px solid #000; background: #fff; font: bold 12px "Courier New", monospace; }
+        .editor-history { display: grid; grid-template-columns: 1fr 1fr; grid-gap: 6px; margin-top: 6px; }
+        .editor-history .btn { width: 100%; }
+        .editor-click-delay { display: block; margin-top: 6px; padding: 8px; border: 2px solid #000; background: #f0f0f0; font: bold 11px "Courier New", monospace; }
+        .editor-click-delay input { width: 100%; margin-top: 8px; }
+        .editor-click-delay output { float: right; }
+        .editor-snap-setting { display: flex; align-items: center; margin-top: 6px; padding: 8px; border: 2px solid #000; background: #f0f0f0; font: bold 11px "Courier New", monospace; }
+        .editor-snap-setting input { width: 20px; height: 20px; margin: 0 8px 0 0; }
+        .editor-inspector { margin-top: 6px; padding: 8px; border: 2px solid #000; background: #fff; }
+        .editor-inspector[hidden] { display: none; }
+        .editor-inspector-title { margin-bottom: 6px; font: bold 12px "Courier New", monospace; }
+        .editor-property-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); grid-gap: 6px; }
+        .editor-property-grid label { font: bold 10px "Courier New", monospace; }
+        .editor-property-grid input { width: 100%; height: 38px; margin-top: 3px; padding: 4px; border: 2px solid #000; border-radius: 0; background: #fff; font: bold 13px "Courier New", monospace; user-select: text; -webkit-user-select: text; }
+        .editor-inspector .btn { width: 100%; margin-top: 6px; }
         .tool-group { margin-top: 6px; border: 2px solid #000; background: #f0f0f0; }
-        .group-title { padding: 3px 10px; background: #000; color: #fff; font: bold 11px "Courier New", monospace; letter-spacing: 1px; }
+        .group-title { display: block; padding: 6px 10px; background: #000; color: #fff; font: bold 11px "Courier New", monospace; letter-spacing: 1px; cursor: pointer; }
+        .tool-group[open] > .group-title { margin-bottom: 2px; }
         .tool-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-gap: 6px; padding: 8px; }
         .tool-grid .btn { width: 100%; padding: 4px; }
         .field { display: block; padding: 8px; font: bold 11px "Courier New", monospace; }
@@ -136,10 +151,25 @@
             .joystick { width: 84px; height: 84px; }
             .joystick-stick { left: 22px; top: 22px; }
         }
-    #clueBox,#demo-controls{display:none!important}
+        @media (min-width: 900px) {
+            body[data-mode="edit"] .window { max-width: 1160px; }
+            body[data-mode="edit"] .content {
+                display: grid;
+                grid-template-columns: minmax(0, 640px) minmax(280px, 1fr);
+                grid-template-rows: 36px auto auto auto auto;
+                align-items: start;
+                column-gap: 10px;
+            }
+            body[data-mode="edit"] .content > * { max-width: none; }
+            body[data-mode="edit"] .hud { grid-column: 1; grid-row: 1; }
+            body[data-mode="edit"] .canvas-wrap { grid-column: 1; grid-row: 2; border-top: 0; }
+            body[data-mode="edit"] .pack-bar { grid-column: 1; grid-row: 3; }
+            body[data-mode="edit"] #user-editor-toolbar { grid-column: 2; grid-row: 1 / span 2; }
+            body[data-mode="edit"] #user-editor-actions { grid-column: 2; grid-row: 3 / span 2; }
+            body[data-mode="edit"] #instructions { grid-column: 1 / -1; grid-row: 5; }
+        }
+    #demo-controls{display:none!important}
 .mode-tabs{grid-template-columns:repeat(4,1fr)}
-body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;font-size:15px}
-#clueBox button{min-height:46px;margin-right:10px}
 
 .tool-grid .btn, .online-actions .btn, .list-item button { min-height: 44px; }
 .editor-help { margin: 6px 0; padding: 10px; border: 1px solid #000; line-height: 1.5; background: #fff; }
@@ -176,7 +206,6 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                 </span>
             </div>
 
-            <div id="clueBox"><button class="btn" onclick="var h=document.getElementById('clue');h.hidden=!h.hidden">HINT</button><span id="clue" hidden></span></div>
             <div class="canvas-wrap">
                 <canvas id="game" width="640" height="400"></canvas>
             </div>
@@ -233,9 +262,25 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
 
             <div class="toolbar" id="user-editor-toolbar" style="display:none;">
                 <div class="tool-hint" id="tool-hint">TOOL: SELECT</div>
-                <details class="editor-help"><summary>EDITOR HELP</summary><p>Select a tool, then use the chamber canvas to place or draw. Use SELECT to inspect objects and ERASE to remove them. WIRE connects a button or trigger to a door or laser.</p><p>Use TEST to play the current chamber. SAVE keeps your pack in this browser. Export a copy from PACKS to keep a backup.</p></details>
-                <div class="tool-group">
-                    <div class="group-title">DRAW</div>
+                <div class="editor-history">
+                    <button class="btn" id="editor-undo" onclick="editorUndo()" disabled>UNDO</button>
+                    <button class="btn" id="editor-redo" onclick="editorRedo()" disabled>REDO</button>
+                </div>
+                <label class="editor-click-delay">CLICK DELAY <output id="editor-click-delay-value" for="editor-click-delay-input">350 ms</output>
+                    <input id="editor-click-delay-input" type="range" min="0" max="1000" step="50" value="350" oninput="editorSetClickDelay(this.value)" aria-label="Editor canvas click delay in milliseconds" />
+                </label>
+                <label class="editor-snap-setting">
+                    <input id="editor-snap-to-grid" type="checkbox" checked onchange="editorSetGridSnap(this.checked)" />
+                    SNAP DRAGGED OBJECTS TO GRID
+                </label>
+                <div class="editor-inspector" id="editor-inspector" hidden>
+                    <div class="editor-inspector-title" id="editor-inspector-title">SELECTED OBJECT</div>
+                    <div class="editor-property-grid" id="editor-property-grid"></div>
+                    <button class="btn" onclick="editorApplyProperties()">APPLY CHANGES</button>
+                </div>
+                <details class="editor-help" name="editor-sections"><summary>EDITOR HELP</summary><p>Select a tool, then use the chamber canvas to place or draw. SELECT lets you drag objects and edit their values. UNDO / REDO or Ctrl+Z / Ctrl+Y reverses up to 100 edits. ERASE removes objects. WIRE connects a button or trigger to a door or laser.</p><p>Use TEST to play the current chamber. SAVE keeps your pack in this browser. Export a copy from PACKS to keep a backup.</p></details>
+                <details class="tool-group" name="editor-sections" open>
+                    <summary class="group-title">DRAW</summary>
                     <div class="tool-grid">
                         <button class="btn selected" data-tool="select" onclick="selectTool('select')">SELECT</button>
                         <button class="btn" data-tool="platform" onclick="selectTool('platform')">PLATFORM</button>
@@ -247,9 +292,9 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                         <button class="btn" data-tool="target" onclick="selectTool('target')">PLATE LANDING</button>
                         <button class="btn" data-tool="erase" onclick="selectTool('erase')">ERASE</button>
                     </div>
-                </div>
-                <div class="tool-group">
-                    <div class="group-title">LOGIC</div>
+                </details>
+                <details class="tool-group" name="editor-sections">
+                    <summary class="group-title">LOGIC</summary>
                     <div class="tool-grid">
                         <button class="btn" data-tool="button" onclick="selectTool('button')">BUTTON</button>
                         <button class="btn" data-tool="trigger" onclick="selectTool('trigger')">TOUCH TRIGGER</button>
@@ -258,9 +303,9 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                         <button class="btn" data-tool="laser" onclick="selectTool('laser')">LASER</button>
                         <button class="btn" data-tool="wire" onclick="selectTool('wire')">WIRE</button>
                     </div>
-                </div>
-                <div class="tool-group">
-                    <div class="group-title">PLACE</div>
+                </details>
+                <details class="tool-group" name="editor-sections">
+                    <summary class="group-title">PLACE</summary>
                     <div class="tool-grid">
                         <button class="btn" data-tool="start" onclick="selectTool('start')">START</button>
                         <button class="btn" data-tool="exit" onclick="selectTool('exit')">EXIT</button>
@@ -268,12 +313,12 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                         <button class="btn" data-tool="upgrade" onclick="selectTool('upgrade')">UPGRADE</button>
                         <button class="btn" data-tool="portal" onclick="selectTool('portal')">PORTAL</button>
                     </div>
-                </div>
+                </details>
             </div>
 
             <div class="toolbar" id="user-editor-actions" style="display:none;">
-                <div class="tool-group">
-                    <div class="group-title">LEVEL</div>
+                <details class="tool-group" name="editor-sections">
+                    <summary class="group-title">LEVEL</summary>
                     <div class="tool-grid">
                         <button class="btn primary" onclick="editorTest()">TEST</button>
                         <button class="btn" onclick="editorNewLevel()">NEW LEVEL</button>
@@ -288,16 +333,16 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                             <option value="2">2 - Both Orange and Blue</option>
                         </select>
                     </label>
-                </div>
-                <div class="tool-group">
-                    <div class="group-title">PACK</div>
+                </details>
+                <details class="tool-group" name="editor-sections">
+                    <summary class="group-title">PACK</summary>
                     <div class="tool-grid">
                         <button class="btn" onclick="editorSavePack()">SAVE</button>
                         <button class="btn" onclick="editorCopyPack()">COPY PACK</button>
                         <button class="btn" onclick="onlinePublish()">PUBLISH / UPDATE</button>
                         <button class="btn dev-only" style="display:none;" onclick="editorExportGame()">EXPORT DROP-IN HTML</button>
                     </div>
-                </div>
+                </details>
             </div>
 
             <div class="online-panel" id="online-panel">
@@ -392,6 +437,15 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
             var ctx = canvas.getContext('2d');
             var W = canvas.width;
             var H = canvas.height;
+            var editorSections = document.querySelectorAll('#user-editor-toolbar details, #user-editor-actions details');
+            for (var es = 0; es < editorSections.length; es++) {
+                editorSections[es].addEventListener('toggle', function() {
+                    if (!this.open) return;
+                    for (var otherSection = 0; otherSection < editorSections.length; otherSection++) {
+                        if (editorSections[otherSection] !== this) editorSections[otherSection].open = false;
+                    }
+                });
+            }
 
             var GRAVITY = 0.45;
             var MOVE_SPEED = 3.2;
@@ -413,9 +467,22 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
             var cubes = [];
             var cube = null;
             var levelClear = false;
-            var editorTool = 'platform';
+            var editorTool = 'select';
             var editorSelection = null;
             var editorSelectionOffset = null;
+            var editorPointerStart = null;
+            var editorActionBefore = null;
+            var editorUndoStack = [];
+            var editorRedoStack = [];
+            var editorHistoryOwner = '';
+            var editorClickDelay = 350;
+            var editorLastClickAt = 0;
+            var editorSnapToGrid = true;
+            try {
+                var savedEditorClickDelay = parseInt(localStorage.getItem('portal2d_editor_click_delay'), 10);
+                if (isFinite(savedEditorClickDelay) && savedEditorClickDelay >= 0 && savedEditorClickDelay <= 1000) editorClickDelay = savedEditorClickDelay;
+                editorSnapToGrid = localStorage.getItem('portal2d_editor_snap_to_grid') !== 'false';
+            } catch (e) {}
             var editorDragging = false;
             var editorDragStart = null;
             var editorDragEnd = null;
@@ -739,7 +806,7 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
             function traceLaser(laser) {
                 var out = [], sx = laser.x, sy = laser.y;
                 var dx = Math.cos(laser.angle), dy = Math.sin(laser.angle);
-                var remaining = Math.sqrt(W * W + H * H) + 100, hops = 0;
+                var maxDist = Math.sqrt(W * W + H * H) + 100, remaining = maxDist, hops = 0;
                 var lastPortal = null;
                 while (remaining > 1 && hops < 8) {
                     var hit = raycast(sx, sy, dx, dy);
@@ -777,15 +844,13 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                             y2: sy + dy * portalDist
                         });
 
-                        remaining -= portalDist;
-
                         var next = transformRayThroughPortal(dx, dy, portal.p, portal.other);
                         dx = next.x;
                         dy = next.y;
 
                         sx = portal.other.x + portal.other.normal.x * 4;
                         sy = portal.other.y + portal.other.normal.y * 4;
-                        remaining = Math.max(0, remaining - 4);
+                        remaining = maxDist;
 
                         lastPortal = portal.key === 'A' ? 'B' : 'A';
                         hops++;
@@ -869,9 +934,10 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                     packBar.style.display = 'flex';
                     userToolbar.style.display = 'flex';
                     userActions.style.display = 'flex';
-                    instructions.innerText = 'EDITOR: drag to create entities. SELECT moves existing entities. WIRE connects buttons/triggers/laser triggers to doors or lasers. Delete removes selected entities. Test before publishing.';
+                    instructions.innerText = 'EDITOR: SELECT then drag objects to move them or edit their values. Ctrl+Z / Ctrl+Y undo and redo. Drag to draw with placement tools. Test before publishing.';
                     toast('LEVEL EDITOR');
                     loadLevel(levelIndex);
+                    selectTool('select');
                     updateAimSnap();
                 } else {
                     packBar.style.display = 'flex';
@@ -896,13 +962,18 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                 if (!levels.length) return;
                 if (index < 0) index = 0;
                 if (index >= levels.length) index = levels.length - 1;
+                var historyOwner = getActivePack().id + ':' + index;
+                if (historyOwner !== editorHistoryOwner) {
+                    editorHistoryOwner = historyOwner;
+                    editorUndoStack = [];
+                    editorRedoStack = [];
+                    editorSelection = null;
+                    syncEditorHistoryButtons();
+                    updateEditorInspector();
+                }
                 if (demoRecording && index !== levelIndex) stopPortalDemoRecording();
                 if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; }
                 levelIndex = index;
-                var clue=document.getElementById('clue');
-                clue.hidden=true;
-                clue.textContent=["Walk to the lit exit.", "Grab the falling cube. Drop it on the switch and walk through.", "Jump through the slot, collect the upgrade and shoot the floor.", "Place blue on a step. Orange is already upstairs.", "Bring one cube down at a time. From the left shelf, aim at the ceiling above the exit.", "The beam enters orange. Look for a bare patch high on the right wall.", "Line up a shot across the receiver before jumping. Pause on each island.", "Collect the second firing mode. Aim along the floor beyond the pit.", "Look up from the far right. The ceiling above the ledge is visible.", "Keep your home portal. Move the far end under the cube carrier, then move the home end away from the door.", "Leave the weight behind before crossing the field.", "Walk onto the launch plate and let it steer.", "Take the flight out. Bring the cargo back through the ceiling.", "Catch the beam at the ceiling and send it across the room.", "Power the emitter with the cube. The receiver is on the right.", "Drop onto each shelf from above. For the last trip, aim just outside the central roof.", "Carry the cube across the pit. Leave it before the field.", "After landing, look up past the edge of the final shelf.", "Drop just past the upper floor\u2019s right edge and steer left. Then reuse both portals.", "Leave a cube on duty. After landing, route the overhead beam toward the field."][index] || '';
-                document.getElementById('clueBox').style.visibility=getActivePack().id==='builtin'?'visible':'hidden';
                 var lvl = levels[index];
                 ensureLevelMechanics(lvl);
                 purgeUselessUpgrades(lvl);
@@ -943,6 +1014,14 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                     keys[key] = true;
                 }
                 if (!isTextInput && ['arrowup','arrowdown','arrowleft','arrowright',' '].indexOf(e.key.toLowerCase()) !== -1) e.preventDefault();
+                if (!isTextInput && mode === 'edit' && (e.ctrlKey || e.metaKey) && key === 'z') {
+                    e.preventDefault();
+                    if (e.shiftKey) editorRedo(); else editorUndo();
+                    return;
+                }
+                if (!isTextInput && mode === 'edit' && (e.ctrlKey || e.metaKey) && key === 'y') {
+                    e.preventDefault(); editorRedo(); return;
+                }
                 if (!isTextInput && mode === 'edit' && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); deleteSelection(); }
                 if (mode === 'play') {
                     if (e.key.toLowerCase() === 'q') firePortal('blue');
@@ -976,7 +1055,17 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                 ];
                 for (var li = 0; li < lists.length; li++) {
                     var arr = lvl[lists[li][0]] || [];
-                    for (var i = arr.length - 1; i >= 0; i--) { var o = arr[i]; if (x >= o.x && x <= o.x + (o.w || 10) && y >= o.y && y <= o.y + (o.h || 10)) return { list: lists[li][0], index: i, type: lists[li][1] }; }
+                    for (var i = arr.length - 1; i >= 0; i--) {
+                        var o = arr[i];
+                        if (lists[li][1] === 'laser') {
+                            if (Math.abs(x - o.x) <= 12 && Math.abs(y - o.y) <= 12) return { list: lists[li][0], index: i, type: lists[li][1] };
+                            continue;
+                        }
+                        var w = o.w || 10, h = o.h || 10;
+                        var padX = Math.min(6, Math.max(0, (GRID - w) / 2));
+                        var padY = Math.min(6, Math.max(0, (GRID - h) / 2));
+                        if (x >= o.x - padX && x <= o.x + w + padX && y >= o.y - padY && y <= o.y + h + padY) return { list: lists[li][0], index: i, type: lists[li][1] };
+                    }
                 }
                 var cubes = lvl.cubes || [];
                 for (var ci = cubes.length - 1; ci >= 0; ci--) {
@@ -989,6 +1078,65 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                 return null;
             }
             function editorGetEntity(sel) { var l = levels[levelIndex]; if (!sel) return null; if (sel.list === 'start') return l.start; if (sel.list === 'exit') return l.exit; if (sel.list === 'cubeStart') return l.cubeStart; return (l[sel.list] || [])[sel.index] || null; }
+            function updateEditorInspector() {
+                var panel = document.getElementById('editor-inspector');
+                var title = document.getElementById('editor-inspector-title');
+                var grid = document.getElementById('editor-property-grid');
+                if (!panel || !grid) return;
+                var obj = mode === 'edit' ? editorGetEntity(editorSelection) : null;
+                if (!obj) { panel.hidden = true; grid.innerHTML = ''; return; }
+                panel.hidden = false;
+                title.innerText = 'SELECTED ' + editorSelection.type.toUpperCase();
+                var properties = [['x', obj.x], ['y', obj.y]];
+                if (typeof obj.w === 'number') properties.push(['w', obj.w]);
+                if (typeof obj.h === 'number') properties.push(['h', obj.h]);
+                if (editorSelection.type === 'laser') properties.push(['angle', obj.angle * 180 / Math.PI]);
+                grid.innerHTML = '';
+                for (var i = 0; i < properties.length; i++) {
+                    var key = properties[i][0];
+                    var label = document.createElement('label');
+                    label.innerText = key === 'angle' ? 'ANGLE (DEG)' : key.toUpperCase();
+                    var input = document.createElement('input');
+                    input.type = 'number';
+                    input.step = key === 'angle' ? 'any' : '1';
+                    input.value = Number(properties[i][1]).toFixed(key === 'angle' ? 1 : 0);
+                    input.setAttribute('data-property', key);
+                    input.setAttribute('aria-label', key === 'angle' ? 'Angle in degrees' : key.toUpperCase());
+                    input.addEventListener('keydown', function(e) {
+                        if (e.key === 'Enter') { e.preventDefault(); editorApplyProperties(); }
+                    });
+                    label.appendChild(input);
+                    grid.appendChild(label);
+                }
+            }
+            window.editorApplyProperties = function() {
+                var obj = editorGetEntity(editorSelection);
+                if (!obj) return;
+                var beforeState = editorSnapshot();
+                var inputs = document.querySelectorAll('#editor-property-grid [data-property]');
+                var values = {};
+                for (var i = 0; i < inputs.length; i++) {
+                    var value = Number(inputs[i].value);
+                    if (!inputs[i].value || !isFinite(value)) { toast('ENTER VALID NUMBERS'); return; }
+                    values[inputs[i].getAttribute('data-property')] = value;
+                }
+                var x = Object.prototype.hasOwnProperty.call(values, 'x') ? values.x : obj.x;
+                var y = Object.prototype.hasOwnProperty.call(values, 'y') ? values.y : obj.y;
+                var w = Object.prototype.hasOwnProperty.call(values, 'w') ? values.w : obj.w;
+                var h = Object.prototype.hasOwnProperty.call(values, 'h') ? values.h : obj.h;
+                if (x < 0 || y < 0 || x > W || y > H ||
+                    (typeof w === 'number' && (w <= 0 || x + w > W)) ||
+                    (typeof h === 'number' && (h <= 0 || y + h > H))) {
+                    toast('OBJECT MUST FIT INSIDE THE CHAMBER'); return;
+                }
+                obj.x = x; obj.y = y;
+                if (typeof w === 'number') obj.w = w;
+                if (typeof h === 'number') obj.h = h;
+                if (Object.prototype.hasOwnProperty.call(values, 'angle')) obj.angle = values.angle * Math.PI / 180;
+                touchEditor(beforeState);
+                updateEditorInspector();
+                toast('OBJECT UPDATED');
+            };
             function remapWiresAfterDelete(lvl, sel) {
                 if (!lvl.wires) return;
                 var out=[];
@@ -1004,6 +1152,7 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
             }
             function deleteSelection() {
                 if (!editorSelection) return;
+                var beforeState = editorSnapshot();
                 var l = levels[levelIndex], sel = editorSelection;
                 if (sel.list === 'start') l.start = { x: 60, y: 300 };
                 else if (sel.list === 'exit') l.exit = { x: 560, y: 300, w: 40, h: 40 };
@@ -1015,7 +1164,7 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                     heldCube = -1;
                 }
                 else if (l[sel.list]) { l[sel.list].splice(sel.index, 1); remapWiresAfterDelete(l, sel); }
-                editorSelection = null; touchEditor(); updateAimSnap(); toast('SELECTED ENTITY DELETED');
+                editorSelection = null; touchEditor(beforeState); updateEditorInspector(); updateAimSnap(); toast('SELECTED ENTITY DELETED');
             }
 
             function editorPointAt(lvl, x, y) {
@@ -1052,8 +1201,9 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                         if (w.sourceType === wireSource.type && w.sourceId === wireSource.id && w.targetType === hit.type && w.targetId === hit.id) { exists = true; break; }
                     }
                     if (!exists) {
+                        var beforeState = editorSnapshot();
                         lvl.wires.push({ sourceType: wireSource.type, sourceId: wireSource.id, targetType: hit.type, targetId: hit.id });
-                        touchEditor();
+                        touchEditor(beforeState);
                         toast('WIRE ADDED');
                     } else {
                         toast('WIRE ALREADY EXISTS');
@@ -1111,33 +1261,52 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                     return;
                 }
                 if (hit === plateTargetSource) {
+                    var clearBefore = editorSnapshot();
                     var pc = plates[hit];
                     delete pc.tx; delete pc.ty; delete pc.arc;
-                    plateTargetSource = null; touchEditor();
+                    plateTargetSource = null; touchEditor(clearBefore);
                     toast('TARGET CLEARED - PRESET LAUNCH');
                     return;
                 }
                 if (hit >= 0) { plateTargetSource = hit; toast('PLATE ' + (hit + 1) + ' SELECTED'); return; }
                 var tx = Math.floor(coords.x / GRID) * GRID + GRID / 2;
+                var targetBefore = editorSnapshot();
                 var tp = plates[plateTargetSource];
                 tp.tx = tx; tp.ty = surfaceBelow(lvl, tx, coords.y); tp.arc = ARC_PRESETS[arcPreset].h;
-                plateTargetSource = null; touchEditor();
+                plateTargetSource = null; touchEditor(targetBefore);
                 toast('LANDING SET (ARC ' + ARC_PRESETS[arcPreset].label + ')');
             }
 
             function canvasPointerDown(clientX, clientY) {
                 if (demoPlayback) return;
                 if (mode === 'edit') {
+                    var now = Date.now();
+                    var completingMultiClick = (editorTool === 'wire' && wireSource) || (editorTool === 'target' && plateTargetSource !== null);
+                    if (!completingMultiClick && editorClickDelay > 0 && now - editorLastClickAt < editorClickDelay) {
+                        toast('CLICK DELAY - WAIT ' + Math.ceil(editorClickDelay - (now - editorLastClickAt)) + ' MS');
+                        return;
+                    }
                     var coords = getCanvasCoords(clientX, clientY);
-                    if (editorTool === 'wire') { editorWireClick(coords); return; }
-                    if (editorTool === 'target') { editorPlateTargetClick(coords); return; }
+                    if (editorTool === 'wire') {
+                        editorWireClick(coords);
+                        if (!wireSource) editorLastClickAt = now;
+                        return;
+                    }
+                    if (editorTool === 'target') {
+                        editorPlateTargetClick(coords);
+                        if (plateTargetSource === null) editorLastClickAt = now;
+                        return;
+                    }
+                    editorActionBefore = editorSnapshot();
                     if (editorTool === 'select') {
                         editorSelection = editorHitEntity(levels[levelIndex], coords.x, coords.y);
                         if (editorSelection) {
                             var obj = editorGetEntity(editorSelection);
                             editorSelectionOffset = { x: coords.x - obj.x, y: coords.y - obj.y };
+                            editorPointerStart = { x: clientX, y: clientY };
                             toast('SELECTED ' + editorSelection.type.toUpperCase());
-                        } else { editorSelection = null; toast('NOTHING SELECTED'); }
+                        } else { editorSelection = null; editorPointerStart = null; toast('NOTHING SELECTED'); }
+                        updateEditorInspector();
                         return;
                     }
                     editorDragging = true;
@@ -1160,9 +1329,19 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
             function canvasPointerMove(clientX, clientY) {
                 if (mode === 'edit') {
                     var coords = getCanvasCoords(clientX, clientY);
-                    if (editorTool === 'select' && editorSelection) {
+                    if (editorTool === 'select' && editorSelection && editorActionBefore && editorPointerStart) {
                         var obj = editorGetEntity(editorSelection);
-                        if (obj) { obj.x = Math.round((coords.x - editorSelectionOffset.x) / GRID) * GRID; obj.y = Math.round((coords.y - editorSelectionOffset.y) / GRID) * GRID; }
+                        if (!editorDragging) {
+                            var dragDx = clientX - editorPointerStart.x, dragDy = clientY - editorPointerStart.y;
+                            if (dragDx * dragDx + dragDy * dragDy < 36) return;
+                            editorDragging = true;
+                        }
+                        if (obj) {
+                            var nextX = coords.x - editorSelectionOffset.x;
+                            var nextY = coords.y - editorSelectionOffset.y;
+                            obj.x = editorSnapToGrid ? Math.round(nextX / GRID) * GRID : nextX;
+                            obj.y = editorSnapToGrid ? Math.round(nextY / GRID) * GRID : nextY;
+                        }
                         return;
                     }
                     if (editorDragging) {
@@ -1172,9 +1351,64 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                 }
             }
             function canvasPointerUp() {
-                if (mode === 'edit' && editorTool === 'select' && editorSelection) { touchEditor(); return; }
-                if (mode === 'edit' && editorDragging) { editorDragging = false; commitEditorDrag(); }
+                if (mode !== 'edit') return;
+                if (editorTool === 'select' && editorSelection && editorActionBefore !== null) {
+                    touchEditor(editorActionBefore);
+                    if (editorActionBefore !== null) editorLastClickAt = Date.now();
+                    editorActionBefore = null;
+                    editorDragging = false;
+                    editorPointerStart = null;
+                    updateEditorInspector();
+                    return;
+                }
+                if (editorDragging) {
+                    editorDragging = false;
+                    commitEditorDrag();
+                }
+                if (editorActionBefore !== null) editorLastClickAt = Date.now();
+                editorActionBefore = null;
+                editorPointerStart = null;
             }
+            function cancelCanvasPointer() {
+                if (mode === 'edit' && editorActionBefore && editorActionBefore !== editorSnapshot()) {
+                    levels[levelIndex] = JSON.parse(editorActionBefore);
+                    loadLevel(levelIndex);
+                }
+                editorActionBefore = null;
+                editorDragging = false;
+                editorPointerStart = null;
+                editorDragStart = null;
+                editorDragEnd = null;
+                updateEditorInspector();
+            }
+            window.editorSetClickDelay = function(value) {
+                var delay = Number(value);
+                if (!isFinite(delay)) return;
+                delay = Math.max(0, Math.min(1000, Math.round(delay / 50) * 50));
+                editorClickDelay = delay;
+                var input = document.getElementById('editor-click-delay-input');
+                var output = document.getElementById('editor-click-delay-value');
+                if (input) input.value = String(delay);
+                if (output) output.value = delay + ' ms';
+                try {
+                    localStorage.setItem('portal2d_editor_click_delay', String(delay));
+                } catch (e) {
+                    toast('CLICK DELAY COULD NOT BE SAVED');
+                    return;
+                }
+            };
+            window.editorSetClickDelay(editorClickDelay);
+            window.editorSetGridSnap = function(enabled) {
+                editorSnapToGrid = !!enabled;
+                var input = document.getElementById('editor-snap-to-grid');
+                if (input) input.checked = editorSnapToGrid;
+                try {
+                    localStorage.setItem('portal2d_editor_snap_to_grid', editorSnapToGrid ? 'true' : 'false');
+                } catch (e) {
+                    toast('GRID SNAP SETTING COULD NOT BE SAVED');
+                }
+            };
+            window.editorSetGridSnap(editorSnapToGrid);
 
             var mouseAimActive = false;
             canvas.addEventListener('mousemove', function(e) {
@@ -1199,11 +1433,13 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                 e.preventDefault(); var t = e.touches[0]; canvasPointerMove(t.clientX, t.clientY);
             }, { passive: false });
             canvas.addEventListener('touchend', function(e) { e.preventDefault(); canvasPointerUp(); }, { passive: false });
-            canvas.addEventListener('touchcancel', function() { editorDragging = false; }, { passive: false });
+            canvas.addEventListener('touchcancel', cancelCanvasPointer, { passive: false });
             canvas.addEventListener('mousedown', function(e) { if (e.button !== 0 || mode !== 'edit') return; canvasPointerDown(e.clientX, e.clientY); });
-            canvas.addEventListener('mousemove', function(e) { if (mode === 'edit') canvasPointerMove(e.clientX, e.clientY); });
+            window.addEventListener('mousemove', function(e) { if (mode === 'edit') canvasPointerMove(e.clientX, e.clientY); });
             canvas.addEventListener('mouseup', function(e) { if (e.button !== 0 || mode !== 'edit') return; canvasPointerUp(); });
-            canvas.addEventListener('mouseleave', function() { editorDragging = false; });
+            window.addEventListener('mouseup', function(e) {
+                if (e.button === 0 && mode === 'edit' && (editorActionBefore || editorDragging)) canvasPointerUp();
+            });
 
             function nearestPortalSurface(lvl, cx, cy) {
                 var best = null, bestD = 1e9;
@@ -1233,6 +1469,7 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
             }
             function commitEditorDrag() {
                 if (!editorDragStart || !editorDragEnd) return;
+                var beforeState = editorActionBefore;
                 var x1 = Math.min(editorDragStart.x, editorDragEnd.x);
                 var y1 = Math.min(editorDragStart.y, editorDragEnd.y);
                 var x2 = Math.max(editorDragStart.x, editorDragEnd.x) + GRID;
@@ -1292,7 +1529,7 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                 }
                 else if (editorTool === 'grid') { if (!lvl.grids) lvl.grids = []; lvl.grids.push({ x: x1, y: y1, w: w, h: h }); toast('FIZZLER ADDED'); }
                 else if (editorTool === 'hazard') { lvl.hazards.push({ x: x1, y: y1, w: w, h: h }); toast('HAZARD ADDED'); }
-                else if (editorTool === 'start') { lvl.start = { x: x1, y: y1 }; if (mode === 'edit') { player.x = x1; player.y = y1; player.vx = 0; player.vy = 0; } touchEditor(); toast('START MOVED'); }
+                else if (editorTool === 'start') { lvl.start = { x: x1, y: y1 }; if (mode === 'edit') { player.x = x1; player.y = y1; player.vx = 0; player.vy = 0; } toast('START MOVED'); }
                 else if (editorTool === 'exit') { lvl.exit = { x: x1, y: y1, w: w, h: h }; toast('EXIT MOVED'); }
                 else if (editorTool === 'button') { ensureLevelMechanics(lvl); lvl.buttons.push({ x: x1, y: y1, w: w, h: h, pressed: false }); lvl.button = lvl.buttons[0]; lvl.exitClosed = true; toast('BUTTON ADDED (' + lvl.buttons.length + ')'); }
                 else if (editorTool === 'upgrade') {
@@ -1356,11 +1593,10 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                     lvl.wires = remappedWires;
                     lvl.button = lvl.buttons.length ? lvl.buttons[0] : null;
                     if (!lvl.buttons.length) lvl.exitClosed = false;
-                    touchEditor();
                     toast('ERASED');
                 }
                 editorDragStart = null; editorDragEnd = null;
-                touchEditor();
+                touchEditor(beforeState);
                 updateAimSnap();
             }
 
@@ -1558,18 +1794,45 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                 editorTool = tool;
                 var toolHint = document.getElementById('tool-hint');
                 var upgradeLabel = upgradeStage === 1 ? 'BLUE GUN' : 'DUAL GUN';
-                if (toolHint) toolHint.innerText = 'TOOL: ' + tool.toUpperCase() + (tool === 'plate' ? ' ' + PLATE_PRESETS[platePreset].label : '') + (tool === 'door' ? ' ' + doorLogic.toUpperCase() + ' (tap again to toggle)' : '') + (tool === 'upgrade' ? ' ' + upgradeLabel + ' - TAP A CELL (tap tool again to switch)' : '') + (tool === 'portal' ? ' ' + portalToolColor.toUpperCase() + ' - TAP NEXT TO A WALL (tap tool again to switch)' : '') + (tool === 'target' ? ' - TAP A PLATE, THEN THE LANDING SPOT. ARC ' + ARC_PRESETS[arcPreset].label + ' (tap tool again to change)' : '');
+                var toolHelp = {
+                    select: 'CLICK AN OBJECT TO SELECT; DRAG TO MOVE. EDIT ITS VALUES BELOW.',
+                    platform: 'DRAG TO DRAW A PLATFORM.',
+                    hazard: 'DRAG TO DRAW A HAZARD.',
+                    metal: 'DRAG TO PAINT A NO-PORTAL AREA.',
+                    clean: 'DRAG OVER NO-PORTAL PAINT TO REMOVE IT.',
+                    grid: 'DRAG TO PLACE A FIZZLER.',
+                    plate: 'DRAG TO PLACE A LAUNCH PLATE.',
+                    target: 'TAP A PLATE, THEN ITS LANDING SPOT.',
+                    erase: 'DRAG OVER OBJECTS TO ERASE THEM.',
+                    button: 'DRAG TO PLACE A BUTTON.',
+                    trigger: 'DRAG TO PLACE A PLAYER TRIGGER.',
+                    laserTrigger: 'DRAG TO PLACE A LASER TRIGGER.',
+                    door: 'DRAG TO PLACE A DOOR.',
+                    laser: 'DRAG TO SET LASER POSITION AND DIRECTION.',
+                    wire: 'TAP A SOURCE, THEN A DOOR OR LASER.',
+                    start: 'DRAG TO MOVE THE PLAYER START.',
+                    exit: 'DRAG TO PLACE OR RESIZE THE EXIT.',
+                    cube: 'DRAG TO PLACE A CUBE.',
+                    upgrade: 'TAP A GRID CELL TO PLACE THE GUN UPGRADE.',
+                    portal: 'TAP NEXT TO A WALL TO PLACE THE FIXED PORTAL.'
+                };
+                if (toolHint) toolHint.innerText = 'TOOL: ' + tool.toUpperCase() + ' - ' + toolHelp[tool] + (tool === 'plate' ? ' ' + PLATE_PRESETS[platePreset].label : '') + (tool === 'door' ? ' ' + doorLogic.toUpperCase() + ' (TAP TOOL TO TOGGLE)' : '') + (tool === 'upgrade' ? ' ' + upgradeLabel + ' (TAP TOOL TO SWITCH)' : '') + (tool === 'portal' ? ' ' + portalToolColor.toUpperCase() + ' (TAP TOOL TO SWITCH)' : '') + (tool === 'target' ? ' ARC ' + ARC_PRESETS[arcPreset].label : '');
                 var btns = document.querySelectorAll('.btn[data-tool]');
                 for (var i = 0; i < btns.length; i++) {
                     btns[i].className = 'btn' + (btns[i].getAttribute('data-tool') === tool ? ' selected' : '');
+                    btns[i].setAttribute('aria-pressed', btns[i].getAttribute('data-tool') === tool ? 'true' : 'false');
                 }
                 toast('TOOL: ' + tool.toUpperCase() + (tool === 'plate' ? ' ' + PLATE_PRESETS[platePreset].label + ' (tap again to turn)' : '') + (tool === 'door' ? ' ' + doorLogic.toUpperCase() + ' (tap again to toggle)' : '') + (tool === 'upgrade' ? ' ' + upgradeLabel + ' (tap again to switch)' : '') + (tool === 'portal' ? ' ' + portalToolColor.toUpperCase() + ' (tap again to switch)' : '') + (tool === 'target' ? ' ARC ' + ARC_PRESETS[arcPreset].label : ''));
             };
             window.editorClear = function() {
+                var beforeState = editorSnapshot();
                 var lvl = levels[levelIndex];
-                lvl.platforms = []; lvl.hazards = []; lvl.buttons = []; lvl.triggers = []; lvl.doors = []; lvl.wires = []; lvl.lasers = []; lvl.plates = []; lvl.grids = []; lvl.noPortal = []; lvl.portalGunUpgrades = []; lvl.fixedPortals = [];
+                lvl.platforms = []; lvl.hazards = []; lvl.buttons = []; lvl.triggers = []; lvl.laserTriggers = []; lvl.doors = []; lvl.wires = []; lvl.lasers = []; lvl.plates = []; lvl.grids = []; lvl.noPortal = []; lvl.portalGunUpgrades = []; lvl.fixedPortals = [];
                 lvl.button = null; lvl.exitClosed = false; lvl.cubeStart = null; lvl.cubes = [];
-                toast('CLEARED'); touchEditor(); updateAimSnap();
+                cube = null; cubes = []; heldCube = -1;
+                applyFixedPortals(lvl);
+                editorSelection = null;
+                toast('CLEARED'); touchEditor(beforeState); updateEditorInspector(); updateAimSnap();
             };
             window.editorNewLevel = function() {
                 var pack = getActivePack();
@@ -1594,8 +1857,9 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                 showPrompt('Name this level:', lvl.name || ('Level ' + (levelIndex + 1)), function(name) {
                     name = (name || '').replace(/^\s+|\s+$/g, '');
                     if (!name) return;
+                    var beforeState = editorSnapshot();
                     lvl.name = name;
-                    touchEditor();
+                    touchEditor(beforeState);
                     toast('LEVEL RENAMED');
                 });
             };
@@ -1603,6 +1867,7 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                 var lvl = levels[levelIndex];
                 if (!lvl) return;
                 var stage = Math.max(0, Math.min(2, parseInt(value, 10) || 0));
+                var beforeState = editorSnapshot();
                 lvl.portalGunStage = stage;
                 purgeUselessUpgrades(lvl);
                 if (mode === 'play' || mode === 'edit') {
@@ -1610,7 +1875,7 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                     var pus = lvl.portalGunUpgrades || [];
                     for (var pk = 0; pk < pus.length; pk++) pus[pk].collected = false;
                 }
-                touchEditor();
+                touchEditor(beforeState);
                 toast('LEVEL GUN STAGE ' + stage);
             };
             function syncEditorGunStage() {
@@ -1629,11 +1894,51 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                 toast('LEVEL DELETED');
             };
             function persistIfEditable() { if (getActivePack().id !== 'builtin') savePacksToStorage(); }
-            function touchEditor() {
+            function editorSnapshot() {
+                return JSON.stringify(cleanLevel(levels[levelIndex]));
+            }
+            function syncEditorHistoryButtons() {
+                var undo = document.getElementById('editor-undo');
+                var redo = document.getElementById('editor-redo');
+                if (undo) undo.disabled = editorUndoStack.length === 0;
+                if (redo) redo.disabled = editorRedoStack.length === 0;
+            }
+            function touchEditor(beforeState) {
                 var l = levels[levelIndex];
-                if (l) l._ok = false;
+                if (!l) return;
+                var afterState = editorSnapshot();
+                if (typeof beforeState === 'string') {
+                    if (beforeState === afterState) return;
+                    editorUndoStack.push(beforeState);
+                    if (editorUndoStack.length > 100) editorUndoStack.shift();
+                    editorRedoStack = [];
+                    syncEditorHistoryButtons();
+                }
+                l._ok = false;
                 persistIfEditable();
             }
+            window.editorUndo = function() {
+                if (mode !== 'edit' || !editorUndoStack.length) return;
+                editorRedoStack.push(editorSnapshot());
+                levels[levelIndex] = JSON.parse(editorUndoStack.pop());
+                editorSelection = null;
+                loadLevel(levelIndex);
+                touchEditor();
+                updateEditorInspector();
+                syncEditorHistoryButtons();
+                toast('UNDO');
+            };
+            window.editorRedo = function() {
+                if (mode !== 'edit' || !editorRedoStack.length) return;
+                editorUndoStack.push(editorSnapshot());
+                levels[levelIndex] = JSON.parse(editorRedoStack.pop());
+                editorSelection = null;
+                loadLevel(levelIndex);
+                touchEditor();
+                updateEditorInspector();
+                syncEditorHistoryButtons();
+                toast('REDO');
+            };
             function cleanLevel(l) {
                 var c = JSON.parse(JSON.stringify(l));
                 delete c._ok;
@@ -2126,34 +2431,57 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
             }
 
             function raycast(sx, sy, dx, dy) {
-                var step = 4, maxDist = Math.sqrt(W * W + H * H) + 100;
                 var plats = solids();
                 var grids = levels[levelIndex].grids || [];
-                for (var t = 0; t < maxDist; t += step) {
-                    var px = sx + dx * t, py = sy + dy * t;
-                    if (px < -50 || px > W + 50 || py < -50 || py > H + 50) return null;
-                    for (var gi = 0; gi < grids.length; gi++) {
-                        var g = grids[gi];
-                        if (px >= g.x && px <= g.x + g.w && py >= g.y && py <= g.y + g.h) return { x: px, y: py, normal: { x: 0, y: 0 }, blocked: true };
-                    }
-                    for (var i = 0; i < plats.length; i++) {
-                        var p = plats[i];
-                        if (px >= p.x && px <= p.x + p.w && py >= p.y && py <= p.y + p.h) {
-                            var distLeft = Math.abs(px - p.x);
-                            var distRight = Math.abs(px - (p.x + p.w));
-                            var distTop = Math.abs(py - p.y);
-                            var distBottom = Math.abs(py - (p.y + p.h));
-                            var minDist = Math.min(distLeft, distRight, distTop, distBottom);
-                            var nx = 0, ny = 0;
-                            if (minDist === distLeft) { nx = -1; ny = 0; px = p.x; }
-                            else if (minDist === distRight) { nx = 1; ny = 0; px = p.x + p.w; }
-                            else if (minDist === distTop) { nx = 0; ny = -1; py = p.y; }
-                            else { nx = 0; ny = 1; py = p.y + p.h; }
-                            return { x: px, y: py, normal: { x: nx, y: ny }, blocked: !!p.metal || inNoPortal(levels[levelIndex], px, py) };
+                var maxDist = Math.sqrt(W * W + H * H) + 100;
+                var nearest = null;
+                function checkRect(rect, blocked) {
+                    var tMin = -Infinity, tMax = Infinity;
+                    var nx = 0, ny = 0, exitNx = 0, exitNy = 0;
+                    var axes = [
+                        { origin: sx, direction: dx, min: rect.x, max: rect.x + rect.w, x: -1, y: 0 },
+                        { origin: sy, direction: dy, min: rect.y, max: rect.y + rect.h, x: 0, y: -1 }
+                    ];
+                    for (var ai = 0; ai < axes.length; ai++) {
+                        var axis = axes[ai];
+                        if (Math.abs(axis.direction) < 1e-10) {
+                            if (axis.origin < axis.min || axis.origin > axis.max) return;
+                            continue;
                         }
+                        var near = (axis.min - axis.origin) / axis.direction;
+                        var far = (axis.max - axis.origin) / axis.direction;
+                        var nearNx = axis.x, nearNy = axis.y;
+                        var axisFarNx = -axis.x, axisFarNy = -axis.y;
+                        if (near > far) {
+                            var swap = near; near = far; far = swap;
+                            swap = nearNx; nearNx = axisFarNx; axisFarNx = swap;
+                            swap = nearNy; nearNy = axisFarNy; axisFarNy = swap;
+                        }
+                        if (near > tMin) { tMin = near; nx = nearNx; ny = nearNy; }
+                        if (far < tMax) { tMax = far; exitNx = axisFarNx; exitNy = axisFarNy; }
+                        if (tMin > tMax) return;
                     }
+                    if (tMax < 0) return;
+                    var t = tMin >= 0 ? tMin : tMax;
+                    if (t <= 1e-8 && tMax <= 1e-8) return;
+                    if (nearest && t >= nearest.distance) return;
+                    var px = sx + dx * t, py = sy + dy * t;
+                    if (t > maxDist || px < -50 || px > W + 50 || py < -50 || py > H + 50) return;
+                    var normalX = tMin >= 0 ? nx : exitNx;
+                    var normalY = tMin >= 0 ? ny : exitNy;
+                    nearest = {
+                        x: px,
+                        y: py,
+                        normal: { x: normalX, y: normalY },
+                        blocked: blocked || inNoPortal(levels[levelIndex], px, py),
+                        distance: t
+                    };
                 }
-                return null;
+                for (var gi = 0; gi < grids.length; gi++) checkRect(grids[gi], true);
+                for (var i = 0; i < plats.length; i++) checkRect(plats[i], !!plats[i].metal);
+                if (!nearest) return null;
+                delete nearest.distance;
+                return nearest;
             }
 
             function checkPortalTeleport() {
@@ -2754,8 +3082,11 @@ body[data-mode="play"] #clueBox{display:block!important;order:8;margin-top:6px;f
                     var y1 = Math.min(editorDragStart.y, editorDragEnd.y);
                     var x2 = Math.max(editorDragStart.x, editorDragEnd.x) + GRID;
                     var y2 = Math.max(editorDragStart.y, editorDragEnd.y) + GRID;
-                    ctx.strokeStyle = '#00ff00'; ctx.lineWidth = 2;
+                    ctx.fillStyle = 'rgba(0,255,255,0.16)'; ctx.fillRect(x1, y1, x2 - x1, y2 - y1);
+                    ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 2;
                     ctx.setLineDash([4, 4]); ctx.strokeRect(x1, y1, x2 - x1, y2 - y1); ctx.setLineDash([]);
+                    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'left';
+                    ctx.fillText((x2 - x1) + ' x ' + (y2 - y1), x1 + 3, Math.max(12, y1 - 4));
                 }
                 ctx.fillStyle = '#fff'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'left';
                 ctx.fillText(lvl.name, 10, 30);
