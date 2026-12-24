@@ -39,6 +39,7 @@ Brought to life by a small team of dedicated developers:
 - **[KodiGamingYT](https://github.com/KodiGamingYT)**
 - **[SuprUsr124](https://github.com/SuprUsr123)**
 - **[Blockwobble](https://github.com/Blockwobble)**
+- **[yumyum96](https://github.com/codeiscool72)**
 ---
 
 ## Ex-members:
@@ -59,6 +60,8 @@ On another note, he added a virtual machine streaming system (Still only Windows
 - **[SuprUsr124](https://github.com/SuprUsr123)** — Beta Tester, Maintainer (tock almost left the site 4 dead, at least he got his mac back and fixed bugs) (oh that was mb sorry guys - tock), Oregon Trail (Kindle Web Port), Reversi (Kindle Web Port), Portal: The Kindle Version (a remake), Rewrote Pokedex, fixed Dark Mode, and very minor additions.
 
 - **[Blockwobble](https://github.com/Blockwobble)** - Emotional support, dev or sum, i made games and stuff
+
+- **[yumyum96](https://github.com/codeiscool72)** - she forgor 💀 (all jokes aside she worked on the screensaver and did the XP/karma system, complete with an economy)
 
 
 ## HOW TO HOST YOUR OWN RELEASE
