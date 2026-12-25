@@ -16,6 +16,7 @@ import PostalMime from 'postal-mime';
 import { log } from './shared.js'
 import { initDiscord } from './uncord.js';
 import { createSessionAuth } from './auth-session.js';
+import { registerOasisRoutes } from './oasis.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || randomBytes(32).toString('hex');
 if (!process.env.JWT_SECRET)
@@ -6121,6 +6122,8 @@ function p2dNormalizeDemo(input, fallbackName) {
     frames,
   };
 }
+
+registerOasisRoutes(app, { db, authenticateToken, log, ensureXpAccount });
 
 app.get('/api/portal2d/me', authenticateToken, (req, res) => {
   res.json({

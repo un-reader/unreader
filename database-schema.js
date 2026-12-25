@@ -329,6 +329,89 @@ CREATE TABLE IF NOT EXISTS portal2d_demos (
 CREATE INDEX IF NOT EXISTS portal2d_demos_owner_idx
   ON portal2d_demos (username, id DESC);
 
+CREATE TABLE IF NOT EXISTS oasis_games (
+  id TEXT PRIMARY KEY,
+  owner TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+  name VARCHAR(40) NOT NULL,
+  seed INTEGER NOT NULL,
+  season INTEGER NOT NULL,
+  width INTEGER NOT NULL,
+  height INTEGER NOT NULL,
+  food INTEGER NOT NULL,
+  water INTEGER NOT NULL,
+  coins INTEGER NOT NULL,
+  morale INTEGER NOT NULL,
+  population INTEGER NOT NULL,
+  skill_points INTEGER NOT NULL,
+  forecast JSONB,
+  last_disaster TEXT,
+  status TEXT NOT NULL,
+  updated_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS oasis_games_owner_idx
+  ON oasis_games (owner, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS oasis_tiles (
+  game_id TEXT NOT NULL REFERENCES oasis_games(id) ON DELETE CASCADE,
+  x INTEGER NOT NULL,
+  y INTEGER NOT NULL,
+  terrain TEXT NOT NULL,
+  building TEXT,
+  soil INTEGER NOT NULL,
+  PRIMARY KEY (game_id, x, y)
+);
+
+CREATE TABLE IF NOT EXISTS oasis_skills (
+  game_id TEXT NOT NULL REFERENCES oasis_games(id) ON DELETE CASCADE,
+  skill_id TEXT NOT NULL,
+  PRIMARY KEY (game_id, skill_id)
+);
+
+CREATE TABLE IF NOT EXISTS oasis_events (
+  id SERIAL PRIMARY KEY,
+  game_id TEXT NOT NULL REFERENCES oasis_games(id) ON DELETE CASCADE,
+  season INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  message TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS oasis_events_game_idx
+  ON oasis_events (game_id, id DESC);
+
+CREATE TABLE IF NOT EXISTS oasis_trades (
+  id SERIAL PRIMARY KEY,
+  game_id TEXT NOT NULL REFERENCES oasis_games(id) ON DELETE CASCADE,
+  season INTEGER NOT NULL,
+  action TEXT NOT NULL,
+  resource TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  coins INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS oasis_trade_listings (
+  game_id TEXT PRIMARY KEY REFERENCES oasis_games(id) ON DELETE CASCADE,
+  created_at BIGINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS oasis_trade_offers (
+  id TEXT PRIMARY KEY,
+  sender_game_id TEXT NOT NULL REFERENCES oasis_games(id) ON DELETE CASCADE,
+  recipient_game_id TEXT NOT NULL REFERENCES oasis_games(id) ON DELETE CASCADE,
+  resource TEXT NOT NULL CHECK (resource IN ('food', 'water')),
+  amount INTEGER NOT NULL CHECK (amount BETWEEN 1 AND 20),
+  coins INTEGER NOT NULL CHECK (coins > 0),
+  currency TEXT NOT NULL DEFAULT 'xp' CHECK (currency IN ('coins', 'xp')),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'declined', 'cancelled')),
+  created_at BIGINT NOT NULL,
+  responded_at BIGINT,
+  CHECK (sender_game_id <> recipient_game_id)
+);
+ALTER TABLE oasis_trade_offers
+  ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'coins';
+CREATE INDEX IF NOT EXISTS oasis_trade_offers_sender_idx
+  ON oasis_trade_offers (sender_game_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS oasis_trade_offers_recipient_idx
+  ON oasis_trade_offers (recipient_game_id, created_at DESC);
+
 CREATE TABLE IF NOT EXISTS suggestions (
   id SERIAL PRIMARY KEY,
   date DATE NOT NULL,
