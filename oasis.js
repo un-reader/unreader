@@ -303,6 +303,9 @@ async function fetchOffersForGame(db, gameId, username) {
 }
 
 function handleError(res, err, log) {
+  if (err instanceof engine.GameError && err.code === 'GAME_LIMIT') {
+    return res.status(409).json({ error: err.code, message: err.message });
+  }
   if (err instanceof engine.GameError) {
     return res.status(400).json({ error: err.code, message: err.message });
   }
@@ -332,13 +335,6 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
       const body = req.body || {};
       const name = String(body.name || '').replace(/[<>]/g, '').trim().slice(0, 40) || 'Unnamed oasis';
       await ensureXpAccount(owner);
-      const count = await db.query('SELECT COUNT(*)::int AS n FROM oasis_games WHERE owner = $1;', [owner]);
-      if (count.rows[0].n >= MAX_GAMES_PER_USER) {
-        return res.status(409).json({
-          error: 'LIMIT',
-          message: 'You can keep up to ' + MAX_GAMES_PER_USER + ' oases. Delete one first.'
-        });
-      }
       const state = engine.createGame(name, randomInt(1, 2147483647));
       state.id = randomUUID();
       const startEvent = {
@@ -348,6 +344,11 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
       };
       await withTransaction(db, async (client) => {
         const wallet = await lockXpWallet(client, owner);
+        // The wallet row serializes concurrent creations from this owner.
+        const count = await client.query('SELECT COUNT(*)::int AS n FROM oasis_games WHERE owner = $1;', [owner]);
+        if (count.rows[0].n >= MAX_GAMES_PER_USER) {
+          throw new engine.GameError('GAME_LIMIT', 'You can keep up to ' + MAX_GAMES_PER_USER + ' oases. Delete one first.');
+        }
         state.coins = wallet.balance;
         await client.query(
           `INSERT INTO oasis_games (id, owner, name, seed, season, width, height, food, water, coins, morale,

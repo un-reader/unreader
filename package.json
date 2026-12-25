@@ -10,7 +10,8 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "test:oasis-db": "node --input-type=module -e \"if (!process.env.OASIS_TEST_DB_URL) throw new Error('Set OASIS_TEST_DB_URL to a disposable PostgreSQL database.');\" && node --test test/oasis-routes.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

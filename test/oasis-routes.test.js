@@ -61,7 +61,7 @@ test('oasis routes: full game loop, ownership, validation, and concurrency', { s
       assert.equal(created.status, 201);
       assert.equal(created.data.game.name, 'Dune Rest');
       assert.equal(created.data.game.season, 1);
-      assert.equal(created.data.tiles.length, 64);
+      assert.equal(created.data.tiles.length, 49);
       assert.equal(created.data.events[0].kind, 'start');
       assert.equal(created.data.game.xp, 100);
 

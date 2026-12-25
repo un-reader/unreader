@@ -46,6 +46,7 @@ const USER_ROLE_CACHE_TTL = Number(process.env.USER_ROLE_CACHE_TTL_MS || 30000);
 const userRoleCache = new Map();
 const bannedIpCache = new Map();
 const BANNED_IP_CACHE_TTL = Number(process.env.BANNED_IP_CACHE_TTL_MS || 30000);
+const authAttemptBuckets = new Map();
 const CHANGELOG_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CHANGELOG_CACHE_MAX_ENTRIES = 200;
 const CHANGELOG_LATEST_PAGE_SIZE = 25;
@@ -67,6 +68,32 @@ function invalidateBannedIpCache(ip = null) {
   if (!ip) return bannedIpCache.clear();
   bannedIpCache.delete(ip);
 }
+
+function authAttemptThrottle(scope, limit, windowMs) {
+  return (req, res, next) => {
+    const ip = String(req.ip || req.socket.remoteAddress || 'unknown');
+    const key = scope + ':' + ip;
+    const now = Date.now();
+    let bucket = authAttemptBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      if (!bucket && authAttemptBuckets.size >= 10000) {
+        const oldestKey = authAttemptBuckets.keys().next().value;
+        if (oldestKey !== undefined) authAttemptBuckets.delete(oldestKey);
+      }
+      bucket = { count: 0, resetAt: now + windowMs };
+      authAttemptBuckets.set(key, bucket);
+    }
+    if (bucket.count >= limit) {
+      res.set('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
+      return res.status(429).json({ error: 'Too many attempts. Try again later.' });
+    }
+    bucket.count += 1;
+    next();
+  };
+}
+
+const limitRegistrations = authAttemptThrottle('register', 5, 60 * 60 * 1000);
+const limitLogins = authAttemptThrottle('login', 12, 15 * 60 * 1000);
 
 async function initDatabase() {
   try {
@@ -3202,7 +3229,7 @@ app.delete('/api/user/mail-credentials', authenticateToken, async (req, res) => 
   }
 });
 
-app.post('/api/register', async (req, res) => {
+app.post('/api/register', limitRegistrations, async (req, res) => {
   let { username, password } = req.body;
   username = sanitizeUsername(username);
   if (!username || username.length < 3)
@@ -3233,7 +3260,7 @@ app.post('/api/register', async (req, res) => {
   }
 });
 
-app.post('/api/login', async (req, res) => {
+app.post('/api/login', limitLogins, async (req, res) => {
   let { username, password } = req.body;
   username = sanitizeUsername(username);
   const ip =
@@ -6492,12 +6519,29 @@ const server = isMainModule
   : null;
 const wss = new WebSocketServer({ noServer: true });
 const ircWss = new WebSocketServer({ noServer: true, maxPayload: 4096 });
-// Recheck idle connections too, including sessions on another deployment instance.
+// Recheck sessions periodically, including sessions on another deployment instance.
+// Message handlers do not query Postgres for every chat frame.
+let sessionSweepRunning = false;
 const sessionSweep = setInterval(() => {
+  if (sessionSweepRunning) return;
+  sessionSweepRunning = true;
+  const socketsByToken = new Map();
   for (const socket of [...wss.clients, ...ircWss.clients]) {
-    if (socket.sessionToken) verifySession(socket.sessionToken).catch(() => socket.close(4001, 'Session expired'));
+    if (!socket.sessionToken) continue;
+    const sockets = socketsByToken.get(socket.sessionToken) || [];
+    sockets.push(socket);
+    socketsByToken.set(socket.sessionToken, sockets);
   }
-}, 10000);
+  Promise.all([...socketsByToken].map(async ([token, sockets]) => {
+    try {
+      await verifySession(token);
+    } catch {
+      for (const socket of sockets) {
+        if (socket.readyState === WebSocket.OPEN) socket.close(4001, 'Session expired');
+      }
+    }
+  })).finally(() => { sessionSweepRunning = false; });
+}, 15000);
 sessionSweep.unref();
 function closeUserSessions(username) {
   for (const socket of [...wss.clients, ...ircWss.clients]) {
@@ -6591,7 +6635,6 @@ ircWss.on('connection', (ws) => {
         send({ type: 'auth-ok' });
         return;
       }
-      try { await verifySession(ws.sessionToken); } catch { ws.close(4001, 'Session expired'); return; }
       if (data.type === 'connect') {
         if (upstream || connecting) return send({ type: 'error', message: 'Already connected.' });
         const host = String(data.host || '').trim();
@@ -6815,8 +6858,6 @@ wss.on('connection', (ws, req) => {
         return;
       }
       if (!authUser) return;
-      try { await verifySession(ws.sessionToken); } catch { ws.send(JSON.stringify({ type: 'terminated', reason: 'Session expired.' })); ws.close(); return; }
-
       if (data.type === 'dm_mark_read') {
         const peer = sanitizeUsername(data.peer);
         if (!peer || peer === authUser || !Number.isSafeInteger(data.id) || data.id < 1) return;

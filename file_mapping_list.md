@@ -172,8 +172,8 @@ A turn-based survival game. The rules are pure, and the server stores each game 
 | File | Purpose and connections |
 | --- | --- |
 | [`static/oasis/oasis.html`](static/oasis/oasis.html) | Single-file game page: map, forecast, tools, skills, trade, and log. Reuses the dashboard login token and calls `/api/oasis/*`. Linked from the dashboard games list. |
-| [`oasis.js`](oasis.js) | Express routes under `/api/oasis`, registered from `index.js`. Each turn runs in one transaction and locks the game row with `SELECT ... FOR UPDATE`. Data is owner-scoped. Online trading returns 501. |
-| [`oasis-engine.js`](oasis-engine.js) | Pure game rules: map generation, building and skill rules, seasons, disasters, and the local market. No I/O. |
-| [`database-schema.js`](database-schema.js) | Tables `oasis_games`, `oasis_tiles`, `oasis_skills`, `oasis_events`, `oasis_trades`. |
+| [`oasis.js`](oasis.js) | Express routes under `/api/oasis`, registered from `index.js`. Actions and online trades use transactions and row locks; ownership is checked server-side. Includes listings and XP-backed trade offers. |
+| [`oasis-engine.js`](oasis-engine.js) | Pure game rules: map generation (7×7 start, one central core tile, expandable to 16×16), building and skill rules, seasons, disasters, and the local market. No I/O. |
+| [`database-schema.js`](database-schema.js) | Tables `oasis_games`, `oasis_tiles`, `oasis_skills`, `oasis_events`, `oasis_trades`, `oasis_trade_listings`, and `oasis_trade_offers`. |
 | [`test/oasis-engine.test.js`](test/oasis-engine.test.js) | Rule tests. No database needed. |
-| [`test/oasis-routes.test.js`](test/oasis-routes.test.js) | Route tests against PostgreSQL. Set `OASIS_TEST_DB_URL` to enable. |
+| [`test/oasis-routes.test.js`](test/oasis-routes.test.js) | Route tests against a disposable PostgreSQL database. Run with `OASIS_TEST_DB_URL=... npm run test:oasis-db`; the ordinary `npm test` skips these when the variable is absent. |

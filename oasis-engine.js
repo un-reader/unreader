@@ -8,8 +8,8 @@
  * changes it made, so db.js can persist just the diff.
  */
 
-const START_SIZE = 8;
-const MAX_SIZE = 10;
+const START_SIZE = 7;
+const MAX_SIZE = 16;
 const EXPAND_COST = 40;
 const TRADE_LIMIT = 20;
 
@@ -157,7 +157,7 @@ function finish(before, after, events, extra) {
 /* ---------- map and game creation ---------- */
 
 function pickTerrain(rand, dist) {
-  if (dist < 1) return 'core';
+  if (dist === 0) return 'core';
   if (dist < 2) return rand() < 0.5 ? 'wetland' : 'fertile';
   const r = rand();
   if (r < 0.45) return 'fertile';
@@ -216,7 +216,8 @@ function marketPrices(state) {
                    (r === 'water' && state.lastDisaster === 'drought');
     const buy = Math.round(base[r] * (scarce ? 1.5 : 1));
     let sell = Math.max(1, Math.floor(buy * 0.7));
-    if (known(state, 'com_caravan')) sell = Math.round(sell * 1.2);
+    // Round upward so the skill has a visible benefit at the small prices used here.
+    if (known(state, 'com_caravan')) sell = Math.ceil(sell * 1.2);
     out[r] = { buy: buy, sell: sell };
   });
   return out;

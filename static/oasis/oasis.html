@@ -2,8 +2,38 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Oasis Steward</title>
+<script>
+(function () {
+  var kindleResolutions = [
+    [600, 800], [758, 1024], [824, 1200], [1072, 1448],
+    [1236, 1648], [1264, 1680], [1272, 1696], [1860, 2480], [1986, 2648]
+  ];
+  var width = window.screen && window.screen.width;
+  var height = window.screen && window.screen.height;
+  var knownResolution = false;
+  if (width > 0 && height > 0) {
+    for (var i = 0; i < kindleResolutions.length && !knownResolution; i++) {
+      var resolution = kindleResolutions[i];
+      var scales = [
+        [width / resolution[0], height / resolution[1]],
+        [width / resolution[1], height / resolution[0]]
+      ];
+      for (var j = 0; j < scales.length; j++) {
+        var scale = scales[j];
+        if (scale[0] > 0.2 && scale[0] <= 1.01 && Math.abs(scale[0] - scale[1]) < 0.01) {
+          knownResolution = true;
+          break;
+        }
+      }
+    }
+  }
+  if (knownResolution || /kindle|silk/i.test(navigator.userAgent)) {
+    document.documentElement.className += ' kindle-device';
+  }
+}());
+</script>
 <style>
 /* E-ink safe: no transitions or animations, system fonts only,
    gap used only on grid/flex containers, 48px minimum touch targets. */
@@ -89,31 +119,11 @@ a { color: #000; }
 .topbar .btn { margin: 0 12px 0 0; }
 .topbar h1 { min-width: 0; flex: 1; margin: 0; font-size: 22px; }
 
-.menu-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 9000;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  overflow-y: auto;
-  padding: 12px;
-  background: #fff;
-}
-.menu-dialog {
-  width: 100%;
-  max-width: 680px;
-  margin: auto 0;
-  padding: 12px;
-  border: 3px solid #000;
-  background: #fff;
-}
-.menu-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.menu-heading h2 { margin: 4px 0 12px; border-bottom: 0; }
-.popup-panel { padding-top: 8px; }
-.popup-panel h2 { margin-top: 12px; }
-.popup-panel details { margin: 8px 0; border: 2px solid #000; padding: 8px; }
-.popup-panel summary { min-height: 40px; font-weight: bold; cursor: pointer; }
+.game-panel { margin: 8px 0; border: 2px solid #000; padding: 8px; }
+.game-panel > summary { min-height: 42px; padding: 6px; font-weight: bold; cursor: pointer; }
+.game-panel[open] > summary { border-bottom: 1px solid #888; margin-bottom: 8px; }
+.game-panel details { margin: 8px 0; border: 2px solid #000; padding: 8px; }
+.game-panel details summary { min-height: 40px; font-weight: bold; cursor: pointer; }
 .game-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 8px 0; }
 .game-actions .btn { width: 100%; margin: 0; }
 .game-actions .btn.span-2 { grid-column: 1 / -1; }
@@ -127,7 +137,10 @@ a { color: #000; }
 }
 .game-map-column, .game-control-column { min-width: 0; }
 .game-map-column h2:first-child, .game-control-column h2:first-child { margin-top: 12px; }
-.map-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.map-scroll { max-width: 100%; max-height: 65vh; overflow: auto; overscroll-behavior: contain; }
+.map-scroll-controls { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.map-scroll-controls .btn { min-width: 78px; min-height: 40px; margin: 0; }
+.map-scroll-controls .btn:disabled { opacity: 0.45; }
 .game-control-column .game-actions { margin-top: 12px; }
 .game-control-column .game-section-title { margin-top: 16px; }
 .menu-status { min-height: 24px; margin: 4px 0; font-size: 15px; font-weight: bold; }
@@ -157,26 +170,39 @@ a { color: #000; }
 /* Map: gap works here because .map is a CSS grid. */
 .map {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   margin-top: 8px;
 }
 .tile {
-  display: block;
-  min-height: 56px;
-  min-width: 48px;
-  padding: 3px;
+  display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  padding: 1px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
   border: 2px solid #000;
   background: #fff;
   color: #000;
   font-family: Arial, sans-serif;
-  font-size: 11px;
-  line-height: 1.2;
+  font-size: 9px;
+  line-height: 1.05;
   text-align: center;
   cursor: pointer;
 }
-.tile span { display: block; }
-.tile-building { font-weight: bold; }
-.tile-threat { font-size: 10px; text-decoration: underline; }
+.tile-icon { display: block; font-size: 20px; line-height: 1; }
+.tile-icon .emoji { width: 1em; height: 1em; vertical-align: middle; }
+.tile-label { display: block; width: 100%; overflow: hidden; font-size: 9px; line-height: 1.05; overflow-wrap: anywhere; }
+.map.small .tile { padding: 1px; }
+.map.small .tile-icon { font-size: 13px; }
+.map.small .tile-icon .emoji { width: 1em; height: 1em; }
+.map.small .tile-label { font-size: 7px; }
+.emoji { width: 1em; height: 1em; vertical-align: -0.12em; }
 
 /* Terrain shown by fill and border pattern for grayscale e-ink. */
 .t-core { background: #222; color: #fff; }
@@ -185,35 +211,26 @@ a { color: #000; }
 .t-sand { background: #f2f2f2; border-style: dotted; }
 .t-rock { background: #eee; border-style: dashed; border-width: 3px; }
 
-.tile.selected { border-width: 4px; border-style: solid; box-shadow: inset 0 0 0 2px #fff, inset 0 0 0 4px #000; }
-.tile.selected::after { content: "Selected"; display: block; font-size: 9px; font-weight: bold; text-decoration: underline; }
+.tile.selected { border-width: 3px; border-style: solid; box-shadow: inset 0 0 0 1px #fff, inset 0 0 0 2px #000; }
 .tile.threat { outline: 3px solid #000; outline-offset: -7px; }
+.map.small .tile.selected { border-width: 2px; box-shadow: none; }
+.map.small .tile.threat { outline-width: 1px; outline-offset: -3px; }
 
 .log-line { margin: 0 0 8px 0; font-size: 16px; padding-bottom: 8px; border-bottom: 1px solid #000; }
 .log-line:last-child { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
 
 /* Custom modal in place of alert(). Fixed positioning is limited to overlays. */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  z-index: 10000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #fff;
+.message-box {
+  margin: 8px 0;
   padding: 12px;
-}
-.modal-box {
   background: #fff;
   border: 3px solid #000;
-  padding: 18px;
-  max-width: 90%;
-  width: 100%;
 }
-.modal-box .btn { margin: 10px 0 0 0; width: 100%; }
+.message-box p { margin: 0 0 8px; }
+.message-box .btn { margin: 0; width: 100%; }
+.message-box[hidden] { display: none; }
+.game-menu-screen { max-width: 760px; }
+.game-menu-screen .input { max-width: 100%; }
 
 @media (max-width: 760px) {
   #app { max-width: 100%; }
@@ -221,19 +238,69 @@ a { color: #000; }
   .game-control-column { order: 1; }
   .game-map-column { order: 2; }
 }
+
+/* Keep the map and its controls together on the known Kindle screen sizes. */
+.kindle-device #app { padding: 8px; }
+.kindle-device .stats { gap: 4px; margin-top: 6px; }
+.kindle-device .stat { padding: 4px; }
+.kindle-device .stat-label { font-size: 12px; }
+.kindle-device .stat-value { font-size: 18px; }
+.kindle-device .game-columns {
+  grid-template-columns: minmax(0, 1.25fr) minmax(220px, 0.9fr);
+  gap: 8px;
+}
+.kindle-device .game-map-column { order: 1; }
+.kindle-device .game-control-column { order: 2; }
+.kindle-device .game-map-column h2:first-child,
+.kindle-device .game-control-column h2:first-child { margin-top: 8px; }
+.kindle-device .game-section-title { margin-top: 8px; }
+.kindle-device .game-map-column > p.small { margin: 3px 0; font-size: 13px; }
+.kindle-device .game-actions { gap: 4px; margin: 6px 0; }
+.kindle-device .game-actions .btn { min-height: 42px; padding: 0 6px; font-size: 14px; }
+.kindle-device .game-actions .btn.big { min-height: 48px; font-size: 16px; }
+.kindle-device .box { padding: 7px; margin: 6px 0; }
+.kindle-device .map-scroll { max-height: 58vh; }
+.kindle-device .map-scroll-controls .btn { min-width: 64px; min-height: 38px; padding: 0 8px; font-size: 14px; }
+
+@media (max-width: 520px) {
+  .kindle-device .game-columns { grid-template-columns: minmax(0, 1fr); }
+  .kindle-device .game-map-column { order: 1; }
+  .kindle-device .game-control-column { order: 2; }
+}
 </style>
 </head>
 <body>
 <div id="app">
+  <div id="modal" class="message-box hidden" role="alert" aria-live="assertive">
+    <p id="modal-text"></p>
+    <button id="modal-ok" class="btn" type="button">OK</button>
+  </div>
 
   <div id="games-screen" class="screen">
     <h1>Oasis Steward</h1>
     <p>Protect the spring at the heart of your oasis. Survive disasters, then open new land from any edge.</p>
     <p class="small"><a href="/">Back to the dashboard</a></p>
-    <p id="home-status" class="menu-status" aria-live="polite"></p>
-
     <button id="home-oases-btn" class="btn big" type="button">Your oases</button>
     <button id="home-new-btn" class="btn big" type="button">Start a new oasis</button>
+  </div>
+
+  <div id="oases-screen" class="screen game-menu-screen hidden">
+    <div class="topbar">
+      <button id="oases-back-btn" class="btn" type="button">Back</button>
+      <h1>Your oases</h1>
+    </div>
+    <p id="home-status" class="menu-status" aria-live="polite"></p>
+    <div id="game-list"></div>
+  </div>
+
+  <div id="new-oasis-screen" class="screen game-menu-screen hidden">
+    <div class="topbar">
+      <button id="new-back-btn" class="btn" type="button">Back</button>
+      <h1>Start a new oasis</h1>
+    </div>
+    <label for="new-name" class="label">Oasis name</label>
+    <input id="new-name" class="input" type="text" maxlength="40">
+    <button id="new-game" class="btn big" type="button">Start oasis</button>
   </div>
 
   <div id="game-screen" class="screen hidden">
@@ -247,6 +314,12 @@ a { color: #000; }
       <section class="game-map-column" aria-label="Oasis map">
         <h2 class="game-section-title">🏝️ Oasis and land</h2>
         <p class="small">The dark core is your oasis's heart. Protect its spring, then open new land on any edge.</p>
+        <div id="map-scroll-controls" class="map-scroll-controls" aria-label="Map scrolling controls" style="display:none">
+          <button class="btn" type="button" data-map-scroll="up" aria-label="Scroll map up">UP ▲</button>
+          <button class="btn" type="button" data-map-scroll="left" aria-label="Scroll map left">◀ LEFT</button>
+          <button class="btn" type="button" data-map-scroll="right" aria-label="Scroll map right">RIGHT ▶</button>
+          <button class="btn" type="button" data-map-scroll="down" aria-label="Scroll map down">DOWN ▼</button>
+        </div>
         <div id="map-scroll" class="map-scroll" tabindex="0" role="region" aria-label="Scrollable oasis map">
           <div id="map" class="map"></div>
         </div>
@@ -264,118 +337,68 @@ a { color: #000; }
           <button class="btn" type="button" data-popup-panel="log-panel">📜 Log</button>
           <button id="end-season" class="btn big span-2" type="button">⏭️ End season</button>
         </div>
+        <details id="build-panel" class="game-panel">
+          <summary>🧱 Build tools</summary>
+          <p id="action-status" class="menu-status" aria-live="polite"></p>
+          <p>Choose a tool, then tap an empty tile on the map.</p>
+          <div id="tools" class="row"></div>
+        </details>
+        <details id="develop-panel" class="game-panel">
+          <summary>🧭 Grow and skills</summary>
+          <div id="grow" class="box"></div>
+          <details>
+            <summary>Skills</summary>
+            <div id="skills"></div>
+          </details>
+        </details>
+        <details id="trade-panel" class="game-panel">
+          <summary>🔄 Trade</summary>
+          <h2>Dunehold market</h2>
+          <div class="box">
+            <p id="market-text"></p>
+            <p class="small">Buying spends site XP; selling food or water credits it to your XP wallet.</p>
+            <label for="trade-amount" class="label">Amount</label>
+            <input id="trade-amount" class="input short" type="number" min="1" max="20" value="5" inputmode="numeric">
+            <div id="trade-buttons" class="row"></div>
+          </div>
+          <h2>Online trade</h2>
+          <div class="box">
+            <p id="online-text" class="small"></p>
+            <button id="online-listing-btn" class="btn wide" type="button"></button>
+            <button id="online-refresh-btn" class="btn wide" type="button">Refresh trade board</button>
+            <hr class="divider">
+            <details>
+              <summary>Make an offer</summary>
+              <p class="small">Choose an oasis open for trade, then offer unlocked site XP for its food or water. The seller must accept. XP and stock are checked again at acceptance, not reserved. Online trade XP has a 20 XP daily send limit.</p>
+              <div class="online-form">
+                <label class="label wide-field" for="online-target">Oasis</label>
+                <select id="online-target" class="input wide-field"></select>
+                <label class="label" for="online-resource">Resource</label>
+                <label class="label" for="online-amount">Amount</label>
+                <select id="online-resource" class="input">
+                  <option value="food">Food</option>
+                  <option value="water">Water</option>
+                </select>
+                <input id="online-amount" class="input" type="number" min="1" max="20" value="5" inputmode="numeric">
+                <label class="label wide-field" for="online-xp">Total XP offered</label>
+                <input id="online-xp" class="input wide-field" type="number" min="1" max="20" value="5" inputmode="numeric">
+              </div>
+              <button id="send-offer-btn" class="btn wide" type="button">Send offer</button>
+            </details>
+            <div id="online-offers" aria-live="polite"></div>
+          </div>
+        </details>
+        <details id="log-panel" class="game-panel">
+          <summary>📜 Season log</summary>
+          <div id="log" class="box"></div>
+        </details>
       </section>
     </div>
   </div>
 
 </div>
 
-<div id="home-overlay" class="menu-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="home-dialog-title">
-  <div class="menu-dialog">
-    <div class="menu-heading">
-      <h2 id="home-dialog-title">Oasis Steward</h2>
-      <button class="btn" type="button" data-close-home>Close</button>
-    </div>
-    <section id="home-oases-panel" class="popup-panel hidden">
-      <h2>Your oases</h2>
-      <div id="game-list"></div>
-    </section>
-    <section id="home-new-panel" class="popup-panel hidden">
-      <h2>Start a new oasis</h2>
-      <label for="new-name" class="label">Oasis name</label>
-      <input id="new-name" class="input" type="text" maxlength="40">
-      <button id="new-game" class="btn big" type="button">Start oasis</button>
-    </section>
-  </div>
-</div>
-
-<div id="build-overlay" class="menu-overlay game-action-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="build-title">
-  <div class="menu-dialog">
-    <div class="menu-heading">
-      <h2 id="build-title">Build</h2>
-      <button class="btn" type="button" data-close-menu>Close</button>
-    </div>
-    <p id="action-status" class="menu-status" aria-live="polite"></p>
-    <h2>Build tools</h2>
-    <p>Choose a tool, then tap an empty tile on the map.</p>
-    <div id="tools" class="row"></div>
-  </div>
-</div>
-
-<div id="develop-overlay" class="menu-overlay game-action-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="develop-title">
-  <div class="menu-dialog">
-    <div class="menu-heading">
-      <h2 id="develop-title">Grow</h2>
-      <button class="btn" type="button" data-close-menu>Close</button>
-    </div>
-    <div id="grow" class="box"></div>
-    <details class="popup-panel">
-      <summary>Skills</summary>
-      <div id="skills"></div>
-    </details>
-  </div>
-</div>
-
-<div id="trade-overlay" class="menu-overlay game-action-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="trade-title">
-  <div class="menu-dialog">
-    <div class="menu-heading">
-      <h2 id="trade-title">Trade</h2>
-      <button class="btn" type="button" data-close-menu>Close</button>
-    </div>
-    <h2>Dunehold market</h2>
-    <div class="box">
-      <p id="market-text"></p>
-      <p class="small">Buying spends site XP; selling food or water credits it to your XP wallet.</p>
-      <label for="trade-amount" class="label">Amount</label>
-      <input id="trade-amount" class="input short" type="number" min="1" max="20" value="5" inputmode="numeric">
-      <div id="trade-buttons" class="row"></div>
-    </div>
-    <h2>Online trade</h2>
-    <div class="box">
-      <p id="online-text" class="small"></p>
-      <button id="online-listing-btn" class="btn wide" type="button"></button>
-      <button id="online-refresh-btn" class="btn wide" type="button">Refresh trade board</button>
-      <hr class="divider">
-      <details>
-        <summary>Make an offer</summary>
-        <p class="small">Choose an oasis open for trade, then offer unlocked site XP for its food or water. The seller must accept. XP and stock are checked again at acceptance, not reserved. Online trade XP has a 20 XP daily send limit.</p>
-        <div class="online-form">
-          <label class="label wide-field" for="online-target">Oasis</label>
-          <select id="online-target" class="input wide-field"></select>
-          <label class="label" for="online-resource">Resource</label>
-          <label class="label" for="online-amount">Amount</label>
-          <select id="online-resource" class="input">
-            <option value="food">Food</option>
-            <option value="water">Water</option>
-          </select>
-          <input id="online-amount" class="input" type="number" min="1" max="20" value="5" inputmode="numeric">
-          <label class="label wide-field" for="online-xp">Total XP offered</label>
-          <input id="online-xp" class="input wide-field" type="number" min="1" max="20" value="5" inputmode="numeric">
-        </div>
-        <button id="send-offer-btn" class="btn wide" type="button">Send offer</button>
-      </details>
-      <div id="online-offers" aria-live="polite"></div>
-    </div>
-  </div>
-</div>
-
-<div id="log-overlay" class="menu-overlay game-action-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="log-title">
-  <div class="menu-dialog">
-    <div class="menu-heading">
-      <h2 id="log-title">Log</h2>
-      <button class="btn" type="button" data-close-menu>Close</button>
-    </div>
-    <div id="log" class="box"></div>
-  </div>
-</div>
-
-<div id="modal" class="modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="modal-text">
-  <div class="modal-box">
-    <p id="modal-text"></p>
-    <button id="modal-ok" class="btn" type="button">OK</button>
-  </div>
-</div>
-
+<script src="/twemoji/twemoji.min.js"></script>
 <script>
 'use strict';
 
@@ -398,6 +421,7 @@ var boardLoading = null;
 var gamesCache = null;
 var onlineCache = {};     // gameId -> { games, offers, fetchedAt }
 var lastRenderKeys = {};  // lightweight dirty checks to skip redundant DOM rebuilds
+var mapResizeTimer = null;
 
 var TERRAIN_SHORT = { core: 'Core', wetland: 'Wet', fertile: 'Fertile', sand: 'Sand', rock: 'Rock' };
 var TERRAIN_EMOJI = { core: '🏝️', wetland: '💧', fertile: '🌱', sand: '🏜️', rock: '🪨' };
@@ -419,6 +443,19 @@ function el(tag, className, text) {
   if (className) node.className = className;
   if (text !== undefined) node.textContent = text;
   return node;
+}
+
+function renderTwemoji(root) {
+  if (!root || !window.twemoji || !window.twemoji.parse) return;
+  try {
+    window.twemoji.parse(root, {
+      base: 'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/',
+      folder: '72x72',
+      ext: '.png'
+    });
+  } catch (e) {
+    // Keep the original Unicode text if the Kindle cannot render Twemoji.
+  }
 }
 
 function tileKey(x, y) { return x + ',' + y; }
@@ -447,55 +484,57 @@ function oasisCoreTile(data) {
 
 function showScreen(name) {
   $('games-screen').className = 'screen' + (name === 'games' ? '' : ' hidden');
+  $('oases-screen').className = 'screen game-menu-screen' + (name === 'oases' ? '' : ' hidden');
+  $('new-oasis-screen').className = 'screen game-menu-screen' + (name === 'new' ? '' : ' hidden');
   $('game-screen').className = 'screen' + (name === 'game' ? '' : ' hidden');
+  if (name === 'game' && view) {
+    sizeMapToFit(view.game);
+    updateMapScrollControls();
+  }
 }
 
 function showPanel(id) {
-  var overlays = {
-    'build-panel': 'build-overlay',
-    'develop-panel': 'develop-overlay',
-    'trade-panel': 'trade-overlay',
-    'log-panel': 'log-overlay'
-  };
-  var overlayId = overlays[id];
-  if (!overlayId) return;
+  var panel = $(id);
+  if (!panel || panel.tagName.toLowerCase() !== 'details') return;
   closeGamePopups();
-  $(overlayId).className = 'menu-overlay game-action-overlay';
+  panel.open = true;
   if (id === 'trade-panel') loadOnlineBoard(false).catch(showError);
 }
 
 function closeGamePopups() {
-  Array.prototype.forEach.call(document.querySelectorAll('.game-action-overlay'), function (overlay) {
-    overlay.className = 'menu-overlay game-action-overlay hidden';
+  Array.prototype.forEach.call(document.querySelectorAll('.game-panel'), function (panel) {
+    panel.open = false;
   });
 }
 
 function showHomePanel(id) {
-  $('home-overlay').className = 'menu-overlay';
-  Array.prototype.forEach.call(document.querySelectorAll('#home-overlay .popup-panel'), function (panel) {
-    panel.className = 'popup-panel' + (panel.id === id ? '' : ' hidden');
-  });
+  if (!getToken()) {
+    showScreen('games');
+    showMessage('Please log in from the dashboard before opening Oasis.');
+    return;
+  }
   if (id === 'home-oases-panel') {
+    showScreen('oases');
     loadGames().catch(function (e) {
       $('game-list').textContent = '';
       showError(e);
     });
   }
-  if (id === 'home-new-panel') $('new-name').focus();
-}
-
-function closePopup(id) {
-  $(id).className = 'menu-overlay hidden';
+  if (id === 'home-new-panel') {
+    showScreen('new');
+    $('new-name').focus();
+  }
 }
 
 function showMessage(text) {
   $('modal-text').textContent = text;
-  $('modal').className = 'modal-overlay';
+  renderTwemoji($('modal-text'));
+  $('modal').className = 'message-box';
   $('modal-ok').focus();
 }
 
 function closeMessage() {
-  $('modal').className = 'modal-overlay hidden';
+  $('modal').className = 'message-box hidden';
 }
 
 function showError(e) {
@@ -505,9 +544,28 @@ function showError(e) {
 // The dashboard stores the login token. Same keys the portal page reads.
 function getToken() {
   var keys = ['token', 'unreader-token'];
-  for (var i = 0; i < keys.length; i++) {
-    var v = localStorage.getItem(keys[i]);
-    if (v) return v;
+  try {
+    for (var i = 0; i < keys.length; i++) {
+      var v = window.localStorage.getItem(keys[i]);
+      if (v) return v;
+    }
+  } catch (e) {
+    // Some Kindle browser versions block or fail to expose localStorage.
+  }
+  try {
+    var cookies = document.cookie ? document.cookie.split(';') : [];
+    for (var j = 0; j < keys.length; j++) {
+      for (var k = 0; k < cookies.length; k++) {
+        var item = cookies[k].replace(/^\s+/, '');
+        var splitAt = item.indexOf('=');
+        if (splitAt === -1 || item.slice(0, splitAt) !== keys[j]) continue;
+        var value = item.slice(splitAt + 1);
+        try { value = decodeURIComponent(value); } catch (e) {}
+        if (value) return value;
+      }
+    }
+  } catch (e) {
+    // If both browser storage mechanisms are unavailable, stay signed out.
   }
   return null;
 }
@@ -566,6 +624,7 @@ function renderGamesList(games) {
     row.appendChild(el('hr', 'divider'));
     list.appendChild(row);
   });
+  renderTwemoji(list);
 }
 
 async function loadGames() {
@@ -620,7 +679,6 @@ async function newGame() {
   }
   $('new-name').value = '';
   render(data);
-  closePopup('home-overlay');
   showScreen('game');
 }
 
@@ -637,7 +695,6 @@ async function openGame(id, panel) {
     var core = oasisCoreTile(data);
     selected = core ? { x: core.x, y: core.y } : null;
     render(data);
-    closePopup('home-overlay');
     showScreen('game');
     setPending(false, '');
     if (panel) showPanel(panel);
@@ -789,8 +846,10 @@ function render(data, hints) {
     tileLookup = buildLookup(data.tiles);
   }
   $('game-title').textContent = g.name + ' - Season ' + g.season;
+  renderTwemoji($('game-title'));
   renderStats(g);
   $('forecast').textContent = g.forecastText;
+  renderTwemoji($('forecast'));
   if (mapChanged) renderMap(data);
   renderTileInfo(data);
 
@@ -846,6 +905,7 @@ function renderStats(g) {
     cell.appendChild(el('div', 'stat-value', String(pair[1])));
     box.appendChild(cell);
   });
+  renderTwemoji(box);
 }
 
 // Tiles the current forecast will hit. Shown on the map as "At risk".
@@ -873,8 +933,7 @@ function renderMap(data) {
   var map = $('map');
   var defs = data.catalog.buildings;
   map.innerHTML = '';
-  map.style.gridTemplateColumns = 'repeat(' + g.width + ', 1fr)';
-  map.style.minWidth = (g.width * 48 + (g.width - 1) * 4) + 'px';
+  sizeMapToFit(g);
   for (var y = 0; y < g.height; y++) {
     for (var x = 0; x < g.width; x++) {
       var t = lookup[tileKey(x, y)];
@@ -891,24 +950,66 @@ function renderMap(data) {
       b.setAttribute('aria-label', 'Column ' + (x + 1) + ', row ' + (y + 1) + ', ' +
         (TERRAIN_SHORT[t.terrain] || t.terrain) + (t.building ? ', ' + defs[t.building].name : ', empty') +
         (isThreat ? ', at risk' : ''));
-      var terrainIcon = el('span', '', TERRAIN_EMOJI[t.terrain] || '');
-      terrainIcon.setAttribute('aria-hidden', 'true');
-      b.appendChild(terrainIcon);
-      b.appendChild(el('span', '', TERRAIN_SHORT[t.terrain]));
-      if (t.building) {
-        var building = el('span', 'tile-building', (BUILDING_EMOJI[t.building] || '') + ' ' + defs[t.building].name);
-        building.setAttribute('aria-hidden', 'true');
-        b.appendChild(building);
-      }
-      if (isThreat) {
-        var threat = el('span', 'tile-threat', '⚠️ At risk');
-        threat.setAttribute('aria-hidden', 'true');
-        b.appendChild(threat);
-      }
+      var icon = t.building ? BUILDING_EMOJI[t.building] : TERRAIN_EMOJI[t.terrain];
+      var label = t.building ? defs[t.building].name : TERRAIN_SHORT[t.terrain];
+      var iconNode = el('span', 'tile-icon', icon || '');
+      iconNode.setAttribute('aria-hidden', 'true');
+      b.appendChild(iconNode);
+      b.appendChild(el('span', 'tile-label', label || 'Unknown'));
+      b.title = label || TERRAIN_SHORT[t.terrain] || 'Tile';
       b.onclick = makeTileHandler(x, y);
       map.appendChild(b);
     }
   }
+  renderTwemoji(map);
+  updateMapScrollControls();
+}
+
+function sizeMapToFit(game) {
+  var map = $('map');
+  var holder = map.parentNode;
+  var gap = 2;
+  var available = holder ? (holder.clientWidth || holder.offsetWidth || 0) : 0;
+  var tileSize = Math.max(30, Math.min(64, Math.floor((available - gap * (game.width - 1)) / game.width)));
+  var boardWidth = tileSize * game.width + gap * (game.width - 1);
+  map.style.gap = gap + 'px';
+  map.style.gridTemplateColumns = 'repeat(' + game.width + ', ' + tileSize + 'px)';
+  map.style.gridAutoRows = tileSize + 'px';
+  map.style.width = boardWidth + 'px';
+  map.style.minWidth = '0';
+  map.className = 'map' + (tileSize < 42 ? ' small' : '');
+}
+
+function updateMapScrollControls() {
+  var holder = $('map-scroll');
+  var controls = $('map-scroll-controls');
+  if (!holder || !controls) return;
+  var overflowX = holder.scrollWidth > holder.clientWidth + 2;
+  var overflowY = holder.scrollHeight > holder.clientHeight + 2;
+  controls.style.display = overflowX || overflowY ? 'flex' : 'none';
+  var atLeft = holder.scrollLeft <= 1;
+  var atTop = holder.scrollTop <= 1;
+  var atRight = holder.scrollLeft + holder.clientWidth >= holder.scrollWidth - 1;
+  var atBottom = holder.scrollTop + holder.clientHeight >= holder.scrollHeight - 1;
+  Array.prototype.forEach.call(controls.querySelectorAll('[data-map-scroll]'), function (button) {
+    var direction = button.getAttribute('data-map-scroll');
+    button.disabled = (direction === 'left' && (!overflowX || atLeft)) ||
+      (direction === 'right' && (!overflowX || atRight)) ||
+      (direction === 'up' && (!overflowY || atTop)) ||
+      (direction === 'down' && (!overflowY || atBottom));
+  });
+}
+
+function scrollMap(direction) {
+  var holder = $('map-scroll');
+  if (!holder) return;
+  var stepX = Math.max(48, Math.floor(holder.clientWidth * 0.7));
+  var stepY = Math.max(48, Math.floor(holder.clientHeight * 0.7));
+  if (direction === 'left') holder.scrollLeft -= stepX;
+  if (direction === 'right') holder.scrollLeft += stepX;
+  if (direction === 'up') holder.scrollTop -= stepY;
+  if (direction === 'down') holder.scrollTop += stepY;
+  updateMapScrollControls();
 }
 
 function onTile(x, y) {
@@ -966,6 +1067,7 @@ function renderTileInfo(data) {
   if (threatened(data.game.forecast, t, tileLookup)) {
     box.appendChild(el('p', 'small', 'This tile is at risk from the current forecast.'));
   }
+  renderTwemoji(box);
 }
 
 function addTool(box, id, label, disabled) {
@@ -977,7 +1079,7 @@ function addTool(box, id, label, disabled) {
     tool = id;
     lastRenderKeys.tools = view.game.skills.join(',') + '|' + tool;
     renderTools(view);
-    closePopup('build-overlay');
+    closeGamePopups();
     $('game-status').textContent = id === 'inspect' ? 'Tap a tile to inspect it.' :
       id === 'demolish' ? 'Tap a building to demolish it.' : 'Tap a tile to build ' + label.split(' (')[0] + '.';
   };
@@ -1270,17 +1372,20 @@ function renderLog(data) {
   data.events.slice().reverse().forEach(function (e) {
     box.appendChild(el('p', 'log-line', 'Season ' + e.season + ': ' + e.message));
   });
+  renderTwemoji(box);
 }
 
 /* ---------- init ---------- */
 
 function init() {
+  renderTwemoji(document.body);
   $('modal-ok').onclick = closeMessage;
   $('new-game').onclick = function () { newGame().catch(showError); };
   $('home-oases-btn').onclick = function () { showHomePanel('home-oases-panel'); };
   $('home-new-btn').onclick = function () { showHomePanel('home-new-panel'); };
+  $('oases-back-btn').onclick = function () { showScreen('games'); };
+  $('new-back-btn').onclick = function () { showScreen('games'); };
   $('back-btn').onclick = function () {
-    showScreen('games');
     showHomePanel('home-oases-panel');
   };
   $('end-season').onclick = function () {
@@ -1290,29 +1395,26 @@ function init() {
   $('online-listing-btn').onclick = toggleOnlineListing;
   $('online-refresh-btn').onclick = function () { loadOnlineBoard(true).catch(showError); };
   $('send-offer-btn').onclick = sendOnlineOffer;
+  Array.prototype.forEach.call(document.querySelectorAll('[data-map-scroll]'), function (button) {
+    button.onclick = function () { scrollMap(button.getAttribute('data-map-scroll')); };
+  });
+  $('map-scroll').addEventListener('scroll', updateMapScrollControls);
   Array.prototype.forEach.call(document.querySelectorAll('[data-popup-panel]'), function (button) {
     button.onclick = function () { showPanel(button.getAttribute('data-popup-panel')); };
   });
-  Array.prototype.forEach.call(document.querySelectorAll('[data-close-home]'), function (button) {
-    button.onclick = function () { closePopup('home-overlay'); };
-  });
-  Array.prototype.forEach.call(document.querySelectorAll('[data-close-menu]'), function (button) {
-    button.onclick = closeGamePopups;
-  });
-  $('home-overlay').onclick = function (event) {
-    if (event.target === $('home-overlay')) closePopup('home-overlay');
-  };
-  Array.prototype.forEach.call(document.querySelectorAll('.game-action-overlay'), function (overlay) {
-    overlay.onclick = function (event) {
-      if (event.target === overlay) closeGamePopups();
-    };
-  });
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') {
-      closePopup('home-overlay');
       closeGamePopups();
       closeMessage();
     }
+  });
+  window.addEventListener('resize', function () {
+    if (mapResizeTimer) clearTimeout(mapResizeTimer);
+    mapResizeTimer = setTimeout(function () {
+      mapResizeTimer = null;
+      if (view) sizeMapToFit(view.game);
+      updateMapScrollControls();
+    }, 120);
   });
 }
 

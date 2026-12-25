@@ -29,6 +29,10 @@ go to: https://unreader-2lz0.onrender.com, https://unreader.netlify.app (Broken,
 
 Visit [File Mapping List](file_mapping_list.md) if you want to see full list of apps and files.
 
+## Tests
+
+Run the database-free tests with `npm test`. Oasis route tests use a real PostgreSQL database; point `OASIS_TEST_DB_URL` at a disposable test database and run `npm run test:oasis-db`. The route tests create temporary users and remove them afterward, so do not point this command at a production database.
+
 ---
 
 ## Development Team

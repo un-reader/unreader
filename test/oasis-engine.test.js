@@ -2,13 +2,15 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as engine from '../oasis-engine.js';
 
-test('map is 8x8 with one starter well on the core', () => {
+test('map is 7x7 with one core tile and a starter well at its center', () => {
   const s = engine.createGame('Test', 42);
-  assert.equal(s.width, 8);
-  assert.equal(s.height, 8);
-  assert.equal(s.tiles.length, 64);
-  assert.equal(s.tiles.filter(t => t.terrain === 'core').length, 4);
+  assert.equal(s.width, 7);
+  assert.equal(s.height, 7);
+  assert.equal(s.tiles.length, 49);
+  assert.equal(s.tiles.filter(t => t.terrain === 'core').length, 1);
   assert.equal(s.tiles.filter(t => t.building === 'well').length, 1);
+  assert.equal(s.tiles.find(t => t.terrain === 'core').x, 3);
+  assert.equal(s.tiles.find(t => t.terrain === 'core').y, 3);
 });
 
 test('same seed gives the same map', () => {
@@ -86,7 +88,7 @@ test('each disaster resolves without breaking invariants', () => {
     s.coins = 500; s.food = 50; s.water = 50;
     s.forecast = f;
     const r = engine.endSeason(s);
-    assert.equal(r.state.tiles.length, 64, f.kind);
+    assert.equal(r.state.tiles.length, 49, f.kind);
     assert.ok(r.events.length > 0, f.kind);
   }
 });
@@ -146,8 +148,8 @@ test('expansion opens any edge and keeps every existing tile in bounds', () => {
     const result = engine.expand(s, direction);
     const grown = result.state;
 
-    assert.equal(grown.width, direction === 'east' || direction === 'west' ? 9 : 8);
-    assert.equal(grown.height, direction === 'north' || direction === 'south' ? 9 : 8);
+    assert.equal(grown.width, direction === 'east' || direction === 'west' ? 8 : 7);
+    assert.equal(grown.height, direction === 'north' || direction === 'south' ? 8 : 7);
     assert.equal(grown.tiles.length, grown.width * grown.height);
     assert.equal(result.changedTiles.length, grown.tiles.length);
     assert.equal(new Set(grown.tiles.map(t => t.x + ',' + t.y)).size, grown.tiles.length);
