@@ -130,19 +130,50 @@ a { color: #000; }
 .game-section-title { margin-top: 12px; }
 .game-tile-info { min-height: 48px; }
 .game-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(280px, 1fr);
-  align-items: start;
-  gap: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 14px;
 }
-.game-map-column, .game-control-column { min-width: 0; }
-.game-map-column h2:first-child, .game-control-column h2:first-child { margin-top: 12px; }
+.game-map-column { flex: 1 1 420px; min-width: 0; }
+.game-control-column {
+  flex: 1 1 320px;
+  max-width: 390px;
+  min-width: 0;
+  padding: 12px;
+  border: 2px solid #000;
+  background: #f2f2f2;
+}
+.game-map-column h2:first-child, .game-control-column h2:first-child { margin-top: 4px; }
 .map-scroll { max-width: 100%; max-height: 65vh; overflow: auto; overscroll-behavior: contain; }
+.map-scroll .map { margin-left: auto; margin-right: auto; }
 .map-scroll-controls { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .map-scroll-controls .btn { min-width: 78px; min-height: 40px; margin: 0; }
 .map-scroll-controls .btn:disabled { opacity: 0.45; }
-.game-control-column .game-actions { margin-top: 12px; }
-.game-control-column .game-section-title { margin-top: 16px; }
+.game-control-column .game-actions { margin-top: 4px; }
+.game-control-column .game-section-title { margin-top: 10px; }
+.game-status-box {
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 2px solid #000;
+  border-left: 6px solid #000;
+  background: #fff;
+  font-size: 15px;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+}
+.game-control-column .stats { margin: 0; }
+.game-control-column .stat { background: #fff; }
+.game-control-column .game-tile-info { margin: 0; background: #fff; }
+.game-log-box {
+  margin: 0;
+  max-height: 112px;
+  min-height: 54px;
+  overflow-y: auto;
+  background: #fff;
+}
 .menu-status { min-height: 24px; margin: 4px 0; font-size: 15px; font-weight: bold; }
 .pending { border-style: dashed !important; }
 .online-form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
@@ -234,9 +265,9 @@ a { color: #000; }
 
 @media (max-width: 760px) {
   #app { max-width: 100%; }
-  .game-columns { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .game-control-column { order: 1; }
-  .game-map-column { order: 2; }
+  .game-columns { gap: 8px; }
+  .game-map-column { flex-basis: 100%; }
+  .game-control-column { flex-basis: 100%; max-width: none; }
 }
 
 /* Keep the map and its controls together on the known Kindle screen sizes. */
@@ -246,11 +277,11 @@ a { color: #000; }
 .kindle-device .stat-label { font-size: 12px; }
 .kindle-device .stat-value { font-size: 18px; }
 .kindle-device .game-columns {
-  grid-template-columns: minmax(0, 1.25fr) minmax(220px, 0.9fr);
+  flex-wrap: nowrap;
   gap: 8px;
 }
-.kindle-device .game-map-column { order: 1; }
-.kindle-device .game-control-column { order: 2; }
+.kindle-device .game-map-column { flex: 1 1 280px; }
+.kindle-device .game-control-column { flex: 1 1 220px; max-width: none; padding: 8px; }
 .kindle-device .game-map-column h2:first-child,
 .kindle-device .game-control-column h2:first-child { margin-top: 8px; }
 .kindle-device .game-section-title { margin-top: 8px; }
@@ -258,14 +289,20 @@ a { color: #000; }
 .kindle-device .game-actions { gap: 4px; margin: 6px 0; }
 .kindle-device .game-actions .btn { min-height: 42px; padding: 0 6px; font-size: 14px; }
 .kindle-device .game-actions .btn.big { min-height: 48px; font-size: 16px; }
+.kindle-device .game-control-column .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kindle-device .game-control-column .stat-value { font-size: 17px; }
+.kindle-device .game-status-box { font-size: 13px; padding: 6px; }
+.kindle-device .game-log-box { max-height: 88px; font-size: 13px; }
 .kindle-device .box { padding: 7px; margin: 6px 0; }
+.kindle-device .game-control-column .game-tile-info { font-size: 14px; }
+.kindle-device .game-control-column .game-tile-info p { margin: 3px 0; }
 .kindle-device .map-scroll { max-height: 58vh; }
 .kindle-device .map-scroll-controls .btn { min-width: 64px; min-height: 38px; padding: 0 8px; font-size: 14px; }
 
 @media (max-width: 520px) {
-  .kindle-device .game-columns { grid-template-columns: minmax(0, 1fr); }
-  .kindle-device .game-map-column { order: 1; }
-  .kindle-device .game-control-column { order: 2; }
+  .kindle-device .game-columns { flex-wrap: wrap; }
+  .kindle-device .game-map-column { flex-basis: 100%; }
+  .kindle-device .game-control-column { flex-basis: 100%; }
 }
 </style>
 </head>
@@ -309,7 +346,6 @@ a { color: #000; }
       <h1 id="game-title"></h1>
     </div>
 
-    <div id="stats" class="stats"></div>
     <div class="game-columns">
       <section class="game-map-column" aria-label="Oasis map">
         <h2 class="game-section-title">🏝️ Oasis and land</h2>
@@ -323,20 +359,22 @@ a { color: #000; }
         <div id="map-scroll" class="map-scroll" tabindex="0" role="region" aria-label="Scrollable oasis map">
           <div id="map" class="map"></div>
         </div>
-        <h2 class="game-section-title">📍 Selected tile</h2>
-        <div id="tile-info" class="box game-tile-info"></div>
       </section>
       <section class="game-control-column" aria-label="Oasis status and actions">
-        <p id="game-status" class="menu-status" aria-live="polite"></p>
+        <div id="game-status" class="game-status-box" aria-live="polite"></div>
+        <div id="stats" class="stats"></div>
         <h2 class="game-section-title">🌦️ Forecast</h2>
         <p id="forecast" class="box"></p>
+        <h2 class="game-section-title">📍 Selected tile</h2>
+        <div id="tile-info" class="box game-tile-info"></div>
         <div class="game-actions" aria-label="Oasis actions">
           <button class="btn" type="button" data-popup-panel="build-panel">🧱 Build</button>
           <button class="btn" type="button" data-popup-panel="develop-panel">🧭 Grow</button>
           <button class="btn" type="button" data-popup-panel="trade-panel">🔄 Trade</button>
-          <button class="btn" type="button" data-popup-panel="log-panel">📜 Log</button>
           <button id="end-season" class="btn big span-2" type="button">⏭️ End season</button>
         </div>
+        <h2 class="game-section-title">📜 Season log</h2>
+        <div id="log" class="box game-log-box" aria-live="polite"></div>
         <details id="build-panel" class="game-panel">
           <summary>🧱 Build tools</summary>
           <p id="action-status" class="menu-status" aria-live="polite"></p>
@@ -387,10 +425,6 @@ a { color: #000; }
             </details>
             <div id="online-offers" aria-live="polite"></div>
           </div>
-        </details>
-        <details id="log-panel" class="game-panel">
-          <summary>📜 Season log</summary>
-          <div id="log" class="box"></div>
         </details>
       </section>
     </div>
@@ -710,7 +744,8 @@ function setPending(pending, message) {
   var gameStatus = $('game-status');
   if (gameStatus) {
     gameStatus.textContent = message ||
-      (view && view.game.status === 'lost' ? 'The oasis has fallen. Review the log or start another oasis.' : '');
+      (view && view.game.status === 'lost' ? 'The oasis has fallen. Review the log or start another oasis.' :
+        (view ? 'Select a tile to inspect it, or choose an action.' : ''));
   }
   var homeStatus = $('home-status');
   if (homeStatus) homeStatus.textContent = message || '';
