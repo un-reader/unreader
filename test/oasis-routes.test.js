@@ -96,12 +96,12 @@ test('oasis routes: full game loop, ownership, validation, and concurrency', { s
       const sold = await call(app.base, alice, 'POST', '/games/' + id + '/actions',
         { type: 'trade', action: 'sell', resource: 'food', amount: 2 });
       assert.equal(sold.status, 200);
-      assert.equal(sold.data.game.xp, before.data.game.xp + 2);
+      assert.equal(sold.data.game.xp, before.data.game.xp + 2 * before.data.market.food.sell);
       const ledger = await db.query(
         "SELECT delta, kind FROM xp_ledger WHERE username = $1 AND kind = 'oasis_sale' ORDER BY id DESC LIMIT 1;",
         [alice]
       );
-      assert.equal(ledger.rows[0].delta, 2);
+      assert.equal(ledger.rows[0].delta, 2 * before.data.market.food.sell);
     });
 
     await t.test('other users cannot see, act on, or delete the game', async () => {

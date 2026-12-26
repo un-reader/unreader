@@ -670,7 +670,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
            JOIN oasis_games sg ON sg.id = o.sender_game_id
            JOIN oasis_games rg ON rg.id = o.recipient_game_id
            WHERE o.id = $1 AND o.recipient_game_id = $2 AND rg.owner = $3
-             AND o.status = 'pending' AND o.currency = 'xp';`,
+             AND o.currency = 'xp';`,
           [offerId, gameId, req.user.username]
         );
         if (!parties.rows[0]) throw notFound();
@@ -755,18 +755,19 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         if (recipientWallet.balance + Number(offer.coins) > XP_BALANCE_LIMIT) {
           throw new engine.GameError('XP_BALANCE_LIMIT', 'The seller’s XP wallet is full, so this offer cannot be accepted.');
         }
+        // resourceColumn comes from a fixed allow-list, never from the database row.
+        const resourceColumn = offer.resource === 'food' ? 'food' : 'water';
         const timestamp = Date.now();
-        const resourceColumn = offer.resource;
         const offerXp = Number(offer.coins);
         const senderEvent = 'Received ' + offer.amount + ' ' + resourceColumn + ' from ' + recipient.name + ' for ' + offerXp + ' XP.';
         const recipientEvent = 'Sold ' + offer.amount + ' ' + resourceColumn + ' to ' + sender.name + ' for ' + offerXp + ' XP.';
         await client.query(
           `UPDATE oasis_games
            SET coins = 0,
-               ${resourceColumn} = CASE WHEN id = $1 THEN ${resourceColumn} + $2 ELSE ${resourceColumn} - $2 END,
-               updated_at = $3
+               ${resourceColumn} = CASE WHEN id = $1 THEN ${resourceColumn} + $3::int ELSE ${resourceColumn} - $3::int END,
+               updated_at = $4
            WHERE id IN ($1, $2);`,
-          [sender.id, offer.amount, timestamp]
+          [sender.id, recipient.id, offer.amount, timestamp]
         );
         const txId = randomUUID();
         await client.query(

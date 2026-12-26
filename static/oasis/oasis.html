@@ -310,6 +310,9 @@ a { color: #000; }
 .trade-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .trade-buttons .btn { min-width: 0; min-height: 42px; margin: 0; padding: 4px; font-size: 12px; }
 .trade-buttons .btn:disabled { opacity: .55; }
+.trade-panel-heading { display: flex; align-items: center; gap: 6px; }
+.trade-panel-heading h2 { flex: 1; min-width: 0; }
+.trade-help-button { flex: 0 0 58px; width: 58px; min-width: 58px; min-height: 32px; margin: 0 0 8px; padding: 3px; font-size: 11px; }
 .tool-panel-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 0 0 4px; }
 .tool-display-toggle { min-height: 36px; margin: 0; font-size: 12px; }
 .tool-help-toggle { min-height: 36px; margin: 0; font-size: 12px; }
@@ -338,9 +341,10 @@ a { color: #000; }
   background: #fff;
   color: #000;
 }
-.structure-help-heading { display: flex; align-items: flex-start; gap: 8px; }
+.structure-help-heading { display: flex; align-items: center; gap: 8px; }
 .structure-help-heading h2 { flex: 1; margin: 0 0 8px; }
-.structure-help-close { min-width: 44px; min-height: 40px; margin: 0; padding: 0 8px; }
+.structure-help-close { flex: 0 0 64px; width: 64px; min-width: 64px; height: 32px; min-height: 32px; margin: 0 0 8px; padding: 0 4px; font-size: 12px; }
+#structure-help-close:focus { outline-width: 2px; outline-offset: 0; }
 .structure-help-meta { margin-top: 8px; font-size: 13px; }
 #tools.tool-icon-grid {
   display: grid;
@@ -611,6 +615,7 @@ a { color: #000; }
 .menu-titlebar:before { content: ''; position: absolute; top: 4px; right: 4px; bottom: 4px; left: 4px; background-image: repeating-linear-gradient(0deg, transparent, transparent 2px, #000 3px, #000 4px); }
 .menu-titlebar strong { position: relative; z-index: 1; max-width: 55%; padding: 0 14px; background: #fff; font: bold 14px 'Courier New', monospace; text-align: center; }
 .menu-titlebar .btn { position: absolute; z-index: 2; left: 8px; top: 3px; display: flex; align-items: center; justify-content: center; width: 58px; height: 24px; min-height: 24px; margin: 0; padding: 0 3px; border-width: 2px; box-shadow: 2px 2px 0 #000; font: bold 11px 'Courier New', monospace; white-space: nowrap; }
+.menu-titlebar .menu-back-btn { right: 8px; left: auto; }
 .menu-titlebar .menu-home-link { text-decoration: none; line-height: normal; }
 .home-menu-body { padding: 14px; }
 .home-menu-body { background: #f0f0f0; }
@@ -758,8 +763,9 @@ a { color: #000; }
 
   <div id="oases-screen" class="screen game-menu-screen hidden">
     <div class="menu-titlebar">
-      <button id="oases-back-btn" class="btn" type="button">&lt; HOME</button>
+      <a class="btn menu-home-link" href="/">&lt; HOME</a>
       <strong>Your oases</strong>
+      <button id="oases-back-btn" class="btn menu-back-btn" type="button">BACK</button>
     </div>
     <p id="home-status" class="menu-status" aria-live="polite"></p>
     <div id="game-list"></div>
@@ -767,8 +773,9 @@ a { color: #000; }
 
   <div id="new-oasis-screen" class="screen game-menu-screen hidden">
     <div class="menu-titlebar">
-      <button id="new-back-btn" class="btn" type="button">&lt; HOME</button>
+      <a class="btn menu-home-link" href="/">&lt; HOME</a>
       <strong>Start a new oasis</strong>
+      <button id="new-back-btn" class="btn menu-back-btn" type="button">BACK</button>
     </div>
     <div class="home-menu-body">
       <label for="new-name" class="label">Oasis name</label>
@@ -836,7 +843,10 @@ a { color: #000; }
           </details>
         </section>
         <section id="trade-panel" class="game-tab-panel" role="tabpanel" aria-labelledby="tab-trade" hidden>
-          <h2>Dunehold market</h2>
+          <div class="trade-panel-heading">
+            <h2>Dunehold market</h2>
+            <button id="market-help-button" class="btn trade-help-button" type="button" aria-haspopup="dialog" aria-controls="structure-help-overlay">HELP</button>
+          </div>
           <div class="box trade-market-box">
             <p id="market-text" class="small"></p>
             <div id="trade-prices" class="trade-price-grid"></div>
@@ -939,6 +949,7 @@ var gamesCache = null;
 var onlineCache = {};     // gameId -> { games, offers, fetchedAt }
 var offerTargetGameId = null;
 var offerResource = null;
+var helpReturnFocus = null;
 var spectatorMode = false;
 var lastRenderKeys = {};  // lightweight dirty checks to skip redundant DOM rebuilds
 var mapResizeTimer = null;
@@ -1126,6 +1137,7 @@ function updateStructureHelpButton() {
 function openStructureHelp() {
   var id = structureHelpId();
   if (!id || !view) return;
+  helpReturnFocus = $('tool-help-toggle');
   if (id === 'inspect' || id === 'demolish') {
     $('structure-help-title').textContent = id === 'inspect' ? 'Inspect tool' : 'Demolish tool';
     $('structure-help-description').textContent = 'Does what you think it does. Honestly why ARE you here?';
@@ -1151,11 +1163,22 @@ function openStructureHelp() {
   $('structure-help-close').focus();
 }
 
+function openMarketHelp() {
+  helpReturnFocus = $('market-help-button');
+  $('structure-help-title').textContent = 'Dunehold market';
+  $('structure-help-description').textContent = 'Buy food and water with site XP, or sell your stored food and water for XP. A trade can move up to 20 units. Base prices are 3 XP to buy food, 4 XP to buy water, and 2 XP to sell either resource. A locust disaster raises food prices, and a drought raises water prices. Caravan routes improves sale prices. The price cards show the current rates. Your stock and XP must cover the trade.';
+  $('structure-help-meta').textContent = 'Community offers are separate: visit an open oasis, choose food or water, then offer 1–20 units for 1–20 XP. The oasis owner must accept; balances are checked when the offer is accepted.';
+  $('structure-help-overlay').hidden = false;
+  $('structure-help-close').focus();
+}
+
 function closeStructureHelp() {
   var overlay = $('structure-help-overlay');
   if (!overlay || overlay.hidden) return;
   overlay.hidden = true;
-  $('tool-help-toggle').focus();
+  var returnTarget = helpReturnFocus || $('tool-help-toggle');
+  helpReturnFocus = null;
+  if (returnTarget && document.documentElement.contains(returnTarget)) returnTarget.focus();
 }
 
 function showError(e) {
@@ -2416,6 +2439,7 @@ function init() {
     if (view) renderTools(view);
   };
   $('tool-help-toggle').onclick = openStructureHelp;
+  $('market-help-button').onclick = openMarketHelp;
   $('structure-help-close').onclick = closeStructureHelp;
   $('structure-help-overlay').onclick = function (event) {
     if (event.target === this) closeStructureHelp();
