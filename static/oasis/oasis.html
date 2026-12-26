@@ -173,10 +173,10 @@ a { color: #000; }
 .game-map-column > .map-scroll-controls,
 .game-map-column > .stats { flex: 0 0 auto; }
 .game-map-column > .map-scroll {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
-  height: 0;
-  max-height: none;
+  height: auto;
+  max-height: 55vh;
 }
 .game-control-column {
   height: 100%;
@@ -199,7 +199,7 @@ a { color: #000; }
   text-transform: uppercase;
 }
 .game-summary-card .game-quick-box {
-  height: 100%;
+  height: auto;
   min-height: 0;
   margin: 0;
   padding: 6px;
@@ -231,6 +231,8 @@ a { color: #000; }
 .game-control-column .game-section-title { margin-top: 10px; }
 .game-control-column .game-summary-grid { grid-template-columns: minmax(0, 1fr); }
 .game-tab-list {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 4px;
@@ -261,12 +263,42 @@ a { color: #000; }
 .game-tab-panel h2 { margin-top: 8px; }
 .game-tab-panel > :first-child { margin-top: 0; }
 .game-tab-panel .box { margin: 6px 0; }
-.tool-panel-toolbar { display: flex; align-items: center; margin: 0 0 4px; }
+.tool-panel-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 0 0 4px; }
 .tool-display-toggle { min-height: 36px; margin: 0; font-size: 12px; }
+.tool-help-toggle { min-height: 36px; margin: 0; font-size: 12px; }
+.structure-help-overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  padding: 12px;
+  background: rgba(0, 0, 0, .55);
+}
+.structure-help-overlay[hidden] { display: none !important; }
+.structure-help-dialog {
+  width: 100%;
+  max-width: 480px;
+  max-height: 85vh;
+  overflow-y: auto;
+  padding: 12px;
+  border: 3px solid #000;
+  background: #fff;
+  color: #000;
+}
+.structure-help-heading { display: flex; align-items: flex-start; gap: 8px; }
+.structure-help-heading h2 { flex: 1; margin: 0 0 8px; }
+.structure-help-close { min-width: 44px; min-height: 40px; margin: 0; padding: 0 8px; }
+.structure-help-meta { margin-top: 8px; font-size: 13px; }
 #tools.tool-icon-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 4px;
 }
 #tools.tool-icon-grid .btn {
   display: flex;
@@ -274,14 +306,29 @@ a { color: #000; }
   align-items: center;
   justify-content: center;
   min-width: 0;
-  min-height: 56px;
+  min-height: 66px;
   margin: 0;
-  padding: 3px;
+  padding: 4px 2px;
   font-size: 11px;
 }
 .tool-icon { display: none; font-size: 25px; line-height: 1; }
 #tools.tool-icon-grid .tool-icon { display: block; }
-#tools.tool-icon-grid .tool-name { display: none; }
+#tools.tool-icon-grid .tool-name {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 1.05;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.tool-cost { display: none; }
+#tools.tool-icon-grid .tool-cost {
+  display: block;
+  margin-top: 1px;
+  font-size: 9px;
+  line-height: 1;
+  text-align: center;
+}
 .game-status-box {
   min-height: 46px;
   padding: 8px 10px;
@@ -295,9 +342,10 @@ a { color: #000; }
 }
 .game-map-column .stats { margin: 4px 0 0; }
 .game-map-column .stat { background: #fff; }
-.game-map-column .forecast-card { flex: 0 0 auto; margin-top: 0; transform: translateY(-8px); }
+.game-map-column .forecast-card { flex: 0 0 auto; margin-top: 6px; }
 .game-map-column .forecast-card .game-summary-label { margin: 0 0 2px; }
 .game-map-column .forecast-card .game-quick-box { padding: 4px 6px; }
+.map-legend { margin: 2px 0; font-size: 11px; }
 .game-control-column .game-tile-info { margin: 0; background: #fff; }
 .game-log-box {
   margin: 0;
@@ -335,6 +383,7 @@ a { color: #000; }
   margin-top: 8px;
 }
 .tile {
+  position: relative;
   display: flex;
   box-sizing: border-box;
   width: 100%;
@@ -374,8 +423,46 @@ a { color: #000; }
 
 .tile.selected { border-width: 3px; border-style: solid; box-shadow: inset 0 0 0 1px #fff, inset 0 0 0 2px #000; }
 .tile.threat { outline: 3px solid #000; outline-offset: -7px; }
+.tile.has-structure::before {
+  content: 'B';
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: 13px;
+  height: 13px;
+  background: #000;
+  color: #fff;
+  font-size: 9px;
+  font-weight: bold;
+  line-height: 13px;
+  text-align: center;
+}
+.tile.buildable { border-style: dashed; }
+.tile.build-target {
+  position: relative;
+  border-style: double !important;
+  border-width: 3px;
+}
+.tile.build-target::after {
+  content: '+';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 13px;
+  height: 13px;
+  background: #000;
+  color: #fff;
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 13px;
+  text-align: center;
+}
+.tile.build-target::after { content: '✓'; }
 .map.small .tile.selected { border-width: 2px; box-shadow: none; }
 .map.small .tile.threat { outline-width: 1px; outline-offset: -3px; }
+.map.small .tile.has-structure::before { width: 10px; height: 10px; font-size: 8px; line-height: 10px; }
+.map.small .tile.build-target::after { width: 10px; height: 10px; font-size: 10px; line-height: 10px; }
 
 .log-line { margin: 0 0 8px 0; font-size: 16px; padding-bottom: 8px; border-bottom: 1px solid #000; }
 .log-line:last-child { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
@@ -430,15 +517,17 @@ a { color: #000; }
 .kindle-device .game-map-column h2:first-child,
 .kindle-device .game-control-column h2:first-child { margin-top: 8px; }
 .kindle-device .game-summary-grid { gap: 4px; margin: 2px 0 4px; }
-.kindle-device #tools.tool-icon-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 3px; }
-.kindle-device #tools.tool-icon-grid .btn { min-height: 50px; font-size: 10px; }
+.kindle-device #tools.tool-icon-grid { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 4px; }
+.kindle-device #tools.tool-icon-grid .btn { min-height: 64px; font-size: 10px; }
 .kindle-device #tools.tool-icon-grid .tool-icon { font-size: 22px; }
+.kindle-device #tools.tool-icon-grid .tool-name { font-size: 9px; }
 .kindle-device .game-summary-label { margin: 1px 0; font-size: 10px; }
 .kindle-device .game-summary-card .game-quick-box { padding: 5px; font-size: 12px; line-height: 1.15; }
 .kindle-device .game-top-status { min-height: 30px; margin: 4px 0 6px; padding: 4px 6px; font-size: 12px; }
 .kindle-device #end-season { min-height: 38px; padding: 0 7px; font-size: 12px; }
 .kindle-device .game-section-title { margin-top: 8px; }
 .kindle-device .game-map-column > p.small { margin: 3px 0; font-size: 13px; }
+.kindle-device .game-map-column > .map-legend { margin: 2px 0; font-size: 10px; }
 .kindle-device .game-actions { margin: 6px 0; }
 .kindle-device .game-actions .btn { min-height: 46px; padding: 0 6px; font-size: 15px; }
 .kindle-device .game-tab-list { gap: 3px; margin-top: 6px; }
@@ -446,7 +535,7 @@ a { color: #000; }
 .kindle-device .game-tab-panel { padding: 6px; }
 .kindle-device .game-map-column .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .kindle-device .game-map-column .stat-value { font-size: 17px; }
-.kindle-device .game-map-column .forecast-card { transform: translateY(-10px); }
+.kindle-device .game-map-column .forecast-card { margin-top: 4px; }
 .kindle-device .game-map-column .forecast-card .game-quick-box { padding: 3px 5px; }
 .kindle-device .game-status-box { font-size: 13px; padding: 6px; }
 .kindle-device .game-log-box { font-size: 13px; }
@@ -455,6 +544,24 @@ a { color: #000; }
 .kindle-device .game-control-column .game-tile-info p { margin: 3px 0; }
 .kindle-device .map-scroll { max-height: none; }
 .kindle-device .map-scroll-controls .btn { min-width: 64px; min-height: 38px; padding: 0 8px; font-size: 14px; }
+
+/* Paperwhite browser chrome leaves a much shorter usable viewport than its
+   advertised panel resolution. Keep the board compact so the stats stay above
+   the fold; larger boards scroll inside the map viewport. */
+@media (max-height: 720px) {
+  #game-screen { padding: 5px; }
+  #game-screen > .game-columns { gap: 6px; }
+  .game-map-column h2:first-child { margin-top: 2px; font-size: 18px; }
+  .game-map-column > p.small { margin: 2px 0; font-size: 11px; }
+  .game-map-column > .map-legend { margin: 1px 0; font-size: 9px; }
+  .map-scroll, .kindle-device .map-scroll { max-height: calc(100vh - 390px); }
+  .game-map-column .forecast-card { margin-top: 3px; }
+  .game-map-column .forecast-card .game-quick-box { padding: 3px 5px; }
+  .game-map-column .stats { gap: 3px; margin-top: 2px; }
+  .game-map-column .stat { padding: 3px 2px; }
+  .game-map-column .stat-label { font-size: 10px; }
+  .game-map-column .stat-value { font-size: 15px; }
+}
 
 </style>
 </head>
@@ -504,6 +611,7 @@ a { color: #000; }
       <section class="game-map-column" aria-label="Oasis map">
         <h2 class="game-section-title">🏝️ Oasis and land</h2>
         <p class="small">Protect the spring. Expand from any edge.</p>
+        <p class="map-legend small" aria-label="Map markers: plus means buildable, check means the selected tool fits, B means a building is present."><strong>＋</strong> buildable · <strong>✓</strong> selected tool fits · <strong>B</strong> built</p>
         <div id="map-scroll-controls" class="map-scroll-controls" aria-label="Map scrolling controls" style="display:none">
           <button class="btn" type="button" data-map-scroll="up" aria-label="Scroll map up">UP ▲</button>
           <button class="btn" type="button" data-map-scroll="left" aria-label="Scroll map left">◀ LEFT</button>
@@ -537,6 +645,7 @@ a { color: #000; }
           <p class="small">Choose a tool, then tap a tile.</p>
           <div class="tool-panel-toolbar">
             <button id="tool-display-toggle" class="btn tool-display-toggle" type="button" aria-pressed="false">Switch to tool icons</button>
+            <button id="tool-help-toggle" class="btn tool-help-toggle" type="button" aria-haspopup="dialog" aria-controls="structure-help-overlay" disabled>HELP</button>
           </div>
           <div id="tools" class="row"></div>
         </section>
@@ -594,6 +703,17 @@ a { color: #000; }
 
 </div>
 
+<div id="structure-help-overlay" class="structure-help-overlay" role="presentation" hidden>
+  <section class="structure-help-dialog" role="dialog" aria-modal="true" aria-labelledby="structure-help-title" aria-describedby="structure-help-description">
+    <div class="structure-help-heading">
+      <h2 id="structure-help-title">Structure help</h2>
+      <button id="structure-help-close" class="btn structure-help-close" type="button" aria-label="Close help">CLOSE</button>
+    </div>
+    <p id="structure-help-description"></p>
+    <p id="structure-help-meta" class="structure-help-meta"></p>
+  </section>
+</div>
+
 <script src="/twemoji/twemoji.min.js"></script>
 <script>
 'use strict';
@@ -642,8 +762,10 @@ var BUILDING_EMOJI = {
 function $(id) { return document.getElementById(id); }
 
 function loadToolDisplayPreference() {
-  try { return window.localStorage.getItem('oasis-tool-display') === 'icons'; }
-  catch (e) { return false; }
+  try {
+    var saved = window.localStorage.getItem('oasis-tool-display');
+    return saved === null || saved === 'icons';
+  } catch (e) { return true; }
 }
 
 function saveToolDisplayPreference() {
@@ -755,6 +877,48 @@ function showMessage(text) {
 
 function closeMessage() {
   $('modal').className = 'message-box hidden';
+}
+
+function structureHelpId() {
+  if (!view) return null;
+  if (tool !== 'inspect' && tool !== 'demolish' && view.catalog.buildings[tool]) return tool;
+  if (selected) {
+    var tile = tileLookup[tileKey(selected.x, selected.y)];
+    if (tile && tile.building) return tile.building;
+  }
+  return null;
+}
+
+function updateStructureHelpButton() {
+  var button = $('tool-help-toggle');
+  if (button) button.disabled = !structureHelpId();
+}
+
+function openStructureHelp() {
+  var id = structureHelpId();
+  if (!id || !view) return;
+  var definition = view.catalog.buildings[id];
+  if (!definition) return;
+  var terrain = definition.terrain.map(function (terrainId) {
+    return view.catalog.terrainLabels[terrainId] || terrainId;
+  }).join(' or ');
+  var details = 'Cost: ' + definition.cost + ' XP. Build on: ' + terrain + '.';
+  if (definition.skill) {
+    var skill = view.catalog.skills[definition.skill];
+    details += ' Requires: ' + (skill ? skill.name : definition.skill) + ' skill.';
+  }
+  $('structure-help-title').textContent = definition.name;
+  $('structure-help-description').textContent = definition.desc;
+  $('structure-help-meta').textContent = details;
+  $('structure-help-overlay').hidden = false;
+  $('structure-help-close').focus();
+}
+
+function closeStructureHelp() {
+  var overlay = $('structure-help-overlay');
+  if (!overlay || overlay.hidden) return;
+  overlay.hidden = true;
+  $('tool-help-toggle').focus();
 }
 
 function showError(e) {
@@ -1202,6 +1366,7 @@ function render(data, hints) {
   $('forecast').textContent = g.forecastText;
   renderTwemoji($('forecast'));
   if (mapChanged) renderMap(data);
+  else updateBuildTargetIndicators(data);
   renderTileInfo(data);
 
   var skillsKey = g.skills.join(',');
@@ -1298,9 +1463,11 @@ function renderMap(data) {
       b.setAttribute('data-x', x);
       b.setAttribute('data-y', y);
       if (isSelected) b.setAttribute('aria-current', 'true');
-      b.setAttribute('aria-label', 'Column ' + (x + 1) + ', row ' + (y + 1) + ', ' +
-        (TERRAIN_SHORT[t.terrain] || t.terrain) + (t.building ? ', ' + defs[t.building].name : ', empty') +
-        (isThreat ? ', at risk' : ''));
+      var ariaLabel = 'Column ' + (x + 1) + ', row ' + (y + 1) + ', ' +
+        (TERRAIN_SHORT[t.terrain] || t.terrain) + (t.building ? ', built structure: ' + defs[t.building].name : ', empty') +
+        (isThreat ? ', at risk' : '');
+      b.setAttribute('data-base-label', ariaLabel);
+      b.setAttribute('aria-label', ariaLabel);
       var icon = t.building ? BUILDING_EMOJI[t.building] : TERRAIN_EMOJI[t.terrain];
       var label = t.building ? defs[t.building].name : TERRAIN_SHORT[t.terrain];
       var iconNode = el('span', 'tile-icon', icon || '');
@@ -1312,8 +1479,47 @@ function renderMap(data) {
       map.appendChild(b);
     }
   }
+  updateBuildTargetIndicators(data);
   renderTwemoji(map);
   updateMapScrollControls();
+}
+
+function canBuildAt(tile, definition, data) {
+  if (!tile || !definition || tile.building || data.game.status !== 'active') return false;
+  if (definition.terrain.indexOf(tile.terrain) === -1) return false;
+  if (definition.skill && data.game.skills.indexOf(definition.skill) === -1) return false;
+  if (data.game.xp < definition.cost) return false;
+  return true;
+}
+
+function canBuildAnythingAt(tile, data) {
+  if (!tile || tile.building || data.game.status !== 'active') return false;
+  var definitions = data.catalog.buildings;
+  return Object.keys(definitions).some(function (id) {
+    return canBuildAt(tile, definitions[id], data);
+  });
+}
+
+function updateBuildTargetIndicators(data) {
+  data = data || view;
+  if (!data) return;
+  var definition = data.catalog.buildings[tool];
+  Array.prototype.forEach.call($('map').querySelectorAll('.tile'), function (button) {
+    var x = Number(button.getAttribute('data-x'));
+    var y = Number(button.getAttribute('data-y'));
+    var tile = tileLookup[tileKey(x, y)];
+    var valid = canBuildAt(tile, definition, data);
+    var buildable = canBuildAnythingAt(tile, data);
+    var baseLabel = button.getAttribute('data-base-label') || button.getAttribute('aria-label') || 'Tile';
+    var hasStructure = !!(tile && tile.building);
+    button.classList.toggle('has-structure', hasStructure);
+    button.classList.toggle('buildable', buildable);
+    button.classList.toggle('build-target', valid);
+    button.setAttribute('aria-label', baseLabel + (valid ? ', valid build site for ' + definition.name :
+      (buildable ? ', buildable for an available structure' : '')));
+    button.title = hasStructure ? 'Built: ' + data.catalog.buildings[tile.building].name :
+      (valid ? 'Build ' + definition.name + ' here' : (buildable ? 'Buildable: choose a tool' : baseLabel));
+  });
 }
 
 function sizeMapToFit(game) {
@@ -1321,7 +1527,9 @@ function sizeMapToFit(game) {
   var holder = map.parentNode;
   var gap = 2;
   var available = holder ? (holder.clientWidth || holder.offsetWidth || 0) : 0;
-  var tileSize = Math.max(30, Math.min(64, Math.floor((available - gap * (game.width - 1)) / game.width)));
+  var maxTileSize = window.innerHeight <= 720 ? 29 : 64;
+  var minTileSize = window.innerHeight <= 720 ? 26 : 30;
+  var tileSize = Math.max(minTileSize, Math.min(maxTileSize, Math.floor((available - gap * (game.width - 1)) / game.width)));
   var boardWidth = tileSize * game.width + gap * (game.width - 1);
   map.style.gap = gap + 'px';
   map.style.gridTemplateColumns = 'repeat(' + game.width + ', ' + tileSize + 'px)';
@@ -1366,18 +1574,17 @@ function scrollMap(direction) {
 function onTile(x, y) {
   if (actionPending) return;
   if (tool === 'inspect') {
-    var oldBtns = $('map').querySelectorAll('.tile.selected');
-    Array.prototype.forEach.call(oldBtns, function (btn) {
-      btn.classList.remove('selected');
-      btn.removeAttribute('aria-current');
-    });
-    selected = { x: x, y: y };
-    var newTile = $('map').querySelector('[data-x="' + x + '"][data-y="' + y + '"]');
-    if (newTile) {
-      newTile.classList.add('selected');
-      newTile.setAttribute('aria-current', 'true');
-    }
-    renderTileInfo(view);
+    selectTile(x, y);
+    return;
+  }
+  var clickedTile = tileLookup[tileKey(x, y)];
+  if (tool !== 'demolish' && clickedTile && clickedTile.building) {
+    tool = 'inspect';
+    lastRenderKeys.tools = view.game.skills.join(',') + '|' + tool;
+    renderTools(view);
+    updateBuildTargetIndicators(view);
+    selectTile(x, y);
+    $('game-status').textContent = 'Existing structure selected. Press HELP for details.';
     return;
   }
   selected = { x: x, y: y };
@@ -1388,15 +1595,32 @@ function onTile(x, y) {
   act({ type: 'build', x: x, y: y, building: tool });
 }
 
+function selectTile(x, y) {
+  var oldBtns = $('map').querySelectorAll('.tile.selected');
+  Array.prototype.forEach.call(oldBtns, function (btn) {
+    btn.classList.remove('selected');
+    btn.removeAttribute('aria-current');
+  });
+  selected = { x: x, y: y };
+  var newTile = $('map').querySelector('[data-x="' + x + '"][data-y="' + y + '"]');
+  if (newTile) {
+    newTile.classList.add('selected');
+    newTile.setAttribute('aria-current', 'true');
+  }
+  renderTileInfo(view);
+}
+
 function renderTileInfo(data) {
   var box = $('tile-info');
   if (!selected) {
     box.textContent = 'Choose a tile on the map.';
+    updateStructureHelpButton();
     return;
   }
   var t = tileLookup[tileKey(selected.x, selected.y)];
   if (!t) {
     box.textContent = 'Tile data unavailable. Reopen the oasis.';
+    updateStructureHelpButton();
     return;
   }
   var summary = 'C' + (t.x + 1) + ', R' + (t.y + 1) + ' · ' + data.catalog.terrainLabels[t.terrain];
@@ -1415,9 +1639,10 @@ function renderTileInfo(data) {
   if (threatened(data.game.forecast, t, tileLookup)) summary += ' · At risk';
   box.textContent = summary;
   renderTwemoji(box);
+  updateStructureHelpButton();
 }
 
-function addTool(box, id, label, disabled, locked) {
+function addTool(box, id, label, disabled, locked, displayName, displayCost) {
   var b = el('button', 'btn tool-button' + (tool === id ? ' active' : ''));
   b.type = 'button';
   b.disabled = !!disabled;
@@ -1427,13 +1652,15 @@ function addTool(box, id, label, disabled, locked) {
   var icons = { inspect: '🔎', demolish: '🪓' };
   var icon = icons[id] || BUILDING_EMOJI[id] || '□';
   b.appendChild(el('span', 'tool-icon', icon));
-  b.appendChild(el('span', 'tool-name', label));
+  b.appendChild(el('span', 'tool-name', displayName || label));
+  if (typeof displayCost === 'number') b.appendChild(el('span', 'tool-cost', displayCost + ' XP'));
   b.onclick = function () {
     tool = id;
     lastRenderKeys.tools = view.game.skills.join(',') + '|' + tool;
+    updateBuildTargetIndicators(view);
     renderTools(view);
     $('game-status').textContent = id === 'inspect' ? 'Tap a tile to inspect it.' :
-      id === 'demolish' ? 'Tap a building to demolish it.' : 'Tap a tile to build ' + label.split(' (')[0] + '.';
+      id === 'demolish' ? 'Tap a building to demolish it.' : 'Highlighted tiles can take ' + label.split(' (')[0] + '.';
   };
   box.appendChild(b);
 }
@@ -1451,9 +1678,10 @@ function renderTools(data) {
     var def = data.catalog.buildings[id];
     var locked = !!def.skill && known.indexOf(def.skill) === -1;
     var label = def.name + ' (' + def.cost + ' XP)' + (locked ? ' - locked' : '');
-    addTool(box, id, label, locked || gameOver, locked);
+    addTool(box, id, label, locked || gameOver, locked, def.name, def.cost);
   });
   renderTwemoji(box);
+  updateStructureHelpButton();
 }
 
 function renderGrow(data) {
@@ -1753,6 +1981,11 @@ function init() {
     updateToolDisplayToggle();
     if (view) renderTools(view);
   };
+  $('tool-help-toggle').onclick = openStructureHelp;
+  $('structure-help-close').onclick = closeStructureHelp;
+  $('structure-help-overlay').onclick = function (event) {
+    if (event.target === this) closeStructureHelp();
+  };
   $('online-listing-btn').onclick = toggleOnlineListing;
   $('online-refresh-btn').onclick = function () { loadOnlineBoard(true).catch(showError); };
   $('send-offer-btn').onclick = sendOnlineOffer;
@@ -1779,6 +2012,7 @@ function init() {
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') {
       closeMessage();
+      closeStructureHelp();
     }
   });
   window.addEventListener('resize', function () {
