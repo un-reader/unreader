@@ -4,8 +4,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>XP Wallet - Un-Reader</title>
-  <meta name="description" content="Your Un-Reader XP wallet: daily XP, sending XP and recent activity." />
+  <title>XP &amp; Karma - Un-Reader</title>
+  <meta name="description" content="View your Un-Reader XP wallet and Karma reputation." />
   <link rel="icon" href="/favicon.ico" type="image/x-icon" />
   <link rel="manifest" href="/site.webmanifest" />
   <script src="/shared/common.js"></script>
@@ -84,6 +84,12 @@
       margin-bottom: 10px;
     }
 
+    .wallet-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .wallet-nav .paper-btn { min-height: 40px; padding: 6px 9px; }
+    .wallet-values { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .wallet-value { min-width: 0; padding: 6px; border: 1px solid currentColor; }
+    .wallet-value .big { font-size: 25px; }
+
     .big {
       font-size: 32px;
       font-weight: bold;
@@ -161,24 +167,41 @@
 
 <body>
   <header>
-    <a class="paper-btn" href="/chat/chat.html">BACK TO CHAT</a>
-    <h1>XP WALLET</h1>
+    <a class="paper-btn" href="/index/index.html">HOME</a>
+    <h1>XP &amp; KARMA</h1>
   </header>
 
-  <section class="panel">
-    <div class="big" id="xp-total">--</div>
-    <div class="sub" id="xp-sub">Loading your wallet...</div>
+  <nav class="wallet-nav" aria-label="XP wallet sections">
+    <a class="paper-btn" href="#daily-claim-panel">DAILY</a>
+    <a class="paper-btn" href="#send-panel">SEND</a>
+    <a class="paper-btn" href="#shop-panel">SHOP</a>
+    <a class="paper-btn" href="#activity-panel">ACTIVITY</a>
+  </nav>
+
+  <section class="panel" aria-label="Your XP and Karma balances">
+    <div class="wallet-values">
+      <div class="wallet-value">
+        <div class="big" id="xp-total">--</div>
+        <div class="sub" id="xp-sub">Loading your XP...</div>
+      </div>
+      <div class="wallet-value">
+        <div class="big" id="karma-total">--</div>
+        <div class="sub">Karma · reputation points</div>
+      </div>
+    </div>
+    <div class="hint">XP is the site currency. Claim 1 XP each day (up to 7 missed days saved), use XP in the shop, or send unlocked XP to another user. Karma is reputation: the server awards it for eligible messages, active presence, and game activity. Cooldowns and limits apply, and Karma cannot be spent.</div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="starter-panel">
     <h2>STARTER XP</h2>
     <div class="sub" id="xp-starter-text">Checking...</div>
+    <div class="hint">Starter XP can be used in the shop. It is locked for transfers unless a moderator approves a release request.</div>
     <div class="row">
       <button type="button" class="paper-btn" id="xp-request">REQUEST RELEASE</button>
     </div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="daily-claim-panel">
     <h2>DAILY XP</h2>
     <div class="sub" id="xp-daily">Checking...</div>
     <div class="row">
@@ -186,7 +209,7 @@
     </div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="send-panel">
     <h2>SEND XP</h2>
     <label for="xp-to">To (username)</label>
     <input id="xp-to" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="32" />
@@ -194,19 +217,19 @@
     <input id="xp-amount" type="number" min="1" max="20" step="1" inputmode="numeric" />
     <label for="xp-note">Note (optional)</label>
     <input id="xp-note" type="text" maxlength="140" autocomplete="off" />
-    <div class="hint">Transfers are final. Staff do not enforce unofficial bets, so only send XP you are happy to lose.</div>
+    <div class="hint" id="xp-send-info">Transfers are final. You can send up to 20 XP per day, with a 20 XP maximum per transfer. Staff do not enforce unofficial bets, so only send XP you are happy to lose.</div>
     <div class="row">
       <button type="button" class="paper-btn" id="xp-send">SEND XP</button>
     </div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="shop-panel">
     <h2>SHOP</h2>
     <div class="hint">Three message backgrounds are free. The rest, and the badges, cost XP.</div>
     <div id="xp-shop">Loading...</div>
   </section>
 
-  <section class="panel">
+  <section class="panel" id="activity-panel">
     <h2>RECENT ACTIVITY</h2>
     <div id="xp-ledger"><div class="empty">Loading...</div></div>
   </section>
@@ -216,7 +239,9 @@
   <script>
     (function () {
       var token = '';
-      try { token = localStorage.getItem('token') || ''; } catch (e) { token = ''; }
+      try {
+        token = localStorage.getItem('token') || '';
+      } catch (e) { token = ''; }
       if (!token) {
         window.location.replace('/index/index.html');
         return;
@@ -269,6 +294,7 @@
         $('xp-total').textContent = summary.balance + ' XP';
         var sub = summary.unlocked + ' XP available to send';
         $('xp-sub').textContent = sub;
+        $('karma-total').textContent = String(summary.karma || 0);
 
         var starter = summary.locked > 0
           ? summary.locked + ' starter XP is held back and cannot be sent. A moderator can release it if you ask.'
@@ -294,6 +320,7 @@
 
         $('xp-amount').max = String(Math.min(summary.transfer_max, summary.transfer_daily_cap - summary.sent_today));
         var sent = 'You have sent ' + summary.sent_today + ' of ' + summary.transfer_daily_cap + ' XP today.';
+        $('xp-send-info').textContent = 'You can send up to ' + summary.transfer_daily_cap + ' XP per day, with a ' + summary.transfer_max + ' XP maximum per transfer. ' + sent + ' Transfers are final; staff do not enforce unofficial bets.';
         setStatus(sent);
       }
 

@@ -531,6 +531,7 @@ async function xpSummary(username) {
   const state = await db.query(
     `SELECT
        COALESCE((SELECT -SUM(delta) FROM xp_ledger WHERE username = $1 AND kind = 'transfer_out' AND created_at >= $2), 0)::int AS sent_today,
+       COALESCE((SELECT total FROM karma WHERE username = $1), 0)::int AS karma,
        GREATEST(0, LEAST($3::int, CURRENT_DATE - COALESCE(
          (SELECT MAX(grant_date) FROM xp_daily_grants WHERE username = $1),
          (SELECT to_timestamp(created_at / 1000.0)::date FROM xp_ledger WHERE username = $1 AND idempotency_key = 'starter'),
@@ -545,6 +546,7 @@ async function xpSummary(username) {
   );
   return {
     balance: Number(wallet.balance),
+    karma: row.karma,
     locked: Number(wallet.starter_locked),
     unlocked: xpUnlocked(wallet),
     claimable: row.claimable,
