@@ -60,7 +60,7 @@ async function loadState(q, id, owner, lockRow, includeListing) {
        COALESCE(
          (SELECT json_agg(json_build_object(
            'x', t.x, 'y', t.y, 'terrain', t.terrain, 'building', t.building, 'soil', t.soil
-         )) FROM oasis_tiles t WHERE t.game_id = g.id),
+         ) ORDER BY t.y, t.x) FROM oasis_tiles t WHERE t.game_id = g.id),
          '[]'::json
        ) AS tiles_json,
        COALESCE(
@@ -501,18 +501,43 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
     }
   });
 
-  app.get(BASE + '/online/games', authenticateToken, async (req, res) => {
+  app.get(BASE + '/online/games', async (req, res) => {
     try {
+      const viewer = req.user && req.user.username ? req.user.username : null;
       const result = await db.query(
         `SELECT g.id, g.name, g.season, g.owner
          FROM oasis_trade_listings l
          JOIN oasis_games g ON g.id = l.game_id
-         WHERE g.owner <> $1 AND g.status = 'active'
+         WHERE ($1::text IS NULL OR g.owner <> $1::text) AND g.status = 'active'
          ORDER BY l.created_at DESC
          LIMIT 100;`,
-        [req.user.username]
+        [viewer]
       );
       res.json({ games: result.rows });
+    } catch (err) {
+      handleError(res, err, log);
+    }
+  });
+
+  // Read-only visit to an oasis whose owner has opened it in the directory.
+  app.get(BASE + '/online/games/:id', async (req, res) => {
+    try {
+      const gameId = String(req.params.id || '');
+      if (!ID_RE.test(gameId)) throw notFound();
+      const viewer = req.user && req.user.username ? req.user.username : null;
+      const listed = await db.query(
+        `SELECT g.owner
+         FROM oasis_trade_listings l
+         JOIN oasis_games g ON g.id = l.game_id
+         WHERE g.id = $1 AND g.status = 'active'
+           AND ($2::text IS NULL OR g.owner <> $2::text)
+         LIMIT 1;`,
+        [gameId, viewer]
+      );
+      if (!listed.rows[0]) throw notFound();
+      const state = await loadState(db, gameId, listed.rows[0].owner, false, false);
+      if (!state) throw notFound();
+      res.json({ game: gameSummaryOf(state), owner: listed.rows[0].owner, tiles: state.tiles, catalog: STATIC_CATALOG });
     } catch (err) {
       handleError(res, err, log);
     }

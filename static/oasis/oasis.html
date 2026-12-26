@@ -171,7 +171,7 @@ a { color: #000; }
 .game-map-column > h2,
 .game-map-column > p,
 .game-map-column > .map-scroll-controls,
-.game-map-column > .stats { flex: 0 0 auto; }
+.game-map-column > .oasis-summary { flex: 0 0 auto; }
 .game-map-column > .map-scroll {
   flex: 0 0 auto;
   min-height: 0;
@@ -179,11 +179,20 @@ a { color: #000; }
   max-height: 55vh;
 }
 .game-control-column {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   height: 100%;
   overflow-x: hidden;
-  overflow-y: auto;
+  overflow-y: hidden;
   overscroll-behavior: contain;
 }
+.game-control-column > .game-summary-grid,
+.game-control-column > .game-tab-list { flex: 0 0 auto; }
+.game-control-column > .game-tab-panel { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+.game-control-column > #log-panel:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
+#log-panel > h2 { flex: 0 0 auto; }
+#log-panel .game-log-box { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
 .game-map-column h2:first-child, .game-control-column h2:first-child { margin-top: 4px; }
 .game-summary-grid {
   display: grid;
@@ -263,6 +272,44 @@ a { color: #000; }
 .game-tab-panel h2 { margin-top: 8px; }
 .game-tab-panel > :first-child { margin-top: 0; }
 .game-tab-panel .box { margin: 6px 0; }
+.grow-panel { padding: 8px; }
+.grow-overview { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 6px; }
+.grow-metric { padding: 5px; border: 1px solid #888; background: #f2f2f2; font-size: 12px; }
+.grow-metric strong { display: block; font-size: 14px; }
+.grow-status { margin: 4px 0 6px; font-size: 12px; }
+.grow-directions { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.grow-direction {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 52px;
+  margin: 0;
+  padding: 5px;
+  text-align: left;
+}
+.grow-direction-arrow { flex: 0 0 24px; font-size: 20px; font-weight: bold; text-align: center; }
+.grow-direction-copy { min-width: 0; }
+.grow-direction-copy strong, .grow-direction-copy span { display: block; }
+.grow-direction-copy span { font-size: 10px; }
+.skill-menu { margin-top: 8px; border: 2px solid #000; padding: 6px; background: #fff; }
+.skill-menu > summary { min-height: 32px; font-weight: bold; cursor: pointer; }
+.skill-summary { padding: 5px; background: #f2f2f2; font-size: 12px; }
+.quick-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 6px 0; }
+.quick-skill { min-width: 0; min-height: 42px; margin: 0; padding: 4px; font-size: 11px; }
+.quick-skills-empty { grid-column: 1 / -1; margin: 2px 0; font-size: 11px; }
+.skill-entry { margin-top: 4px; padding: 0 5px; border: 1px solid #888; background: #fff; }
+.skill-entry > summary { min-height: 34px; padding: 5px 0; cursor: pointer; font-size: 12px; font-weight: bold; }
+.skill-entry .btn { min-height: 36px; margin: 2px 0 5px; font-size: 12px; }
+.skill-entry p { margin: 2px 0; font-size: 11px; }
+.trade-price-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.trade-price-card { min-width: 0; padding: 5px; border: 1px solid #888; font-size: 11px; }
+.trade-price-card strong { display: block; margin-bottom: 2px; font-size: 13px; }
+.trade-price-card span { display: block; }
+.trade-estimate { margin: 4px 0; min-height: 18px; font-size: 12px; font-weight: bold; }
+.trade-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.trade-buttons .btn { min-width: 0; min-height: 42px; margin: 0; padding: 4px; font-size: 12px; }
+.trade-buttons .btn:disabled { opacity: .55; }
 .tool-panel-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 0 0 4px; }
 .tool-display-toggle { min-height: 36px; margin: 0; font-size: 12px; }
 .tool-help-toggle { min-height: 36px; margin: 0; font-size: 12px; }
@@ -342,9 +389,14 @@ a { color: #000; }
 }
 .game-map-column .stats { margin: 4px 0 0; }
 .game-map-column .stat { background: #fff; }
-.game-map-column .forecast-card { flex: 0 0 auto; margin-top: 6px; }
-.game-map-column .forecast-card .game-summary-label { margin: 0 0 2px; }
-.game-map-column .forecast-card .game-quick-box { padding: 4px 6px; }
+.oasis-summary { border: 2px solid #000; padding: 4px; margin-top: 5px; background: #fff; }
+.oasis-summary-forecast { display: flex; align-items: baseline; padding: 2px 4px 4px; }
+.oasis-summary-forecast strong { flex: 0 0 auto; margin-right: 6px; font-size: 12px; }
+.oasis-summary-forecast span { min-width: 0; font-size: 12px; line-height: 1.2; overflow-wrap: anywhere; }
+.oasis-summary .stats { margin: 0; gap: 3px; }
+.oasis-summary .stat { padding: 3px 2px; }
+.oasis-summary .stat-label { font-size: 10px; }
+.oasis-summary .stat-value { font-size: 15px; }
 .map-legend { margin: 2px 0; font-size: 11px; }
 .game-control-column .game-tile-info { margin: 0; background: #fff; }
 .game-log-box {
@@ -360,6 +412,61 @@ a { color: #000; }
 .offer-card { border: 2px solid #000; padding: 8px; margin: 8px 0; }
 .offer-card .row { gap: 8px; }
 .offer-card .row .btn { margin: 0; }
+.open-oasis-list { display: grid; grid-template-columns: 1fr; gap: 5px; margin: 6px 0; }
+.open-oasis-card { min-width: 0; padding: 6px; border: 1px solid #888; background: #fff; }
+.open-oasis-card strong, .open-oasis-card span { display: block; overflow-wrap: anywhere; }
+.open-oasis-card span { font-size: 12px; }
+.open-oasis-card .btn { min-height: 36px; margin: 5px 0 0; padding: 0 8px; font-size: 12px; }
+.open-oasis-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.open-oasis-actions .btn { flex: 1 1 30%; min-width: 0; }
+.online-offer-form { margin-top: 6px; padding: 6px; border: 1px solid #888; }
+.online-offer-form[hidden] { display: none !important; }
+.online-offer-form .row { margin-top: 5px; }
+.online-offer-form .row .btn { flex: 1 1 40%; min-width: 0; margin: 0; }
+.public-oasis-view { margin-top: 8px; padding: 6px; border: 2px solid #000; background: #fff; }
+.public-oasis-view[hidden] { display: none !important; }
+.public-oasis-view h3 { margin: 2px 0; font-size: 15px; }
+.public-oasis-map { display: grid; gap: 2px; margin: 6px auto 0; }
+.public-oasis-tile { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; overflow: hidden; padding: 1px; border: 2px solid #000; font-size: 8px; line-height: 1.05; text-align: center; }
+.public-oasis-tile-icon { display: block; font-size: 18px; line-height: 1; }
+.public-oasis-tile-icon .emoji { width: 1em; height: 1em; vertical-align: middle; }
+.public-oasis-tile-label { display: block; width: 100%; max-height: 2.1em; overflow: hidden; font-size: 8px; line-height: 1.05; overflow-wrap: anywhere; }
+.public-oasis-map.small .public-oasis-tile-icon { font-size: 13px; }
+.public-oasis-map.small .public-oasis-tile-label { font-size: 7px; }
+.public-oasis-map .t-core { background: #222; color: #fff; }
+.public-oasis-map .t-wetland { background: #888; color: #fff; }
+.public-oasis-map .t-fertile { background: #ccc; }
+.public-oasis-map .t-sand { background: #f2f2f2; border-style: dotted; }
+.public-oasis-map .t-rock { background: #ddd; border-style: dashed; }
+.open-oases-screen {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 10px;
+  background: #fff;
+}
+.open-oases-screen.hidden { display: none !important; }
+.open-oases-screen > .menu-titlebar { flex: 0 0 auto; margin: -10px -10px 6px; }
+.open-oases-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; flex: 0 0 auto; }
+.open-oases-toolbar p { flex: 1 1 100%; margin: 2px 0; }
+.open-oases-toolbar .btn { min-height: 38px; margin: 0; font-size: 12px; }
+.open-oases-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; flex: 1 1 auto; min-height: 0; overflow: hidden; }
+.open-oases-directory, .open-oases-detail { min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 4px; border: 2px solid #000; }
+.open-oases-directory h2, .open-oases-detail h2 { margin: 2px 0 5px; font-size: 16px; }
+.open-oases-screen .open-oasis-list { margin: 0; }
+.open-oases-screen .public-oasis-view { margin: 0; }
+.open-oases-screen .open-oasis-card { margin-bottom: 5px; }
+.open-oases-screen .open-oasis-actions .btn { font-size: 11px; }
+.open-oases-screen .divider { margin: 8px 0; }
+.open-oases-screen .offer-card { margin: 5px 0; padding: 5px; }
+#online-offer-form-slot { display: none; }
 .divider { border: 0; border-top: 2px solid #000; margin: 16px 0; }
 
 .stats {
@@ -487,11 +594,52 @@ a { color: #000; }
 .message-box p { margin: 0 0 8px; }
 .message-box .btn { margin: 0; width: 100%; }
 .message-box[hidden] { display: none; }
-.game-menu-screen { max-width: 760px; }
+.game-menu-screen { max-width: 760px; margin-left: auto; margin-right: auto; }
 .game-menu-screen .input { max-width: 100%; }
+#games-screen.game-menu-screen { max-width: 680px; padding: 0; border: 2px solid #000; background: #fff; box-shadow: 4px 4px 0 #000; }
+.menu-titlebar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-bottom: 2px solid #000;
+  background: #fff;
+}
+.menu-titlebar:before { content: ''; position: absolute; top: 4px; right: 4px; bottom: 4px; left: 4px; background-image: repeating-linear-gradient(0deg, transparent, transparent 2px, #000 3px, #000 4px); }
+.menu-titlebar strong { position: relative; z-index: 1; max-width: 55%; padding: 0 14px; background: #fff; font: bold 14px 'Courier New', monospace; text-align: center; }
+.menu-titlebar .btn { position: absolute; z-index: 2; left: 8px; top: 3px; display: flex; align-items: center; justify-content: center; width: 58px; height: 24px; min-height: 24px; margin: 0; padding: 0 3px; border-width: 2px; box-shadow: 2px 2px 0 #000; font: bold 11px 'Courier New', monospace; white-space: nowrap; }
+.menu-titlebar .menu-home-link { text-decoration: none; line-height: normal; }
+.home-menu-body { padding: 14px; }
+.home-menu-body { background: #f0f0f0; }
+.home-menu-intro { margin: 2px 0 12px; }
+.home-menu-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.home-menu-action:last-child { grid-column: 1 / -1; }
+.home-menu-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+  min-height: 76px;
+  margin: 0;
+  padding: 8px 12px;
+  box-shadow: 2px 2px 0 #000;
+  font-family: 'Courier New', monospace;
+  text-align: left;
+}
+.home-menu-action strong { display: block; font-size: 17px; }
+.home-menu-action span { display: block; margin-top: 3px; font-size: 12px; font-weight: normal; }
+.game-menu-screen > .menu-titlebar { margin: -12px -12px 10px; }
+#games-screen.game-menu-screen > .menu-titlebar { margin: 0; }
+.game-menu-screen > .menu-titlebar strong { text-transform: uppercase; }
 
 @media (max-width: 760px) {
   #app { max-width: 100%; }
+  .game-menu-screen { max-width: 100%; }
+  #games-screen.game-menu-screen { margin: 0 auto; }
   #game-screen { padding: 8px; }
   #game-screen > .game-columns { gap: 8px; }
   #game-screen .game-map-column { flex: 3 1 0; }
@@ -500,6 +648,15 @@ a { color: #000; }
   #game-screen .stat { padding: 4px 2px; }
   #game-screen .stat-label { font-size: 12px; }
   #game-screen .stat-value { font-size: 18px; }
+}
+
+@media (max-width: 520px) {
+  .home-menu-actions { grid-template-columns: 1fr; }
+  .home-menu-body { padding: 10px; }
+}
+
+@media (max-width: 760px) {
+  .open-oases-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(130px, 0.85fr) minmax(170px, 1.15fr); }
 }
 
 /* Keep the map and its controls together on the known Kindle screen sizes. */
@@ -533,10 +690,13 @@ a { color: #000; }
 .kindle-device .game-tab-list { gap: 3px; margin-top: 6px; }
 .kindle-device .game-tab { min-height: 38px; font-size: 13px; }
 .kindle-device .game-tab-panel { padding: 6px; }
-.kindle-device .game-map-column .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.kindle-device .game-map-column .stat-value { font-size: 17px; }
-.kindle-device .game-map-column .forecast-card { margin-top: 4px; }
-.kindle-device .game-map-column .forecast-card .game-quick-box { padding: 3px 5px; }
+.kindle-device .oasis-summary { margin-top: 3px; padding: 3px; }
+.kindle-device .oasis-summary-forecast { padding: 1px 3px 3px; }
+.kindle-device .oasis-summary-forecast strong { margin-right: 4px; }
+.kindle-device .oasis-summary-forecast strong,
+.kindle-device .oasis-summary-forecast span { font-size: 10px; }
+.kindle-device .oasis-summary .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kindle-device .oasis-summary .stat-value { font-size: 15px; }
 .kindle-device .game-status-box { font-size: 13px; padding: 6px; }
 .kindle-device .game-log-box { font-size: 13px; }
 .kindle-device .box { padding: 7px; margin: 6px 0; }
@@ -554,13 +714,16 @@ a { color: #000; }
   .game-map-column h2:first-child { margin-top: 2px; font-size: 18px; }
   .game-map-column > p.small { margin: 2px 0; font-size: 11px; }
   .game-map-column > .map-legend { margin: 1px 0; font-size: 9px; }
-  .map-scroll, .kindle-device .map-scroll { max-height: calc(100vh - 390px); }
-  .game-map-column .forecast-card { margin-top: 3px; }
-  .game-map-column .forecast-card .game-quick-box { padding: 3px 5px; }
-  .game-map-column .stats { gap: 3px; margin-top: 2px; }
-  .game-map-column .stat { padding: 3px 2px; }
-  .game-map-column .stat-label { font-size: 10px; }
-  .game-map-column .stat-value { font-size: 15px; }
+  .map-scroll, .kindle-device .map-scroll { max-height: calc(100vh - 430px); }
+  .oasis-summary { margin-top: 2px; padding: 2px; }
+  .oasis-summary-forecast { padding: 0 2px 2px; }
+  .oasis-summary-forecast strong { margin-right: 3px; }
+  .oasis-summary-forecast strong,
+  .oasis-summary-forecast span { font-size: 9px; }
+  .oasis-summary .stats { gap: 2px; }
+  .oasis-summary .stat { padding: 2px 1px; }
+  .oasis-summary .stat-label { font-size: 9px; }
+  .oasis-summary .stat-value { font-size: 13px; }
 }
 
 </style>
@@ -572,31 +735,46 @@ a { color: #000; }
     <button id="modal-ok" class="btn" type="button">OK</button>
   </div>
 
-  <div id="games-screen" class="screen">
-    <h1>Oasis Steward</h1>
-    <p>Protect the spring at the heart of your oasis. Survive disasters, then open new land from any edge.</p>
-    <p class="small"><a href="/">Back to the dashboard</a></p>
-    <button id="home-oases-btn" class="btn big" type="button">Your oases</button>
-    <button id="home-new-btn" class="btn big" type="button">Start a new oasis</button>
+  <div id="games-screen" class="screen game-menu-screen">
+    <div class="menu-titlebar">
+      <a class="btn menu-home-link" href="/">&lt; HOME</a>
+      <strong>OASIS STEWARD</strong>
+    </div>
+    <div class="home-menu-body">
+      <p class="home-menu-intro">Protect the spring at the heart of your oasis. Survive disasters, then open new land from any edge.</p>
+      <div class="home-menu-actions">
+        <button id="home-oases-btn" class="btn home-menu-action" type="button">
+          <strong>YOUR OASES</strong><span>Continue a saved settlement</span>
+        </button>
+        <button id="home-new-btn" class="btn home-menu-action" type="button">
+          <strong>START A NEW OASIS</strong><span>Begin a fresh world</span>
+        </button>
+        <button id="home-spectate-btn" class="btn home-menu-action" type="button">
+          <strong>SPECTATE OPEN OASES</strong><span>Visit community worlds without starting your own</span>
+        </button>
+      </div>
+    </div>
   </div>
 
   <div id="oases-screen" class="screen game-menu-screen hidden">
-    <div class="topbar">
-      <button id="oases-back-btn" class="btn" type="button">Back</button>
-      <h1>Your oases</h1>
+    <div class="menu-titlebar">
+      <button id="oases-back-btn" class="btn" type="button">&lt; HOME</button>
+      <strong>Your oases</strong>
     </div>
     <p id="home-status" class="menu-status" aria-live="polite"></p>
     <div id="game-list"></div>
   </div>
 
   <div id="new-oasis-screen" class="screen game-menu-screen hidden">
-    <div class="topbar">
-      <button id="new-back-btn" class="btn" type="button">Back</button>
-      <h1>Start a new oasis</h1>
+    <div class="menu-titlebar">
+      <button id="new-back-btn" class="btn" type="button">&lt; HOME</button>
+      <strong>Start a new oasis</strong>
     </div>
-    <label for="new-name" class="label">Oasis name</label>
-    <input id="new-name" class="input" type="text" maxlength="40">
-    <button id="new-game" class="btn big" type="button">Start oasis</button>
+    <div class="home-menu-body">
+      <label for="new-name" class="label">Oasis name</label>
+      <input id="new-name" class="input" type="text" maxlength="40">
+      <button id="new-game" class="btn big" type="button">Start oasis</button>
+    </div>
   </div>
 
   <div id="game-screen" class="screen hidden">
@@ -621,11 +799,10 @@ a { color: #000; }
         <div id="map-scroll" class="map-scroll" tabindex="0" role="region" aria-label="Scrollable oasis map">
           <div id="map" class="map"></div>
         </div>
-        <div class="game-summary-card forecast-card">
-          <div class="game-summary-label">Forecast</div>
-          <p id="forecast" class="box game-quick-box"></p>
-        </div>
-        <div id="stats" class="stats" aria-label="Oasis resources and world statistics"></div>
+        <section class="oasis-summary" aria-label="Forecast and oasis statistics">
+          <div class="oasis-summary-forecast"><strong>Forecast</strong><span id="forecast"></span></div>
+          <div id="stats" class="stats" aria-label="Oasis resources and world statistics"></div>
+        </section>
       </section>
       <section class="game-control-column" aria-label="Selected tile and oasis actions">
         <div class="game-summary-grid">
@@ -650,47 +827,28 @@ a { color: #000; }
           <div id="tools" class="row"></div>
         </section>
         <section id="develop-panel" class="game-tab-panel" role="tabpanel" aria-labelledby="tab-grow" hidden>
-          <h2>Grow and skills</h2>
-          <div id="grow" class="box"></div>
-          <details>
-            <summary>Skills</summary>
+          <h2>Expand your oasis</h2>
+          <div id="grow" class="box grow-panel"></div>
+          <div id="quick-skills" class="quick-skills" aria-label="Skills ready to learn"></div>
+          <details class="skill-menu">
+            <summary>Browse all skills</summary>
             <div id="skills"></div>
           </details>
         </section>
         <section id="trade-panel" class="game-tab-panel" role="tabpanel" aria-labelledby="tab-trade" hidden>
           <h2>Dunehold market</h2>
-          <div class="box">
-            <p id="market-text"></p>
-            <p class="small">Buying spends site XP; selling food or water credits it to your XP wallet.</p>
-            <label for="trade-amount" class="label">Amount</label>
+          <div class="box trade-market-box">
+            <p id="market-text" class="small"></p>
+            <div id="trade-prices" class="trade-price-grid"></div>
+            <label for="trade-amount" class="label">Units per trade</label>
             <input id="trade-amount" class="input short" type="number" min="1" max="20" value="5" inputmode="numeric">
-            <div id="trade-buttons" class="row"></div>
+            <p id="trade-estimate" class="trade-estimate" aria-live="polite"></p>
+            <div id="trade-buttons" class="row trade-buttons"></div>
           </div>
-          <h2>Online trade</h2>
           <div class="box">
-            <p id="online-text" class="small"></p>
-            <button id="online-listing-btn" class="btn wide" type="button"></button>
-            <button id="online-refresh-btn" class="btn wide" type="button">Refresh trade board</button>
-            <hr class="divider">
-            <details>
-              <summary>Make an offer</summary>
-              <p class="small">Choose an oasis open for trade, then offer unlocked site XP for its food or water. The seller must accept. XP and stock are checked again at acceptance, not reserved. Online trade XP has a 20 XP daily send limit.</p>
-              <div class="online-form">
-                <label class="label wide-field" for="online-target">Oasis</label>
-                <select id="online-target" class="input wide-field"></select>
-                <label class="label" for="online-resource">Resource</label>
-                <label class="label" for="online-amount">Amount</label>
-                <select id="online-resource" class="input">
-                  <option value="food">Food</option>
-                  <option value="water">Water</option>
-                </select>
-                <input id="online-amount" class="input" type="number" min="1" max="20" value="5" inputmode="numeric">
-                <label class="label wide-field" for="online-xp">Total XP offered</label>
-                <input id="online-xp" class="input wide-field" type="number" min="1" max="20" value="5" inputmode="numeric">
-              </div>
-              <button id="send-offer-btn" class="btn wide" type="button">Send offer</button>
-            </details>
-            <div id="online-offers" aria-live="polite"></div>
+            <h3>Community oases</h3>
+            <p class="small">Visit open oases and manage trade offers in one place.</p>
+            <button id="browse-open-oases" class="btn wide" type="button">Browse open oases</button>
           </div>
         </section>
         <section id="log-panel" class="game-tab-panel" role="tabpanel" aria-labelledby="tab-log" hidden>
@@ -702,6 +860,48 @@ a { color: #000; }
   </div>
 
 </div>
+
+<section id="open-oases-screen" class="open-oases-screen hidden" aria-label="Open community oases">
+  <div class="menu-titlebar">
+    <button id="open-oases-back" class="btn" type="button">&lt; BACK</button>
+    <strong>OPEN OASES</strong>
+  </div>
+  <div class="open-oases-toolbar">
+    <p id="online-text" class="small" aria-live="polite"></p>
+    <button id="online-listing-btn" class="btn" type="button"></button>
+    <button id="online-refresh-btn" class="btn" type="button">Refresh list</button>
+  </div>
+  <div class="open-oases-layout">
+    <section class="open-oases-directory" aria-label="Open oasis directory">
+      <h2>Community directory</h2>
+      <div id="open-oasis-list" class="open-oasis-list" aria-live="polite"></div>
+    </section>
+    <section class="open-oases-detail" aria-label="Oasis details and trade offers">
+      <h2>Visit or trade</h2>
+      <p id="open-oases-detail-hint" class="small">Choose an oasis to view its map or make a food or water offer.</p>
+      <section id="public-oasis-view" class="public-oasis-view" hidden aria-live="polite"></section>
+      <div id="online-offer-form-slot"></div>
+      <section id="online-offer-form" class="online-offer-form" hidden>
+        <strong id="online-offer-heading"></strong>
+        <div class="online-form">
+          <label class="label" for="online-amount">Resource amount</label>
+          <label class="label" for="online-xp">Total XP offered</label>
+          <input id="online-amount" class="input" type="number" min="1" max="20" value="5" inputmode="numeric">
+          <input id="online-xp" class="input" type="number" min="1" max="20" value="5" inputmode="numeric">
+        </div>
+        <div class="row">
+          <button id="send-offer-btn" class="btn" type="button">Send offer</button>
+          <button id="cancel-offer-compose" class="btn" type="button">Cancel</button>
+        </div>
+      </section>
+      <section id="open-oases-trade-offers">
+        <hr class="divider">
+        <h2>Trade offers</h2>
+        <div id="online-offers" aria-live="polite"></div>
+      </section>
+    </section>
+  </div>
+</section>
 
 <div id="structure-help-overlay" class="structure-help-overlay" role="presentation" hidden>
   <section class="structure-help-dialog" role="dialog" aria-modal="true" aria-labelledby="structure-help-title" aria-describedby="structure-help-description">
@@ -729,6 +929,7 @@ var view = null;          // last full server view
 var gameId = null;
 var tool = 'inspect';     // 'inspect' | 'demolish' | a building id
 var selected = null;      // { x, y } of the tile being inspected
+var selectedHelpTarget = null;
 var tileLookup = {};
 var pendingDelete = null; // game id waiting for a second tap to delete
 var actionPending = false;
@@ -736,6 +937,9 @@ var activeGameRequest = 0;
 var boardLoading = null;
 var gamesCache = null;
 var onlineCache = {};     // gameId -> { games, offers, fetchedAt }
+var offerTargetGameId = null;
+var offerResource = null;
+var spectatorMode = false;
 var lastRenderKeys = {};  // lightweight dirty checks to skip redundant DOM rebuilds
 var mapResizeTimer = null;
 var oasisSocket = null;
@@ -825,7 +1029,7 @@ function oasisCoreTile(data) {
 }
 
 function showScreen(name) {
-  $('games-screen').className = 'screen' + (name === 'games' ? '' : ' hidden');
+  $('games-screen').className = 'screen game-menu-screen' + (name === 'games' ? '' : ' hidden');
   $('oases-screen').className = 'screen game-menu-screen' + (name === 'oases' ? '' : ' hidden');
   $('new-oasis-screen').className = 'screen game-menu-screen' + (name === 'new' ? '' : ' hidden');
   $('game-screen').className = 'screen' + (name === 'game' ? '' : ' hidden');
@@ -847,6 +1051,29 @@ function showPanel(id) {
     tab.tabIndex = active ? 0 : -1;
   });
   if (id === 'trade-panel') loadOnlineBoard(false).catch(showError);
+}
+
+function openOasesDirectory(asSpectator) {
+  spectatorMode = !!asSpectator;
+  var screen = $('open-oases-screen');
+  screen.className = 'open-oases-screen';
+  $('online-listing-btn').hidden = spectatorMode;
+  $('open-oases-trade-offers').hidden = spectatorMode;
+  $('open-oases-detail-hint').textContent = spectatorMode
+    ? 'Spectator view: choose a community oasis to inspect its map and public statistics.'
+    : 'Choose an oasis to view its map or make a food or water offer.';
+  loadOnlineBoard(false).catch(showError);
+}
+
+function closeOasesDirectory() {
+  $('open-oases-screen').className = 'open-oases-screen hidden';
+  var focusTarget = spectatorMode ? $('home-spectate-btn') : $('browse-open-oases');
+  spectatorMode = false;
+  if (focusTarget) focusTarget.focus();
+}
+
+function openSpectatorDirectory() {
+  openOasesDirectory(true);
 }
 
 function showHomePanel(id) {
@@ -881,6 +1108,8 @@ function closeMessage() {
 
 function structureHelpId() {
   if (!view) return null;
+  if (selectedHelpTarget) return selectedHelpTarget;
+  if (tool === 'inspect' || tool === 'demolish') return tool;
   if (tool !== 'inspect' && tool !== 'demolish' && view.catalog.buildings[tool]) return tool;
   if (selected) {
     var tile = tileLookup[tileKey(selected.x, selected.y)];
@@ -897,6 +1126,14 @@ function updateStructureHelpButton() {
 function openStructureHelp() {
   var id = structureHelpId();
   if (!id || !view) return;
+  if (id === 'inspect' || id === 'demolish') {
+    $('structure-help-title').textContent = id === 'inspect' ? 'Inspect tool' : 'Demolish tool';
+    $('structure-help-description').textContent = 'Does what you think it does. Honestly why ARE you here?';
+    $('structure-help-meta').textContent = '';
+    $('structure-help-overlay').hidden = false;
+    $('structure-help-close').focus();
+    return;
+  }
   var definition = view.catalog.buildings[id];
   if (!definition) return;
   var terrain = definition.terrain.map(function (terrainId) {
@@ -956,13 +1193,15 @@ function getToken() {
 
 async function api(method, path, body) {
   var token = getToken();
-  if (!token) {
+  var publicOasisRead = method === 'GET' && /^\/online\/games(?:\/[0-9a-f-]{36})?$/.test(path);
+  if (!token && !publicOasisRead) {
     throw new Error('You are not logged in. Log in from the dashboard first.');
   }
   var opts = {
     method: method,
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }
+    headers: { 'Content-Type': 'application/json' }
   };
+  if (token) opts.headers.Authorization = 'Bearer ' + token;
   if (body !== undefined) opts.body = JSON.stringify(body);
   var res = await fetch(API + path, opts);
   var data = {};
@@ -1235,6 +1474,7 @@ function setPending(pending, message) {
   if (backButton) backButton.disabled = pending;
   var homeButtons = document.querySelectorAll('#game-list .btn');
   Array.prototype.forEach.call(homeButtons, function (button) { button.disabled = pending; });
+  updateTradeControls();
 }
 
 function applyActionDelta(delta) {
@@ -1391,7 +1631,7 @@ function render(data, hints) {
   var m = data.market;
   var listed = data.online && data.online.listed;
   var tradeKey = m.food.buy + ',' + m.food.sell + ',' + m.water.buy + ',' + m.water.sell +
-    '|' + (listed ? '1' : '0') + '|' + g.status;
+    '|' + g.food + ',' + g.water + ',' + g.xp + '|' + (listed ? '1' : '0') + '|' + g.status;
   if (lastRenderKeys.trade !== tradeKey) {
     lastRenderKeys.trade = tradeKey;
     renderTrade(data);
@@ -1580,6 +1820,7 @@ function onTile(x, y) {
   var clickedTile = tileLookup[tileKey(x, y)];
   if (tool !== 'demolish' && clickedTile && clickedTile.building) {
     tool = 'inspect';
+    selectedHelpTarget = clickedTile.building;
     lastRenderKeys.tools = view.game.skills.join(',') + '|' + tool;
     renderTools(view);
     updateBuildTargetIndicators(view);
@@ -1588,6 +1829,7 @@ function onTile(x, y) {
     return;
   }
   selected = { x: x, y: y };
+  selectedHelpTarget = null;
   if (tool === 'demolish') {
     act({ type: 'demolish', x: x, y: y });
     return;
@@ -1602,6 +1844,8 @@ function selectTile(x, y) {
     btn.removeAttribute('aria-current');
   });
   selected = { x: x, y: y };
+  var selectedData = tileLookup[tileKey(x, y)];
+  selectedHelpTarget = selectedData && selectedData.building ? selectedData.building : null;
   var newTile = $('map').querySelector('[data-x="' + x + '"][data-y="' + y + '"]');
   if (newTile) {
     newTile.classList.add('selected');
@@ -1656,6 +1900,7 @@ function addTool(box, id, label, disabled, locked, displayName, displayCost) {
   if (typeof displayCost === 'number') b.appendChild(el('span', 'tool-cost', displayCost + ' XP'));
   b.onclick = function () {
     tool = id;
+    selectedHelpTarget = null;
     lastRenderKeys.tools = view.game.skills.join(',') + '|' + tool;
     updateBuildTargetIndicators(view);
     renderTools(view);
@@ -1689,19 +1934,50 @@ function renderGrow(data) {
   var cat = data.catalog;
   var box = $('grow');
   box.innerHTML = '';
-  if (g.skills.indexOf('com_caravan') === -1) {
-    box.appendChild(el('p', '', 'Learn Caravan routes to unlock expansion.'));
-    return;
-  }
-  box.appendChild(el('p', '', 'Open a new edge for ' + cat.expandCost + ' XP. Choose where the oasis grows; the spring stays protected at its core.'));
-  box.appendChild(el('p', 'small', 'Map: ' + g.width + ' by ' + g.height + '. Each side can grow to ' + cat.maxSize + '.'));
-  var row = el('div', 'row');
-  ['north', 'east', 'south', 'west'].forEach(function (dir) {
-    var horizontal = dir === 'east' || dir === 'west';
-    var full = horizontal ? g.width >= cat.maxSize : g.height >= cat.maxSize;
-    var b = el('button', 'btn', 'Open ' + dir + (full ? ' (max)' : ''));
+  var overview = el('div', 'grow-overview');
+  var size = el('div', 'grow-metric');
+  size.appendChild(el('span', '', 'Board size'));
+  size.appendChild(el('strong', '', g.width + ' × ' + g.height));
+  overview.appendChild(size);
+  var limit = el('div', 'grow-metric');
+  limit.appendChild(el('span', '', 'Maximum'));
+  limit.appendChild(el('strong', '', cat.maxSize + ' × ' + cat.maxSize));
+  overview.appendChild(limit);
+  box.appendChild(overview);
+
+  var knowsRoutes = g.skills.indexOf('com_caravan') !== -1;
+  var statusText = !knowsRoutes ? 'Learn Caravan routes in Skill tree and unlocks to open new land.' :
+    (g.status !== 'active' ? 'This oasis has fallen; it cannot expand.' :
+      (g.xp < cat.expandCost ? 'You need ' + cat.expandCost + ' XP to open an edge. You have ' + g.xp + ' XP.' :
+        'Each expansion adds one row or column and costs ' + cat.expandCost + ' XP.'));
+  box.appendChild(el('p', 'grow-status', statusText));
+
+  var row = el('div', 'grow-directions');
+  var directions = [
+    { id: 'north', arrow: '↑', action: 'Add top row', horizontal: false },
+    { id: 'east', arrow: '→', action: 'Add right column', horizontal: true },
+    { id: 'south', arrow: '↓', action: 'Add bottom row', horizontal: false },
+    { id: 'west', arrow: '←', action: 'Add left column', horizontal: true }
+  ];
+  directions.forEach(function (direction) {
+    var dir = direction.id;
+    var full = direction.horizontal ? g.width >= cat.maxSize : g.height >= cat.maxSize;
+    var b = el('button', 'btn grow-direction');
     b.type = 'button';
-    b.disabled = full || g.status !== 'active';
+    var arrow = el('span', 'grow-direction-arrow', direction.arrow);
+    arrow.setAttribute('aria-hidden', 'true');
+    b.appendChild(arrow);
+    var copy = el('span', 'grow-direction-copy');
+    copy.appendChild(el('strong', '', direction.id.charAt(0).toUpperCase() + direction.id.slice(1)));
+    copy.appendChild(el('span', '', full ? 'Maximum reached' : direction.action));
+    b.appendChild(copy);
+    var reason = !knowsRoutes ? 'Requires Caravan routes skill.' :
+      (full ? 'This map edge is at the ' + cat.maxSize + ' tile limit.' :
+        (g.status !== 'active' ? 'The oasis has fallen.' :
+          (g.xp < cat.expandCost ? 'Requires ' + cat.expandCost + ' XP.' : 'Expand ' + dir + ' for ' + cat.expandCost + ' XP.')));
+    b.disabled = !knowsRoutes || full || g.status !== 'active' || g.xp < cat.expandCost;
+    b.title = reason;
+    b.setAttribute('aria-label', direction.id + ': ' + direction.action + '. ' + reason);
     b.onclick = function () { act({ type: 'expand', direction: dir }); };
     row.appendChild(b);
   });
@@ -1712,73 +1988,228 @@ function renderSkills(data) {
   var g = data.game;
   var skills = data.catalog.skills;
   var box = $('skills');
+  var quick = $('quick-skills');
+  quick.innerHTML = '';
   box.innerHTML = '';
-  box.appendChild(el('p', '', 'Skill points: ' + g.skillPoints + '. You earn 1 each season, plus 1 if a disaster destroys no buildings.'));
+  box.appendChild(el('p', 'skill-summary', 'Skill points: ' + g.skillPoints + '. Earn 1 each season, plus 1 if no buildings are destroyed.'));
+  var readyCount = 0;
   Object.keys(skills).forEach(function (id) {
     var s = skills[id];
     var learned = g.skills.indexOf(id) !== -1;
     var missing = s.requires.filter(function (r) { return g.skills.indexOf(r) === -1; });
+    if (!learned && !missing.length && g.skillPoints >= s.cost && g.status === 'active') {
+      readyCount++;
+      var quickButton = el('button', 'btn quick-skill', 'Learn ' + s.name + ' · ' + s.cost + ' points');
+      quickButton.type = 'button';
+      quickButton.onclick = function () { act({ type: 'learn', skill: id }); };
+      quick.appendChild(quickButton);
+    }
     var label;
     if (learned) {
-      label = s.name + ': learned';
+      label = s.name + ' · Learned';
     } else if (missing.length) {
-      label = s.name + ' (needs ' + missing.map(function (r) { return skills[r].name; }).join(', ') + ')';
+      label = s.name + ' · Needs prerequisite';
     } else {
-      label = s.name + ' (' + s.cost + ' points, ' + s.branch + ')';
+      label = s.name + ' · ' + s.cost + ' points';
     }
-    var b = el('button', 'btn wide' + (learned ? ' active' : ''), label);
-    b.type = 'button';
-    b.disabled = learned || missing.length > 0 || g.skillPoints < s.cost || g.status !== 'active';
-    b.onclick = function () { act({ type: 'learn', skill: id }); };
-    box.appendChild(b);
-    box.appendChild(el('p', 'small', s.desc));
+    var card = el('details', 'skill-entry');
+    var summary = el('summary', '', label);
+    card.appendChild(summary);
+    card.appendChild(el('p', '', s.desc));
+    card.appendChild(el('p', 'small', s.branch + (s.requires.length ? ' · Follows ' + s.requires.map(function (req) { return skills[req].name; }).join(', ') : ' · First skill in branch')));
+    if (!learned) {
+      var b = el('button', 'btn wide', missing.length ? 'Needs ' + missing.map(function (r) { return skills[r].name; }).join(', ') : 'Learn for ' + s.cost + ' skill points');
+      b.type = 'button';
+      b.disabled = missing.length > 0 || g.skillPoints < s.cost || g.status !== 'active';
+      b.onclick = function () { act({ type: 'learn', skill: id }); };
+      card.appendChild(b);
+    }
+    box.appendChild(card);
   });
+  if (!readyCount) {
+    quick.appendChild(el('p', 'quick-skills-empty', g.status !== 'active' ? 'The fallen oasis cannot learn skills.' : 'No skills are ready yet. Browse all skills to see what each one needs.'));
+  }
 }
 
 function renderTrade(data) {
   var g = data.game;
   var m = data.market;
-  $('market-text').textContent = 'Dunehold market. Food: buy for ' + m.food.buy + ', sell for ' + m.food.sell +
-    ' XP. Water: buy for ' + m.water.buy + ', sell for ' + m.water.sell + ' XP.';
+  $('market-text').textContent = 'Rates are per unit. Choose a quantity to see each total.';
+
+  var prices = $('trade-prices');
+  prices.innerHTML = '';
+  ['food', 'water'].forEach(function (resource) {
+    var card = el('div', 'trade-price-card');
+    card.appendChild(el('strong', '', resource.charAt(0).toUpperCase() + resource.slice(1)));
+    card.appendChild(el('span', '', 'In store: ' + g[resource]));
+    card.appendChild(el('span', '', 'Buy: ' + m[resource].buy + ' XP / unit'));
+    card.appendChild(el('span', '', 'Sell: ' + m[resource].sell + ' XP / unit'));
+    prices.appendChild(card);
+  });
+
+  var amountInput = $('trade-amount');
+  amountInput.max = data.catalog.tradeLimit || 20;
 
   var buttons = $('trade-buttons');
   buttons.innerHTML = '';
   ['food', 'water'].forEach(function (r) {
     ['buy', 'sell'].forEach(function (a) {
-      var b = el('button', 'btn', (a === 'buy' ? 'Buy ' : 'Sell ') + r);
+      var b = el('button', 'btn');
       b.type = 'button';
-      b.disabled = actionPending || g.status !== 'active';
+      b.setAttribute('data-trade-action', a);
+      b.setAttribute('data-trade-resource', r);
       b.onclick = function () {
         act({ type: 'trade', action: a, resource: r, amount: Number($('trade-amount').value) });
       };
       buttons.appendChild(b);
     });
   });
+  updateTradeControls();
 
   var online = data.online || {};
   $('online-text').textContent = online.message || 'Trade listing unavailable.';
   var listing = $('online-listing-btn');
   listing.textContent = online.listed ? 'Close this oasis to trade' : 'Open this oasis for trade';
+  listing.hidden = spectatorMode;
   listing.disabled = actionPending || (!online.listed && g.status !== 'active');
 }
 
+function updateTradeControls() {
+  if (!view || !$('trade-amount') || !$('trade-buttons')) return;
+  var amount = Number($('trade-amount').value);
+  var limit = view.catalog.tradeLimit || 20;
+  var validAmount = Number.isSafeInteger(amount) && amount >= 1 && amount <= limit;
+  $('trade-estimate').textContent = validAmount ? 'Totals shown on each button for ' + amount + ' unit' + (amount === 1 ? '.' : 's.') :
+    'Enter a whole number from 1 to ' + limit + '.';
+  Array.prototype.forEach.call($('trade-buttons').querySelectorAll('[data-trade-action]'), function (button) {
+    var action = button.getAttribute('data-trade-action');
+    var resource = button.getAttribute('data-trade-resource');
+    var price = view.market[resource];
+    var total = validAmount ? price[action] * amount : 0;
+    var enough = action === 'buy' ? view.game.xp >= total : view.game[resource] >= amount;
+    button.textContent = (action === 'buy' ? 'Buy ' : 'Sell ') + resource + (validAmount ? ' · ' + (action === 'buy' ? '' : '+') + total + ' XP' : '');
+    var reason = !validAmount ? 'Enter a whole number from 1 to ' + limit + '.' :
+      (view.game.status !== 'active' ? 'This oasis has fallen.' :
+        (!enough ? (action === 'buy' ? 'Need ' + total + ' XP; you have ' + view.game.xp + '.' : 'You have ' + view.game[resource] + ' ' + resource + '.') : ''));
+    button.disabled = actionPending || !validAmount || view.game.status !== 'active' || !enough;
+    button.title = reason || (action === 'buy' ? 'Buy ' + amount + ' ' + resource + ' for ' + total + ' XP.' : 'Sell ' + amount + ' ' + resource + ' for ' + total + ' XP.');
+  });
+}
+
 function renderOnlineTargets(games) {
-  var target = $('online-target');
-  var prevVal = target.value;
-  target.innerHTML = '';
+  var list = $('open-oasis-list');
+  var offerForm = $('online-offer-form');
+  var offerSlot = $('online-offer-form-slot');
+  if (offerForm.parentNode !== offerSlot) offerSlot.appendChild(offerForm);
+  offerForm.hidden = true;
+  offerTargetGameId = null;
+  offerResource = null;
+  list.innerHTML = '';
   if (!games.length) {
-    target.appendChild(new Option('No other oases are open for trade', ''));
+    list.appendChild(el('p', 'small', 'No other oases are open right now.'));
   } else {
-    target.appendChild(new Option('Choose an oasis', ''));
     games.forEach(function (g) {
-      target.appendChild(new Option(g.name + ' — ' + g.owner + ', season ' + g.season, g.id));
+      var card = el('div', 'open-oasis-card');
+      card.appendChild(el('strong', '', g.name));
+      card.appendChild(el('span', '', 'by ' + g.owner + ' · Season ' + g.season));
+      var actions = el('div', 'open-oasis-actions');
+      var visit = el('button', 'btn', 'View oasis');
+      visit.type = 'button';
+      visit.onclick = function () { openPublicOasis(g.id, g.name); };
+      actions.appendChild(visit);
+      card.appendChild(actions);
+      if (!spectatorMode && gameId) {
+        ['food', 'water'].forEach(function (resource) {
+          var offer = el('button', 'btn', 'Offer ' + resource);
+          offer.type = 'button';
+          offer.onclick = function () { prepareOnlineOffer(g.id, g.name, resource, card); };
+          actions.appendChild(offer);
+        });
+      }
+      list.appendChild(card);
     });
-    if (prevVal) target.value = prevVal;
   }
 }
 
+function prepareOnlineOffer(id, name, resource, card) {
+  offerTargetGameId = id;
+  offerResource = resource;
+  var form = $('online-offer-form');
+  card.appendChild(form);
+  form.hidden = false;
+  $('online-offer-heading').textContent = 'Offer ' + resource + ' to ' + name;
+  $('online-amount').value = '5';
+  $('online-xp').value = '5';
+}
+
+function cancelOnlineOfferCompose() {
+  var form = $('online-offer-form');
+  $('online-offer-form-slot').appendChild(form);
+  form.hidden = true;
+  offerTargetGameId = null;
+  offerResource = null;
+}
+
+function openPublicOasis(id, fallbackName) {
+  var panel = $('public-oasis-view');
+  panel.hidden = false;
+  panel.innerHTML = '';
+  panel.appendChild(el('p', 'small', 'Loading open oasis…'));
+  api('GET', '/online/games/' + encodeURIComponent(id)).then(function (data) {
+    if (!data || !data.game) throw new Error('This oasis is no longer open.');
+    panel.innerHTML = '';
+    var back = el('button', 'btn', 'Back to open oases');
+    back.type = 'button';
+    back.onclick = function () { panel.hidden = true; panel.innerHTML = ''; };
+    panel.appendChild(back);
+    panel.appendChild(el('h3', '', data.game.name || fallbackName || 'Open oasis'));
+    panel.appendChild(el('p', 'small', 'by ' + data.owner + ' · Season ' + data.game.season + ' · ' + data.game.width + ' × ' + data.game.height));
+    panel.appendChild(el('p', 'small', 'Food ' + data.game.food + ' · Water ' + data.game.water + ' · Morale ' + data.game.morale + ' · People ' + data.game.population));
+    var map = el('div', 'public-oasis-map');
+    var tileLookup = buildLookup(data.tiles || []);
+    var tileSize = Math.max(16, Math.min(48, Math.floor((panel.clientWidth - 20 - (data.game.width - 1) * 2) / data.game.width)));
+    map.style.gridTemplateColumns = 'repeat(' + data.game.width + ', ' + tileSize + 'px)';
+    map.style.width = (tileSize * data.game.width + (data.game.width - 1) * 2) + 'px';
+    if (tileSize < 40) map.className += ' small';
+    for (var y = 0; y < data.game.height; y++) {
+      for (var x = 0; x < data.game.width; x++) {
+        var tile = tileLookup[tileKey(x, y)];
+        if (!tile) continue;
+        var building = tile.building && data.catalog.buildings[tile.building];
+        var name = building ? building.name : (TERRAIN_SHORT[tile.terrain] || tile.terrain);
+        var item = el('div', 'public-oasis-tile t-' + tile.terrain);
+        item.style.height = tileSize + 'px';
+        item.appendChild(el('span', 'public-oasis-tile-icon', building ? (BUILDING_EMOJI[tile.building] || 'B') : (TERRAIN_EMOJI[tile.terrain] || '?')));
+        item.appendChild(el('span', 'public-oasis-tile-label', name));
+        item.setAttribute('aria-label', 'Column ' + (x + 1) + ', row ' + (y + 1) + ': ' + name);
+        item.title = name;
+        map.appendChild(item);
+      }
+    }
+    panel.appendChild(map);
+    renderTwemoji(panel);
+  }).catch(function (error) {
+    panel.innerHTML = '';
+    var back = el('button', 'btn', 'Back to open oases');
+    back.type = 'button';
+    back.onclick = function () { panel.hidden = true; panel.innerHTML = ''; };
+    panel.appendChild(back);
+    panel.appendChild(el('p', 'small', error.message || 'Could not load this oasis. Refresh the directory and try again.'));
+  });
+}
+
 function loadOnlineBoard(force) {
-  if (!gameId) return Promise.resolve();
+  if (spectatorMode || !gameId) {
+    $('online-text').textContent = 'Loading open oases...';
+    return api('GET', '/online/games').then(function (board) {
+      if (!spectatorMode) return;
+      renderOnlineTargets(board.games || []);
+      renderOnlineOffers([]);
+      $('online-text').textContent = (board.games || []).length
+        ? 'These owners opened their oases for visitors.'
+        : 'No community oases are open right now.';
+    });
+  }
   var requestedGame = gameId;
   var cached = onlineCache[requestedGame];
   if (cached) {
@@ -1788,7 +2219,7 @@ function loadOnlineBoard(force) {
       return Promise.resolve();
     }
   } else {
-    $('online-text').textContent = 'Loading trade board...';
+    $('online-text').textContent = 'Loading open oases...';
   }
   if (boardLoading && boardLoading.gameId === requestedGame) return boardLoading.promise;
   var promise = api('GET', '/online/board?gameId=' + encodeURIComponent(requestedGame))
@@ -1800,7 +2231,7 @@ function loadOnlineBoard(force) {
         fetchedAt: Date.now()
       };
       renderOnlineTargets(board.games);
-      $('online-text').textContent = 'Only oases opened by their owners appear in this list.';
+      $('online-text').textContent = 'Browse oases their owners have opened. Open a map to look around, or make a trade offer below.';
       renderOnlineOffers(board.offers);
     }).finally(function () {
       if (boardLoading && boardLoading.promise === promise) boardLoading = null;
@@ -1811,6 +2242,7 @@ function loadOnlineBoard(force) {
 
 function renderOnlineOffers(offers) {
   var box = $('online-offers');
+  if ($('open-oases-trade-offers')) $('open-oases-trade-offers').hidden = spectatorMode;
   box.innerHTML = '';
   if (!offers.length) {
     box.appendChild(el('p', 'small', 'No offers for this oasis yet.'));
@@ -1874,12 +2306,13 @@ async function toggleOnlineListing() {
 
 async function sendOnlineOffer() {
   if (actionPending) return;
-  var target = $('online-target').value;
+  var target = offerTargetGameId;
+  var resource = offerResource;
   var amount = Number($('online-amount').value);
   var xp = Number($('online-xp').value);
-  if (!target || !Number.isSafeInteger(amount) || amount < 1 || amount > 20 ||
+  if (!target || !resource || !Number.isSafeInteger(amount) || amount < 1 || amount > 20 ||
       !Number.isSafeInteger(xp) || xp < 1 || xp > 20) {
-    showMessage('Choose an oasis and enter a resource amount from 1 to 20 and an XP offer from 1 to 20.');
+    showMessage('Enter a resource amount and XP offer from 1 to 20.');
     return;
   }
   setPending(true, 'Sending your offer...');
@@ -1887,7 +2320,7 @@ async function sendOnlineOffer() {
     var result = await api('POST', '/online/offers', {
       gameId: gameId,
       recipientGameId: target,
-      resource: $('online-resource').value,
+      resource: resource,
       amount: amount,
       xp: xp
     });
@@ -1898,6 +2331,7 @@ async function sendOnlineOffer() {
       onlineCache[gameId].offers.unshift(result.offer);
       renderOnlineOffers(onlineCache[gameId].offers);
     }
+    cancelOnlineOfferCompose();
     setPending(false, '');
   } catch (e) {
     setPending(false, '');
@@ -1987,8 +2421,14 @@ function init() {
     if (event.target === this) closeStructureHelp();
   };
   $('online-listing-btn').onclick = toggleOnlineListing;
+  $('browse-open-oases').onclick = function () { openOasesDirectory(false); };
+  $('home-spectate-btn').onclick = openSpectatorDirectory;
+  $('open-oases-back').onclick = closeOasesDirectory;
+  $('trade-amount').oninput = updateTradeControls;
+  $('trade-amount').onchange = updateTradeControls;
   $('online-refresh-btn').onclick = function () { loadOnlineBoard(true).catch(showError); };
   $('send-offer-btn').onclick = sendOnlineOffer;
+  $('cancel-offer-compose').onclick = cancelOnlineOfferCompose;
   Array.prototype.forEach.call(document.querySelectorAll('[data-map-scroll]'), function (button) {
     button.onclick = function () { scrollMap(button.getAttribute('data-map-scroll')); };
   });
