@@ -119,14 +119,8 @@ a { color: #000; }
 .topbar .btn { margin: 0 12px 0 0; }
 .topbar h1 { min-width: 0; flex: 1; margin: 0; font-size: 22px; }
 
-.game-panel { margin: 8px 0; border: 2px solid #000; padding: 8px; }
-.game-panel > summary { min-height: 42px; padding: 6px; font-weight: bold; cursor: pointer; }
-.game-panel[open] > summary { border-bottom: 1px solid #888; margin-bottom: 8px; }
-.game-panel details { margin: 8px 0; border: 2px solid #000; padding: 8px; }
-.game-panel details summary { min-height: 40px; font-weight: bold; cursor: pointer; }
-.game-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 8px 0; }
+.game-actions { margin: 6px 0; }
 .game-actions .btn { width: 100%; margin: 0; }
-.game-actions .btn.span-2 { grid-column: 1 / -1; }
 .game-section-title { margin-top: 12px; }
 .game-tile-info { min-height: 48px; }
 .game-columns {
@@ -136,23 +130,158 @@ a { color: #000; }
   align-items: flex-start;
   gap: 14px;
 }
-.game-map-column { flex: 1 1 420px; min-width: 0; }
+.game-map-column { flex: 3 1 0; min-width: 0; }
 .game-control-column {
-  flex: 1 1 320px;
-  max-width: 390px;
+  flex: 2 1 0;
+  max-width: none;
   min-width: 0;
   padding: 12px;
   border: 2px solid #000;
   background: #f2f2f2;
 }
+#game-screen {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px;
+  background: #fff;
+}
+#game-screen.hidden { display: none !important; }
+#game-screen > .topbar { flex: 0 0 auto; }
+#game-screen > .game-columns {
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  overflow: hidden;
+}
+.game-map-column {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.game-map-column > h2,
+.game-map-column > p,
+.game-map-column > .map-scroll-controls,
+.game-map-column > .stats { flex: 0 0 auto; }
+.game-map-column > .map-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 0;
+  max-height: none;
+}
+.game-control-column {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .game-map-column h2:first-child, .game-control-column h2:first-child { margin-top: 4px; }
+.game-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 2px 0 6px;
+}
+.game-summary-card { min-width: 0; }
+.game-summary-label {
+  margin: 2px 0;
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+}
+.game-summary-card .game-quick-box {
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 6px;
+  font-size: 13px;
+  line-height: 1.2;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+.game-top-status {
+  flex: 0 0 auto;
+  min-height: 32px;
+  margin: 5px 0 7px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+#end-season {
+  flex: 0 0 auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 10px;
+  font-size: 14px;
+  white-space: nowrap;
+}
 .map-scroll { max-width: 100%; max-height: 65vh; overflow: auto; overscroll-behavior: contain; }
 .map-scroll .map { margin-left: auto; margin-right: auto; }
 .map-scroll-controls { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .map-scroll-controls .btn { min-width: 78px; min-height: 40px; margin: 0; }
 .map-scroll-controls .btn:disabled { opacity: 0.45; }
-.game-control-column .game-actions { margin-top: 4px; }
 .game-control-column .game-section-title { margin-top: 10px; }
+.game-control-column .game-summary-grid { grid-template-columns: minmax(0, 1fr); }
+.game-tab-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  margin: 8px 0 0;
+  border-bottom: 2px solid #000;
+}
+.game-tab {
+  min-width: 0;
+  min-height: 40px;
+  padding: 4px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: bold;
+  background: #fff;
+  border: 2px solid #000;
+  border-bottom: 0;
+}
+.game-tab[aria-selected="true"] { background: #000; color: #fff; }
+.game-tab-panel {
+  margin: 0;
+  padding: 8px;
+  border: 2px solid #000;
+  border-top: 0;
+  background: #fff;
+}
+.game-tab-panel[hidden] { display: none !important; }
+.game-tab-panel .menu-status:empty { display: none; }
+.game-tab-panel h2 { margin-top: 8px; }
+.game-tab-panel > :first-child { margin-top: 0; }
+.game-tab-panel .box { margin: 6px 0; }
+.tool-panel-toolbar { display: flex; align-items: center; margin: 0 0 4px; }
+.tool-display-toggle { min-height: 36px; margin: 0; font-size: 12px; }
+#tools.tool-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(54px, 1fr));
+  gap: 5px;
+}
+#tools.tool-icon-grid .btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 56px;
+  margin: 0;
+  padding: 3px;
+  font-size: 11px;
+}
+.tool-icon { display: none; font-size: 25px; line-height: 1; }
+#tools.tool-icon-grid .tool-icon { display: block; }
+#tools.tool-icon-grid .tool-name { display: none; }
 .game-status-box {
   min-height: 46px;
   padding: 8px 10px;
@@ -164,14 +293,15 @@ a { color: #000; }
   display: flex;
   align-items: center;
 }
-.game-control-column .stats { margin: 0; }
-.game-control-column .stat { background: #fff; }
+.game-map-column .stats { margin: 4px 0 0; }
+.game-map-column .stat { background: #fff; }
+.game-map-column .forecast-card { flex: 0 0 auto; margin-top: 0; transform: translateY(-8px); }
+.game-map-column .forecast-card .game-summary-label { margin: 0 0 2px; }
+.game-map-column .forecast-card .game-quick-box { padding: 4px 6px; }
 .game-control-column .game-tile-info { margin: 0; background: #fff; }
 .game-log-box {
   margin: 0;
-  max-height: 112px;
   min-height: 54px;
-  overflow-y: auto;
   background: #fff;
 }
 .menu-status { min-height: 24px; margin: 4px 0; font-size: 15px; font-weight: bold; }
@@ -257,6 +387,16 @@ a { color: #000; }
   background: #fff;
   border: 3px solid #000;
 }
+#modal {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 20;
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
+}
 .message-box p { margin: 0 0 8px; }
 .message-box .btn { margin: 0; width: 100%; }
 .message-box[hidden] { display: none; }
@@ -265,9 +405,14 @@ a { color: #000; }
 
 @media (max-width: 760px) {
   #app { max-width: 100%; }
-  .game-columns { gap: 8px; }
-  .game-map-column { flex-basis: 100%; }
-  .game-control-column { flex-basis: 100%; max-width: none; }
+  #game-screen { padding: 8px; }
+  #game-screen > .game-columns { gap: 8px; }
+  #game-screen .game-map-column { flex: 3 1 0; }
+  #game-screen .game-control-column { flex: 2 1 0; }
+  #game-screen .stats { gap: 4px; }
+  #game-screen .stat { padding: 4px 2px; }
+  #game-screen .stat-label { font-size: 12px; }
+  #game-screen .stat-value { font-size: 18px; }
 }
 
 /* Keep the map and its controls together on the known Kindle screen sizes. */
@@ -280,30 +425,37 @@ a { color: #000; }
   flex-wrap: nowrap;
   gap: 8px;
 }
-.kindle-device .game-map-column { flex: 1 1 280px; }
-.kindle-device .game-control-column { flex: 1 1 220px; max-width: none; padding: 8px; }
+.kindle-device .game-map-column { flex: 3 1 0; }
+.kindle-device .game-control-column { flex: 2 1 0; max-width: none; padding: 8px; }
 .kindle-device .game-map-column h2:first-child,
 .kindle-device .game-control-column h2:first-child { margin-top: 8px; }
+.kindle-device .game-summary-grid { gap: 4px; margin: 2px 0 4px; }
+.kindle-device #tools.tool-icon-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); gap: 3px; }
+.kindle-device #tools.tool-icon-grid .btn { min-height: 50px; font-size: 10px; }
+.kindle-device #tools.tool-icon-grid .tool-icon { font-size: 22px; }
+.kindle-device .game-summary-label { margin: 1px 0; font-size: 10px; }
+.kindle-device .game-summary-card .game-quick-box { padding: 5px; font-size: 12px; line-height: 1.15; }
+.kindle-device .game-top-status { min-height: 30px; margin: 4px 0 6px; padding: 4px 6px; font-size: 12px; }
+.kindle-device #end-season { min-height: 38px; padding: 0 7px; font-size: 12px; }
 .kindle-device .game-section-title { margin-top: 8px; }
 .kindle-device .game-map-column > p.small { margin: 3px 0; font-size: 13px; }
-.kindle-device .game-actions { gap: 4px; margin: 6px 0; }
-.kindle-device .game-actions .btn { min-height: 42px; padding: 0 6px; font-size: 14px; }
-.kindle-device .game-actions .btn.big { min-height: 48px; font-size: 16px; }
-.kindle-device .game-control-column .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.kindle-device .game-control-column .stat-value { font-size: 17px; }
+.kindle-device .game-actions { margin: 6px 0; }
+.kindle-device .game-actions .btn { min-height: 46px; padding: 0 6px; font-size: 15px; }
+.kindle-device .game-tab-list { gap: 3px; margin-top: 6px; }
+.kindle-device .game-tab { min-height: 38px; font-size: 13px; }
+.kindle-device .game-tab-panel { padding: 6px; }
+.kindle-device .game-map-column .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.kindle-device .game-map-column .stat-value { font-size: 17px; }
+.kindle-device .game-map-column .forecast-card { transform: translateY(-10px); }
+.kindle-device .game-map-column .forecast-card .game-quick-box { padding: 3px 5px; }
 .kindle-device .game-status-box { font-size: 13px; padding: 6px; }
-.kindle-device .game-log-box { max-height: 88px; font-size: 13px; }
+.kindle-device .game-log-box { font-size: 13px; }
 .kindle-device .box { padding: 7px; margin: 6px 0; }
 .kindle-device .game-control-column .game-tile-info { font-size: 14px; }
 .kindle-device .game-control-column .game-tile-info p { margin: 3px 0; }
-.kindle-device .map-scroll { max-height: 58vh; }
+.kindle-device .map-scroll { max-height: none; }
 .kindle-device .map-scroll-controls .btn { min-width: 64px; min-height: 38px; padding: 0 8px; font-size: 14px; }
 
-@media (max-width: 520px) {
-  .kindle-device .game-columns { flex-wrap: wrap; }
-  .kindle-device .game-map-column { flex-basis: 100%; }
-  .kindle-device .game-control-column { flex-basis: 100%; }
-}
 </style>
 </head>
 <body>
@@ -344,12 +496,14 @@ a { color: #000; }
     <div class="topbar">
       <button id="back-btn" class="btn" type="button">Back</button>
       <h1 id="game-title"></h1>
+      <button id="end-season" class="btn" type="button">End season</button>
     </div>
+    <div id="game-status" class="game-status-box game-top-status" aria-live="polite"></div>
 
     <div class="game-columns">
       <section class="game-map-column" aria-label="Oasis map">
         <h2 class="game-section-title">🏝️ Oasis and land</h2>
-        <p class="small">The dark core is your oasis's heart. Protect its spring, then open new land on any edge.</p>
+        <p class="small">Protect the spring. Expand from any edge.</p>
         <div id="map-scroll-controls" class="map-scroll-controls" aria-label="Map scrolling controls" style="display:none">
           <button class="btn" type="button" data-map-scroll="up" aria-label="Scroll map up">UP ▲</button>
           <button class="btn" type="button" data-map-scroll="left" aria-label="Scroll map left">◀ LEFT</button>
@@ -359,38 +513,42 @@ a { color: #000; }
         <div id="map-scroll" class="map-scroll" tabindex="0" role="region" aria-label="Scrollable oasis map">
           <div id="map" class="map"></div>
         </div>
-      </section>
-      <section class="game-control-column" aria-label="Oasis status and actions">
-        <div id="game-status" class="game-status-box" aria-live="polite"></div>
-        <div id="stats" class="stats"></div>
-        <h2 class="game-section-title">🌦️ Forecast</h2>
-        <p id="forecast" class="box"></p>
-        <h2 class="game-section-title">📍 Selected tile</h2>
-        <div id="tile-info" class="box game-tile-info"></div>
-        <div class="game-actions" aria-label="Oasis actions">
-          <button class="btn" type="button" data-popup-panel="build-panel">🧱 Build</button>
-          <button class="btn" type="button" data-popup-panel="develop-panel">🧭 Grow</button>
-          <button class="btn" type="button" data-popup-panel="trade-panel">🔄 Trade</button>
-          <button id="end-season" class="btn big span-2" type="button">⏭️ End season</button>
+        <div class="game-summary-card forecast-card">
+          <div class="game-summary-label">Forecast</div>
+          <p id="forecast" class="box game-quick-box"></p>
         </div>
-        <h2 class="game-section-title">📜 Season log</h2>
-        <div id="log" class="box game-log-box" aria-live="polite"></div>
-        <details id="build-panel" class="game-panel">
-          <summary>🧱 Build tools</summary>
+        <div id="stats" class="stats" aria-label="Oasis resources and world statistics"></div>
+      </section>
+      <section class="game-control-column" aria-label="Selected tile and oasis actions">
+        <div class="game-summary-grid">
+          <div class="game-summary-card">
+            <div class="game-summary-label">Selected tile</div>
+            <div id="tile-info" class="box game-tile-info game-quick-box"></div>
+          </div>
+        </div>
+        <div class="game-tab-list" role="tablist" aria-label="Oasis actions">
+          <button id="tab-build" class="game-tab" type="button" role="tab" aria-controls="build-panel" aria-selected="true" tabindex="0">Build</button>
+          <button id="tab-grow" class="game-tab" type="button" role="tab" aria-controls="develop-panel" aria-selected="false" tabindex="-1">Grow</button>
+          <button id="tab-trade" class="game-tab" type="button" role="tab" aria-controls="trade-panel" aria-selected="false" tabindex="-1">Trade</button>
+          <button id="tab-log" class="game-tab" type="button" role="tab" aria-controls="log-panel" aria-selected="false" tabindex="-1">Log</button>
+        </div>
+        <section id="build-panel" class="game-tab-panel" role="tabpanel" aria-labelledby="tab-build">
           <p id="action-status" class="menu-status" aria-live="polite"></p>
-          <p>Choose a tool, then tap an empty tile on the map.</p>
+          <p class="small">Choose a tool, then tap a tile.</p>
+          <div class="tool-panel-toolbar">
+            <button id="tool-display-toggle" class="btn tool-display-toggle" type="button" aria-pressed="false">Switch to tool icons</button>
+          </div>
           <div id="tools" class="row"></div>
-        </details>
-        <details id="develop-panel" class="game-panel">
-          <summary>🧭 Grow and skills</summary>
+        </section>
+        <section id="develop-panel" class="game-tab-panel" role="tabpanel" aria-labelledby="tab-grow" hidden>
+          <h2>Grow and skills</h2>
           <div id="grow" class="box"></div>
           <details>
             <summary>Skills</summary>
             <div id="skills"></div>
           </details>
-        </details>
-        <details id="trade-panel" class="game-panel">
-          <summary>🔄 Trade</summary>
+        </section>
+        <section id="trade-panel" class="game-tab-panel" role="tabpanel" aria-labelledby="tab-trade" hidden>
           <h2>Dunehold market</h2>
           <div class="box">
             <p id="market-text"></p>
@@ -425,7 +583,11 @@ a { color: #000; }
             </details>
             <div id="online-offers" aria-live="polite"></div>
           </div>
-        </details>
+        </section>
+        <section id="log-panel" class="game-tab-panel" role="tabpanel" aria-labelledby="tab-log" hidden>
+          <h2>Season log</h2>
+          <div id="log" class="box game-log-box" aria-live="polite"></div>
+        </section>
       </section>
     </div>
   </div>
@@ -456,6 +618,13 @@ var gamesCache = null;
 var onlineCache = {};     // gameId -> { games, offers, fetchedAt }
 var lastRenderKeys = {};  // lightweight dirty checks to skip redundant DOM rebuilds
 var mapResizeTimer = null;
+var oasisSocket = null;
+var oasisSocketReady = false;
+var oasisSocketUnavailable = false;
+var oasisSocketWaiters = [];
+var oasisSocketRequests = {};
+var oasisSocketSequence = 0;
+var iconToolMode = false;
 
 var TERRAIN_SHORT = { core: 'Core', wetland: 'Wet', fertile: 'Fertile', sand: 'Sand', rock: 'Rock' };
 var TERRAIN_EMOJI = { core: '🏝️', wetland: '💧', fertile: '🌱', sand: '🏜️', rock: '🪨' };
@@ -471,6 +640,23 @@ var BUILDING_EMOJI = {
 };
 
 function $(id) { return document.getElementById(id); }
+
+function loadToolDisplayPreference() {
+  try { return window.localStorage.getItem('oasis-tool-display') === 'icons'; }
+  catch (e) { return false; }
+}
+
+function saveToolDisplayPreference() {
+  try { window.localStorage.setItem('oasis-tool-display', iconToolMode ? 'icons' : 'names'); }
+  catch (e) { /* Keep the in-memory choice for this page if storage is blocked. */ }
+}
+
+function updateToolDisplayToggle() {
+  var button = $('tool-display-toggle');
+  if (!button) return;
+  button.textContent = iconToolMode ? 'Switch to tool names' : 'Switch to tool icons';
+  button.setAttribute('aria-pressed', iconToolMode ? 'true' : 'false');
+}
 
 function el(tag, className, text) {
   var node = document.createElement(tag);
@@ -529,16 +715,16 @@ function showScreen(name) {
 
 function showPanel(id) {
   var panel = $(id);
-  if (!panel || panel.tagName.toLowerCase() !== 'details') return;
-  closeGamePopups();
-  panel.open = true;
-  if (id === 'trade-panel') loadOnlineBoard(false).catch(showError);
-}
-
-function closeGamePopups() {
-  Array.prototype.forEach.call(document.querySelectorAll('.game-panel'), function (panel) {
-    panel.open = false;
+  if (!panel || !panel.classList.contains('game-tab-panel')) return;
+  Array.prototype.forEach.call(document.querySelectorAll('.game-tab-panel'), function (tabPanel) {
+    tabPanel.hidden = tabPanel !== panel;
   });
+  Array.prototype.forEach.call(document.querySelectorAll('.game-tab'), function (tab) {
+    var active = tab.getAttribute('aria-controls') === id;
+    tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    tab.tabIndex = active ? 0 : -1;
+  });
+  if (id === 'trade-panel') loadOnlineBoard(false).catch(showError);
 }
 
 function showHomePanel(id) {
@@ -632,6 +818,134 @@ async function api(method, path, body) {
   return data;
 }
 
+function settleOasisSocketWaiters(ready) {
+  var waiters = oasisSocketWaiters.slice();
+  oasisSocketWaiters.length = 0;
+  waiters.forEach(function (resolve) { resolve(ready); });
+}
+
+function rejectOasisSocketRequests(message) {
+  var ids = Object.keys(oasisSocketRequests);
+  ids.forEach(function (id) {
+    var pending = oasisSocketRequests[id];
+    delete oasisSocketRequests[id];
+    clearTimeout(pending.timer);
+    pending.reject(new Error(message || 'The live action connection closed.'));
+  });
+}
+
+function connectOasisActionSocket() {
+  if (oasisSocket || oasisSocketUnavailable || !getToken() || typeof window.WebSocket !== 'function') return;
+  // Netlify serves this app through Functions, which cannot keep this socket.
+  // Use the existing HTTP action route there without waiting on a failed upgrade.
+  if (/\.netlify\.app$/i.test(window.location.hostname)) {
+    oasisSocketUnavailable = true;
+    settleOasisSocketWaiters(false);
+    return;
+  }
+  var protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  try {
+    oasisSocket = new window.WebSocket(protocol + '//' + window.location.host + '/');
+  } catch (e) {
+    oasisSocketUnavailable = true;
+    settleOasisSocketWaiters(false);
+    return;
+  }
+  oasisSocket.onopen = function () {
+    if (oasisSocket !== this) return;
+    this.send(JSON.stringify({ type: 'auth', token: getToken(), purpose: 'oasis-actions' }));
+  };
+  oasisSocket.onmessage = function (event) {
+    if (oasisSocket !== this) return;
+    var packet;
+    try { packet = JSON.parse(event.data); } catch (e) { return; }
+    if (packet.type === 'auth_success') {
+      oasisSocketReady = true;
+      settleOasisSocketWaiters(true);
+      return;
+    }
+    if (packet.type === 'terminated') {
+      oasisSocketReady = false;
+      oasisSocketUnavailable = true;
+      settleOasisSocketWaiters(false);
+      rejectOasisSocketRequests(packet.reason || 'Your session is no longer valid.');
+      return;
+    }
+    if (packet.type !== 'oasis_action_result' && packet.type !== 'oasis_action_error') return;
+    var pending = oasisSocketRequests[packet.request_id];
+    if (!pending) return;
+    delete oasisSocketRequests[packet.request_id];
+    clearTimeout(pending.timer);
+    if (packet.type === 'oasis_action_result') pending.resolve(packet.payload);
+    else {
+      var error = new Error(packet.message || 'The action failed.');
+      error.code = packet.error;
+      pending.reject(error);
+    }
+  };
+  oasisSocket.onerror = function () {
+    if (oasisSocket !== this || oasisSocketReady) return;
+    oasisSocketUnavailable = true;
+    settleOasisSocketWaiters(false);
+  };
+  oasisSocket.onclose = function () {
+    if (oasisSocket !== this) return;
+    oasisSocket = null;
+    oasisSocketReady = false;
+    oasisSocketUnavailable = true;
+    settleOasisSocketWaiters(false);
+    rejectOasisSocketRequests('The live action connection closed.');
+  };
+}
+
+function waitForOasisActionSocket(timeoutMs) {
+  if (oasisSocketReady && oasisSocket && oasisSocket.readyState === 1) return Promise.resolve(true);
+  if (oasisSocketUnavailable) return Promise.resolve(false);
+  connectOasisActionSocket();
+  if (oasisSocketReady) return Promise.resolve(true);
+  return new Promise(function (resolve) {
+    var settled = false;
+    function finish(value) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    }
+    var timer = setTimeout(function () { finish(false); }, timeoutMs);
+    oasisSocketWaiters.push(finish);
+  });
+}
+
+async function sendOasisAction(body) {
+  var ready = await waitForOasisActionSocket(900);
+  if (!ready || !oasisSocket || oasisSocket.readyState !== 1) {
+    return api('POST', '/games/' + gameId + '/actions?compact=1', body);
+  }
+  var requestId = 'oasis-' + Date.now() + '-' + (++oasisSocketSequence);
+  return new Promise(function (resolve, reject) {
+    var timer = setTimeout(function () {
+      delete oasisSocketRequests[requestId];
+      // The server may have committed this action already, so do not replay it
+      // over HTTP. The next full state load will reconcile the view safely.
+      reject(new Error('The action is taking longer than expected. Reopen this oasis to refresh its state.'));
+    }, 10000);
+    oasisSocketRequests[requestId] = { resolve: resolve, reject: reject, timer: timer };
+    try {
+      oasisSocket.send(JSON.stringify({
+        type: 'oasis_action',
+        request_id: requestId,
+        game_id: gameId,
+        action: body
+      }));
+    } catch (e) {
+      clearTimeout(timer);
+      delete oasisSocketRequests[requestId];
+      oasisSocketUnavailable = true;
+      reject(e);
+    }
+  });
+}
+
 /* ---------- games list ---------- */
 
 function renderGamesList(games) {
@@ -714,6 +1028,7 @@ async function newGame() {
   $('new-name').value = '';
   render(data);
   showScreen('game');
+  connectOasisActionSocket();
 }
 
 async function openGame(id, panel) {
@@ -730,6 +1045,7 @@ async function openGame(id, panel) {
     selected = core ? { x: core.x, y: core.y } : null;
     render(data);
     showScreen('game');
+    connectOasisActionSocket();
     setPending(false, '');
     if (panel) showPanel(panel);
   } finally {
@@ -822,7 +1138,7 @@ async function act(body) {
   }
   setPending(true, 'Sending action...');
   try {
-    var data = await api('POST', '/games/' + gameId + '/actions?compact=1', body);
+    var data = await sendOasisAction(body);
     if (pendingTile) {
       pendingTile.classList.remove('pending');
       pendingTile.removeAttribute('aria-busy');
@@ -1074,47 +1390,48 @@ function onTile(x, y) {
 
 function renderTileInfo(data) {
   var box = $('tile-info');
-  box.innerHTML = '';
   if (!selected) {
-    box.appendChild(el('p', '', 'Tap a tile to inspect it. To build, open Build, choose a tool, then tap a tile.'));
+    box.textContent = 'Choose a tile on the map.';
     return;
   }
   var t = tileLookup[tileKey(selected.x, selected.y)];
   if (!t) {
-    box.appendChild(el('p', '', 'Tile data unavailable. Reopen the oasis.'));
+    box.textContent = 'Tile data unavailable. Reopen the oasis.';
     return;
   }
-  box.appendChild(el('p', '', 'Column ' + (t.x + 1) + ', row ' + (t.y + 1) + ': ' + data.catalog.terrainLabels[t.terrain] + '.'));
+  var summary = 'C' + (t.x + 1) + ', R' + (t.y + 1) + ' · ' + data.catalog.terrainLabels[t.terrain];
   if (t.terrain === 'core' && t.building === 'well') {
-    box.appendChild(el('p', '', 'This is the oasis’s central spring. It cannot be demolished or buried by a sandstorm.'));
+    summary += ' · Protected spring';
   } else if (t.terrain === 'core') {
-    box.appendChild(el('p', '', 'Part of the protected oasis core. The spring at its heart cannot be demolished or buried by a sandstorm.'));
+    summary += ' · Protected core';
   }
-  if (t.terrain !== 'core' && t.terrain !== 'rock') {
-    box.appendChild(el('p', '', 'Soil: ' + t.soil + ' of 100.'));
-  }
+  if (t.terrain !== 'core' && t.terrain !== 'rock') summary += ' · Soil ' + t.soil + '/100';
   if (t.building) {
     var def = data.catalog.buildings[t.building];
-    box.appendChild(el('p', '', def.name + ': ' + def.desc));
+    summary += ' · ' + def.name + ': ' + def.desc;
   } else {
-    box.appendChild(el('p', '', 'Empty ground.'));
+    summary += ' · Empty';
   }
-  if (threatened(data.game.forecast, t, tileLookup)) {
-    box.appendChild(el('p', 'small', 'This tile is at risk from the current forecast.'));
-  }
+  if (threatened(data.game.forecast, t, tileLookup)) summary += ' · At risk';
+  box.textContent = summary;
   renderTwemoji(box);
 }
 
-function addTool(box, id, label, disabled) {
-  var b = el('button', 'btn' + (tool === id ? ' active' : ''), label);
+function addTool(box, id, label, disabled, locked) {
+  var b = el('button', 'btn tool-button' + (tool === id ? ' active' : ''));
   b.type = 'button';
   b.disabled = !!disabled;
-  if (tool === id) b.setAttribute('aria-pressed', 'true');
+  b.setAttribute('aria-label', label + (locked ? ', locked' : ''));
+  b.title = label;
+  b.setAttribute('aria-pressed', tool === id ? 'true' : 'false');
+  var icons = { inspect: '🔎', demolish: '🪓' };
+  var icon = icons[id] || BUILDING_EMOJI[id] || '□';
+  b.appendChild(el('span', 'tool-icon', icon));
+  b.appendChild(el('span', 'tool-name', label));
   b.onclick = function () {
     tool = id;
     lastRenderKeys.tools = view.game.skills.join(',') + '|' + tool;
     renderTools(view);
-    closeGamePopups();
     $('game-status').textContent = id === 'inspect' ? 'Tap a tile to inspect it.' :
       id === 'demolish' ? 'Tap a building to demolish it.' : 'Tap a tile to build ' + label.split(' (')[0] + '.';
   };
@@ -1124,6 +1441,8 @@ function addTool(box, id, label, disabled) {
 function renderTools(data) {
   var box = $('tools');
   box.innerHTML = '';
+  box.className = iconToolMode ? 'row tool-icon-grid' : 'row';
+  updateToolDisplayToggle();
   var known = data.game.skills;
   var gameOver = data.game.status !== 'active';
   addTool(box, 'inspect', 'Inspect');
@@ -1131,9 +1450,10 @@ function renderTools(data) {
   Object.keys(data.catalog.buildings).forEach(function (id) {
     var def = data.catalog.buildings[id];
     var locked = !!def.skill && known.indexOf(def.skill) === -1;
-    var     label = def.name + ' (' + def.cost + ' XP)' + (locked ? ' - locked' : '');
-    addTool(box, id, label, locked || gameOver);
+    var label = def.name + ' (' + def.cost + ' XP)' + (locked ? ' - locked' : '');
+    addTool(box, id, label, locked || gameOver, locked);
   });
+  renderTwemoji(box);
 }
 
 function renderGrow(data) {
@@ -1413,6 +1733,7 @@ function renderLog(data) {
 /* ---------- init ---------- */
 
 function init() {
+  iconToolMode = loadToolDisplayPreference();
   renderTwemoji(document.body);
   $('modal-ok').onclick = closeMessage;
   $('new-game').onclick = function () { newGame().catch(showError); };
@@ -1424,8 +1745,13 @@ function init() {
     showHomePanel('home-oases-panel');
   };
   $('end-season').onclick = function () {
-    closeGamePopups();
     act({ type: 'end_season' });
+  };
+  $('tool-display-toggle').onclick = function () {
+    iconToolMode = !iconToolMode;
+    saveToolDisplayPreference();
+    updateToolDisplayToggle();
+    if (view) renderTools(view);
   };
   $('online-listing-btn').onclick = toggleOnlineListing;
   $('online-refresh-btn').onclick = function () { loadOnlineBoard(true).catch(showError); };
@@ -1434,12 +1760,24 @@ function init() {
     button.onclick = function () { scrollMap(button.getAttribute('data-map-scroll')); };
   });
   $('map-scroll').addEventListener('scroll', updateMapScrollControls);
-  Array.prototype.forEach.call(document.querySelectorAll('[data-popup-panel]'), function (button) {
-    button.onclick = function () { showPanel(button.getAttribute('data-popup-panel')); };
+  Array.prototype.forEach.call(document.querySelectorAll('.game-tab'), function (button) {
+    button.onclick = function () { showPanel(button.getAttribute('aria-controls')); };
+    button.onkeydown = function (event) {
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('.game-tab'));
+      var index = tabs.indexOf(button);
+      var next = index;
+      if (event.key === 'ArrowRight') next = (index + 1) % tabs.length;
+      else if (event.key === 'ArrowLeft') next = (index + tabs.length - 1) % tabs.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = tabs.length - 1;
+      else return;
+      event.preventDefault();
+      tabs[next].focus();
+      showPanel(tabs[next].getAttribute('aria-controls'));
+    };
   });
   document.addEventListener('keydown', function (event) {
     if (event.key === 'Escape') {
-      closeGamePopups();
       closeMessage();
     }
   });

@@ -321,7 +321,7 @@
 
 .auth-box button:active {
   box-shadow: none;
-  translate: 4px 4px;
+  transform: translate(4px, 4px);
 }
 
 #auth-screen {
@@ -364,5 +364,5 @@
 .shadow:active,
 .shadow-pressed {
   box-shadow: 0px 0px 0px black;
-  translate: 2px 2px;
+  transform: translate(2px, 2px);
 }

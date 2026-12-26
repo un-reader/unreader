@@ -316,6 +316,49 @@ function handleError(res, err, log) {
   return res.status(500).json({ error: 'SERVER_ERROR', message: 'Something went wrong on the server.' });
 }
 
+// Shared by the HTTP route and the authenticated WebSocket action channel.
+// The transaction and all game rules stay identical whichever transport is used.
+export async function performOasisAction({ db, ensureXpAccount, owner, gameId, body, compact = true }) {
+  if (!ID_RE.test(gameId)) throw notFound();
+  await ensureXpAccount(owner);
+  const outcome = await withTransaction(db, async (client) => {
+    const before = await loadState(client, gameId, owner, true, true);
+    if (!before) throw notFound();
+    const listed = before._listed;
+    const wallet = await lockXpWallet(client, owner);
+    before.coins = wallet.balance;
+    const result = applyAction(before, body || {});
+    const xpDelta = result.state.coins - before.coins;
+    const timestamp = Date.now();
+    let updatedWallet = wallet;
+    if (xpDelta !== 0) {
+      const kind = xpDelta < 0 ? 'oasis_spend' :
+        body && body.type === 'trade' && body.action === 'sell' ? 'oasis_sale' : 'oasis_refund';
+      updatedWallet = await changeXp(
+        client,
+        owner,
+        wallet,
+        xpDelta,
+        kind,
+        result.events.map(event => event.message).join(' '),
+        timestamp
+      );
+    }
+    result.state.coins = 0;
+    await saveResult(client, result);
+    result.state.coins = updatedWallet.balance;
+    if (compact) return { compact: true, result, listed };
+    const events = await client.query(
+      'SELECT season, kind, message FROM oasis_events WHERE game_id = $1 ORDER BY id DESC LIMIT 30;',
+      [result.state.id]
+    );
+    return { compact: false, state: result.state, events: events.rows.reverse(), listed };
+  });
+  return outcome.compact
+    ? buildCompactActionPayload(outcome.result, outcome.listed)
+    : buildViewPayload(outcome.state, outcome.events, outcome.listed);
+}
+
 export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpAccount }) {
   app.get(BASE + '/games', authenticateToken, async (req, res) => {
     try {
@@ -386,51 +429,15 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
 
   app.post(BASE + '/games/:id/actions', authenticateToken, jsonBody, async (req, res) => {
     try {
-      if (!ID_RE.test(req.params.id)) throw notFound();
-      const owner = req.user.username;
-      const body = req.body || {};
-      const compact = req.query.compact === '1';
-      await ensureXpAccount(owner);
-      const outcome = await withTransaction(db, async (client) => {
-        const before = await loadState(client, req.params.id, owner, true, true);
-        if (!before) throw notFound();
-        const listed = before._listed;
-        const wallet = await lockXpWallet(client, owner);
-        before.coins = wallet.balance;
-        const result = applyAction(before, body);
-        const xpDelta = result.state.coins - before.coins;
-        const timestamp = Date.now();
-        let updatedWallet = wallet;
-        if (xpDelta !== 0) {
-          const kind = xpDelta < 0 ? 'oasis_spend' :
-            body.type === 'trade' && body.action === 'sell' ? 'oasis_sale' : 'oasis_refund';
-          updatedWallet = await changeXp(
-            client,
-            owner,
-            wallet,
-            xpDelta,
-            kind,
-            result.events.map(event => event.message).join(' '),
-            timestamp
-          );
-        }
-        result.state.coins = 0;
-        await saveResult(client, result);
-        result.state.coins = updatedWallet.balance;
-        if (compact) {
-          return { compact: true, result, listed };
-        }
-        const events = await client.query(
-          'SELECT season, kind, message FROM oasis_events WHERE game_id = $1 ORDER BY id DESC LIMIT 30;',
-          [result.state.id]
-        );
-        return { compact: false, state: result.state, events: events.rows.reverse(), listed };
+      const data = await performOasisAction({
+        db,
+        ensureXpAccount,
+        owner: req.user.username,
+        gameId: req.params.id,
+        body: req.body || {},
+        compact: req.query.compact === '1'
       });
-      if (outcome.compact) {
-        res.json(buildCompactActionPayload(outcome.result, outcome.listed));
-      } else {
-        res.json(buildViewPayload(outcome.state, outcome.events, outcome.listed));
-      }
+      res.json(data);
     } catch (err) {
       handleError(res, err, log);
     }

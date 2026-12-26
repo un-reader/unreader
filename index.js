@@ -16,7 +16,7 @@ import PostalMime from 'postal-mime';
 import { log } from './shared.js'
 import { initDiscord } from './uncord.js';
 import { createSessionAuth } from './auth-session.js';
-import { registerOasisRoutes } from './oasis.js';
+import { registerOasisRoutes, performOasisAction } from './oasis.js';
 
 const JWT_SECRET = process.env.JWT_SECRET || randomBytes(32).toString('hex');
 if (!process.env.JWT_SECRET)
@@ -6784,6 +6784,7 @@ wss.on('connection', (ws, req) => {
     ws.isAlive = true;
   });
   let authUser = null;
+  let oasisActionSocket = false;
   let userRoles = {
     role: {
       role: '',
@@ -6803,6 +6804,7 @@ wss.on('connection', (ws, req) => {
         try {
           const decoded = await verifySession(data.token);
           authUser = sanitizeUsername(decoded.username);
+          oasisActionSocket = data.purpose === 'oasis-actions';
           ws.sessionToken = data.token;
           ws.sessionUser = authUser;
           userRoles = await getUserRoles(authUser);
@@ -6829,25 +6831,29 @@ wss.on('connection', (ws, req) => {
             ws.close();
             return;
           }
-          activeClients.set(authUser, {
-            ws,
-            mode: 'public',
-            target: '',
-            userRoles: userRoles,
-            lastIp: req.socket.remoteAddress,
-            // Presence karma is measured by the server's own clock while the
-            // socket stays open; a client cannot claim time it did not spend.
-            lastPresenceKarmaAt: Date.now(),
-          });
-          const topicRows = await getOrderedTopics();
-          ws.send(
-            JSON.stringify({
-              type: 'topics_update',
-              topics: topicRows,
-              user_roles: userRoles,
-            }),
-          );
-          broadcastSystemUpdate(getRosterPayload());
+          if (!oasisActionSocket) {
+            activeClients.set(authUser, {
+              ws,
+              mode: 'public',
+              target: '',
+              userRoles: userRoles,
+              lastIp: req.socket.remoteAddress,
+              // Presence karma is measured by the server's own clock while the
+              // socket stays open; a client cannot claim time it did not spend.
+              lastPresenceKarmaAt: Date.now(),
+            });
+          }
+          if (!oasisActionSocket) {
+            const topicRows = await getOrderedTopics();
+            ws.send(
+              JSON.stringify({
+                type: 'topics_update',
+                topics: topicRows,
+                user_roles: userRoles,
+              }),
+            );
+            broadcastSystemUpdate(getRosterPayload());
+          }
           ws.send(
             JSON.stringify({ type: 'auth_success', userRoles: userRoles }),
           );
@@ -6858,6 +6864,35 @@ wss.on('connection', (ws, req) => {
         return;
       }
       if (!authUser) return;
+      if (data.type === 'oasis_action') {
+        if (!oasisActionSocket) return;
+        const requestId = typeof data.request_id === 'string' ? data.request_id.slice(0, 80) : '';
+        try {
+          const payload = await performOasisAction({
+            db,
+            ensureXpAccount,
+            owner: authUser,
+            gameId: String(data.game_id || ''),
+            body: data.action && typeof data.action === 'object' ? data.action : {},
+            compact: true,
+          });
+          if (ws.readyState === 1) {
+            ws.send(JSON.stringify({ type: 'oasis_action_result', request_id: requestId, payload }));
+          }
+        } catch (err) {
+          if (!(err && (err.notFound || err.code))) log('Oasis WebSocket action failure:', err && err.message);
+          if (ws.readyState === 1) {
+            ws.send(JSON.stringify({
+              type: 'oasis_action_error',
+              request_id: requestId,
+              error: err && err.code ? err.code : err && err.notFound ? 'NOT_FOUND' : 'SERVER_ERROR',
+              message: err && (err.notFound || err.code) ? err.message : 'Something went wrong on the server.',
+            }));
+          }
+        }
+        return;
+      }
+      if (oasisActionSocket) return;
       if (data.type === 'dm_mark_read') {
         const peer = sanitizeUsername(data.peer);
         if (!peer || peer === authUser || !Number.isSafeInteger(data.id) || data.id < 1) return;
