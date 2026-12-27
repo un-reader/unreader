@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Kobo Browser Check</title>
+  <style>
+    * { box-sizing: border-box; -webkit-transition: none !important; transition: none !important; -webkit-animation: none !important; animation: none !important; }
+    html, body { margin: 0; min-height: 100%; background: #fff; color: #000; font: 16px Arial, Verdana, sans-serif; }
+    main { display: block; max-width: 760px; margin: 0 auto; padding: 10px; }
+    h1 { margin: 6px 0 12px; padding: 8px; border: 2px solid #000; font-size: 20px; text-align: center; }
+    p { line-height: 1.4; }
+    a.button { display: inline-block; min-width: 48px; min-height: 48px; margin: 4px 4px 4px 0; padding: 10px; border: 2px solid #000; background: #fff; color: #000; font: bold 14px Arial, Verdana, sans-serif; text-align: center; text-decoration: none; }
+    a.button[aria-disabled="true"] { color: #666; border-color: #666; }
+    .app-links { padding: 8px; border: 2px solid #000; }
+    label { display: block; margin: 12px 0; line-height: 1.4; }
+    input[type="checkbox"] { width: 22px; height: 22px; vertical-align: middle; }
+    pre { min-height: 120px; padding: 10px; border: 2px solid #000; white-space: pre-wrap; overflow-wrap: break-word; word-wrap: break-word; font: 13px "Courier New", monospace; }
+    .note { padding: 8px; border-left: 4px solid #000; background: #eee; }
+    #status { min-height: 24px; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <main>
+    <a class="button" href="/">&lt; HOME</a>
+    <h1>KOBO BROWSER CHECK</h1>
+    <p>Run this on your Kobo to check its browser feature support and screen dimensions. The report groups JavaScript syntax, browser APIs, DOM features, CSS layout, storage, rendering, and same-origin network checks. It also suggests practical fallbacks for unsupported features. With runtime diagnostics enabled, the shared compatibility layer runs a smaller layout/API check in each app you open, at most once per app every 30 days.</p>
+    <p class="note"><strong>Nothing is uploaded until you choose to send it.</strong> A submitted report contains the browser user-agent, firmware/model if present, viewport and screen sizes, and the listed feature checks. It does not include your Un-Reader username, account token, page history, or entered text. Reports are kept for up to 180 days. The server uses the request IP temporarily for abuse checks but does not save it with the report. Some syntax checks use the browser's Function constructor; a content-security policy may block those checks, which is reported separately from unsupported syntax.</p>
+    <a id="run" class="button" href="?run=1">RUN PROBE</a>
+    <section class="app-links">
+      <strong>OPEN AN APP TO CHECK IT</strong>
+      <p>With per-app diagnostics enabled, opening one of these pages records that app's layout and browser checks once every 30 days.</p>
+      <a class="button" href="/chat/chat.html">CHAT</a>
+      <a class="button" href="/oasis/oasis.html">OASIS</a>
+      <a class="button" href="/fandom/fandom.html">FANDOM</a>
+      <a class="button" href="/rekindle/rekindle.html">REKINDLE</a>
+      <a class="button" href="/readium/readium.html">READIUM</a>
+      <a class="button" href="/irc/irc.html">IRC</a>
+      <a class="button" href="/mail/mail.html">MAIL</a>
+      <a class="button" href="/neko/pet-creator.html">NEKO PET CREATOR</a>
+      <a class="button" href="/portal/portal-2d.html">PORTAL 2D</a>
+      <a class="button" href="/doodle/doodle.html">DOODLE</a>
+      <a class="button" href="/unchess/unchess.html">UN-CHESS</a>
+    </section>
+    <section class="note" aria-label="Runtime diagnostics setting">
+      <strong>Automatic per-app checks and runtime errors/warnings</strong>
+      <p id="telemetry-status">Runtime diagnostic setting: checking…</p>
+      <a id="telemetry-toggle" class="button" href="#runtime-logging">CHECKING</a>
+      <p>This setting is separate from sending the probe above. You can turn runtime logging off here or in Dashboard Settings.</p>
+    </section>
+    <pre id="results" aria-live="polite">Press RUN PROBE to check this browser.</pre>
+    <label><input id="consent" type="checkbox"> I reviewed the results and agree to send this compatibility report to Un-Reader.</label>
+    <a id="send" class="button" href="#send-report" aria-disabled="true">SEND REPORT</a>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script type="text/javascript">
+  (function () {
+    var currentReport = null;
+    var pendingChecks = 0;
+    var checkTimer = null;
+    var output = document.getElementById('results');
+    var sendButton = document.getElementById('send');
+    var runButton = document.getElementById('run');
+    var consent = document.getElementById('consent');
+    var status = document.getElementById('status');
+    var telemetryStatus = document.getElementById('telemetry-status');
+    var telemetryToggle = document.getElementById('telemetry-toggle');
+    var telemetryKey = 'unreader-kobo-diagnostics-consent';
+
+    function own(object, key) { return Object.prototype.hasOwnProperty.call(object, key); }
+    function stopLink(event) {
+      event = event || window.event;
+      if (event && event.preventDefault) event.preventDefault();
+      if (event) event.returnValue = false;
+      return false;
+    }
+    function setSendReady(ready) {
+      var enabled = !!ready && !!currentReport && !pendingChecks && consent.checked;
+      sendButton.setAttribute('aria-disabled', enabled ? 'false' : 'true');
+    }
+    function readTelemetryConsent() {
+      var value = '';
+      try { value = window.localStorage.getItem(telemetryKey) || ''; } catch (ignoreStorage) {}
+      if (value === 'yes' || value === 'no') return value;
+      var cookieParts = String(document.cookie || '').split(';');
+      for (var i = 0; i < cookieParts.length; i++) {
+        var pair = cookieParts[i].replace(/^\s+/, '').split('=');
+        if (pair[0] === telemetryKey) return pair.slice(1).join('=') === 'yes' ? 'yes' : 'no';
+      }
+      return 'no';
+    }
+    function showTelemetryConsent() {
+      var enabled = readTelemetryConsent() === 'yes';
+      telemetryStatus.textContent = enabled ? 'Runtime errors and warnings will be sent anonymously.' : 'Runtime error and warning logging is off.';
+      telemetryToggle.textContent = enabled ? 'DISABLE RUNTIME LOGGING' : 'ENABLE RUNTIME LOGGING';
+    }
+    function cssProperty(property, value) {
+      var element = document.createElement('div');
+      try {
+        element.style[property] = value;
+        return element.style[property] === value;
+      } catch (error) { return false; }
+    }
+    function syntaxResult(source) {
+      try {
+        new Function(source);
+        return 'supported';
+      } catch (error) {
+        var message = String(error && error.message || error || '');
+        if (/unsafe-eval|content security policy|evalerror/i.test(message)) return 'blocked by policy';
+        return 'unsupported';
+      }
+    }
+    function storageResult() {
+      var key = 'unreader-kobo-probe-' + new Date().getTime();
+      try {
+        if (!window.localStorage) return 'unavailable';
+        window.localStorage.setItem(key, '1');
+        var value = window.localStorage.getItem(key);
+        window.localStorage.removeItem(key);
+        return value === '1' ? 'ok' : 'failed';
+      } catch (error) { return 'fail: ' + String(error).slice(0, 60); }
+    }
+    function sessionStorageResult() {
+      var key = 'unreader-kobo-probe-session-' + new Date().getTime();
+      try {
+        if (!window.sessionStorage) return 'unavailable';
+        window.sessionStorage.setItem(key, '1');
+        var value = window.sessionStorage.getItem(key);
+        window.sessionStorage.removeItem(key);
+        return value === '1' ? 'ok' : 'failed';
+      } catch (error) { return 'fail: ' + String(error).slice(0, 60); }
+    }
+    function checkWebP(done) {
+      var image;
+      var ended = false;
+      function finish(result) {
+        if (ended) return;
+        ended = true;
+        if (checkTimer) window.clearTimeout(checkTimer);
+        done(result);
+      }
+      try {
+        image = new Image();
+        image.onload = function () { finish(image.width > 0 ? 'yes' : 'no'); };
+        image.onerror = function () { finish('no'); };
+        checkTimer = window.setTimeout(function () { finish('timeout'); }, 5000);
+        image.src = 'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';
+      } catch (error) { finish('error'); }
+    }
+    function checkXHR(done) {
+      var xhr;
+      var ended = false;
+      var timer = window.setTimeout(function () { finish('timeout'); }, 5000);
+      function finish(value) {
+        if (ended) return;
+        ended = true;
+        window.clearTimeout(timer);
+        done(value);
+      }
+      try {
+        xhr = new XMLHttpRequest();
+        xhr.open('GET', '/api/diagnostics/kobo/ping', true);
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState === 4) finish(xhr.status === 200 ? 'ok' : 'HTTP ' + xhr.status);
+        };
+        xhr.onerror = function () { finish('network error'); };
+        xhr.ontimeout = function () { finish('timeout'); };
+        xhr.timeout = 5000;
+        xhr.send(null);
+      } catch (error) { finish('error: ' + String(error).slice(0, 60)); }
+    }
+    function checkFetch(done) {
+      var ended = false;
+      var timer = window.setTimeout(function () { finish('timeout'); }, 5000);
+      function finish(value) {
+        if (ended) return;
+        ended = true;
+        window.clearTimeout(timer);
+        done(value);
+      }
+      if (typeof window.fetch !== 'function') return finish('unsupported');
+      try {
+        window.fetch('/api/diagnostics/kobo/ping', { cache: 'no-store', credentials: 'same-origin' }).then(function (response) {
+          finish(response && response.status === 200 ? 'ok' : 'HTTP ' + (response ? response.status : 'unknown'));
+        }, function () { finish('network error'); });
+      } catch (error) { finish('error: ' + String(error).slice(0, 60)); }
+    }
+    function fallbackNotes(capabilities) {
+      var notes = [];
+      if (capabilities.localStorage !== 'ok') notes.push('Storage: use KoboCompat.get/set/remove or keep the feature usable without saved state.');
+      if (capabilities.fetch !== true) notes.push('Requests: use XMLHttpRequest callbacks; avoid requiring fetch or Promise.');
+      if (capabilities.Promise !== true) notes.push('Async work: use callbacks and XMLHttpRequest instead of Promise chains.');
+      if (capabilities.cssGrid !== true) notes.push('Layout: use block, float, or table layout instead of CSS Grid.');
+      if (capabilities.cssFlex !== true) notes.push('Layout: use block, float, or table layout instead of Flexbox.');
+      if (capabilities.cssVariables !== true) notes.push('Colors/sizing: provide literal CSS values instead of var() custom properties.');
+      if (capabilities.cssFlexGap !== true) notes.push('Spacing: use margins on children instead of flex gap.');
+      if (capabilities.cssSticky !== true) notes.push('Scrolling: keep headers in normal document flow instead of sticky positioning.');
+      if (capabilities.cssFixed !== true) notes.push('Overlays: use an in-flow panel or absolute positioning instead of fixed positioning.');
+      if (capabilities.webp !== 'yes') notes.push('Images: provide PNG or JPEG alternatives to WebP.');
+      if (capabilities.WebSocket !== true) notes.push('Realtime: use explicit refresh or low-frequency polling instead of WebSockets.');
+      if (capabilities.syntaxOptionalChaining !== 'supported' || capabilities.syntaxNullishCoalescing !== 'supported') notes.push('JavaScript: keep shared scripts ES5-compatible.');
+      if (capabilities.sameOriginXHR && capabilities.sameOriginXHR !== 'ok') notes.push('Server access: same-origin XHR failed; check device connectivity, TLS, and the deployed diagnostic endpoint.');
+      if (capabilities.sameOriginFetch && capabilities.sameOriginFetch !== 'ok' && capabilities.sameOriginFetch !== 'unsupported') notes.push('Fetch access: same-origin fetch failed; use XHR and inspect the device network/TLS support.');
+      return notes;
+    }
+    function finishProbe() {
+      if (pendingChecks > 0) pendingChecks -= 1;
+      if (pendingChecks) return;
+      runButton.setAttribute('aria-disabled', 'false');
+      renderReport();
+      setSendReady(true);
+      status.textContent = 'Probe complete. Review the results and suggested fallbacks before sending.';
+    }
+    function renderReport() {
+      var lines = ['Browser: ' + navigator.userAgent, 'App page: ' + currentReport.pagePath];
+      var keys = ['innerWidth', 'innerHeight', 'clientWidth', 'clientHeight', 'screenWidth', 'screenHeight', 'devicePixelRatio'];
+      var i;
+      for (i = 0; i < keys.length; i++) lines.push(keys[i] + ': ' + currentReport.viewport[keys[i]]);
+      lines.push('');
+      for (var name in currentReport.capabilities) {
+        if (own(currentReport.capabilities, name)) lines.push(name + ': ' + currentReport.capabilities[name]);
+      }
+      var advice = fallbackNotes(currentReport.capabilities);
+      lines.push('', 'SUGGESTED FALLBACKS:');
+      if (!advice.length) lines.push('No fallback flags from these checks. Keep the reference device viewport test in the checklist.');
+      else for (i = 0; i < advice.length; i++) lines.push('- ' + advice[i]);
+      output.textContent = lines.join('\n');
+    }
+    function runProbe() {
+      if (pendingChecks) return;
+      var css = window.CSS;
+      var style = document.createElement('div').style;
+      var viewport = {
+        innerWidth: Number(window.innerWidth) || 0,
+        innerHeight: Number(window.innerHeight) || 0,
+        clientWidth: Number(document.documentElement.clientWidth) || 0,
+        clientHeight: Number(document.documentElement.clientHeight) || 0,
+        screenWidth: Number(window.screen && window.screen.width) || 0,
+        screenHeight: Number(window.screen && window.screen.height) || 0,
+        devicePixelRatio: Number(window.devicePixelRatio) || 0
+      };
+      var capabilities = {
+        localStorage: storageResult(),
+        XMLHttpRequest: typeof window.XMLHttpRequest === 'function',
+        Promise: typeof window.Promise === 'function',
+        fetch: typeof window.fetch === 'function',
+        Intl: typeof window.Intl === 'object',
+        JSON: typeof window.JSON === 'object',
+        'Object.assign': !!(window.Object && typeof window.Object.assign === 'function'),
+        sessionStorage: sessionStorageResult(),
+        objectKeys: !!(window.Object && typeof window.Object.keys === 'function'),
+        syntaxLet: syntaxResult('let koboProbe = 1;'),
+        syntaxConst: syntaxResult('const koboProbe = 1;'),
+        syntaxArrow: syntaxResult('(function(){ return (() => 1)(); });'),
+        syntaxTemplate: syntaxResult('var koboProbe = `probe`;'),
+        syntaxClass: syntaxResult('class KoboProbe {}'),
+        syntaxOptionalChaining: syntaxResult('var koboProbe = ({}).value?.item;'),
+        syntaxNullishCoalescing: syntaxResult('var koboProbe = null ?? 1;'),
+        syntaxAsyncAwait: syntaxResult('async function koboProbe(){ await 1; }'),
+        arrayForEach: !!(window.Array && window.Array.prototype && window.Array.prototype.forEach),
+        functionBind: !!(window.Function && window.Function.prototype && window.Function.prototype.bind),
+        classList: !!document.documentElement.classList,
+        closest: !!(window.Element && window.Element.prototype && window.Element.prototype.closest),
+        dataset: !!document.documentElement.dataset,
+        elementRemove: !!(window.Element && window.Element.prototype && window.Element.prototype.remove),
+        elementMatches: !!(window.Element && window.Element.prototype && (window.Element.prototype.matches || window.Element.prototype.webkitMatchesSelector)),
+        boundingClientRect: !!document.documentElement.getBoundingClientRect,
+        touchEvents: 'ontouchstart' in window,
+        pointerEvents: !!window.PointerEvent,
+        intlDateStyle: false,
+        moduleScripts: 'noModule' in document.createElement('script'),
+        browserBranch: 'unknown: use legacy-safe fallback',
+        'CSS.supports': !!(css && typeof css.supports === 'function'),
+        cssFlex: cssProperty('display', 'flex'),
+        cssGrid: cssProperty('display', 'grid'),
+        cssVariables: false,
+        cssFlexGap: false,
+        cssSticky: cssProperty('position', 'sticky'),
+        cssFixed: cssProperty('position', 'fixed'),
+        addEventListener: typeof document.addEventListener === 'function',
+        WebSocket: typeof window.WebSocket === 'function',
+        canvas2d: false,
+        webp: 'checking',
+        requestAnimationFrame: typeof window.requestAnimationFrame === 'function',
+        sameOriginXHR: 'checking',
+        sameOriginFetch: typeof window.fetch === 'function' ? 'checking' : 'unsupported'
+      };
+      try {
+        if (window.Intl && window.Intl.DateTimeFormat) {
+          new window.Intl.DateTimeFormat('en', { dateStyle: 'short' });
+          capabilities.intlDateStyle = true;
+        }
+      } catch (error) { capabilities.intlDateStyle = false; }
+      var browserMatch = String(navigator.userAgent || '').match(/\(Kobo Touch (\d+)\/([\d.]+)\)/i);
+      if (browserMatch) {
+        var firmwareMajor = parseInt(browserMatch[2].split('.')[0], 10);
+        if (firmwareMajor === 4) capabilities.browserBranch = 'legacy (reported engine; ES5 baseline)';
+        else if (firmwareMajor === 5) capabilities.browserBranch = '5.x (engine unverified; use legacy-safe fallback)';
+        else if (firmwareMajor >= 6) capabilities.browserBranch = '6.x+ (engine unverified; verify each feature)';
+      }
+      try {
+        style.setProperty('--kobo-probe', '1');
+        capabilities.cssVariables = style.getPropertyValue('--kobo-probe') === '1';
+      } catch (error) { capabilities.cssVariables = false; }
+      try {
+        style.cssText = 'display:flex;gap:7px;';
+        capabilities.cssFlexGap = style.gap === '7px';
+      } catch (error) { capabilities.cssFlexGap = false; }
+      try { capabilities.canvas2d = !!document.createElement('canvas').getContext('2d'); }
+      catch (error) { capabilities.canvas2d = false; }
+      currentReport = { version: 1, pagePath: window.location.pathname || '/kobo/probe.html', viewport: viewport, capabilities: capabilities };
+      pendingChecks = 2 + (typeof window.fetch === 'function' ? 1 : 0);
+      runButton.setAttribute('aria-disabled', 'true');
+      sendButton.setAttribute('aria-disabled', 'true');
+      status.textContent = 'Checking browser features and same-origin network access…';
+      renderReport();
+      checkWebP(function (result) {
+        if (!currentReport) return;
+        currentReport.capabilities.webp = result;
+        finishProbe();
+      });
+      checkXHR(function (result) {
+        if (!currentReport) return;
+        currentReport.capabilities.sameOriginXHR = result;
+        finishProbe();
+      });
+      if (typeof window.fetch === 'function') checkFetch(function (result) {
+        if (!currentReport) return;
+        currentReport.capabilities.sameOriginFetch = result;
+        finishProbe();
+      });
+    }
+
+    runButton.onclick = function (event) {
+      if (pendingChecks) return stopLink(event);
+      stopLink(event);
+      runProbe();
+      return false;
+    };
+    telemetryToggle.onclick = function () {
+      var nextValue = readTelemetryConsent() === 'yes' ? 'no' : 'yes';
+      try { window.localStorage.setItem(telemetryKey, nextValue); } catch (ignoreStorage) {}
+      try {
+        document.cookie = telemetryKey + '=' + nextValue + '; path=/; max-age=31536000; SameSite=Lax' +
+          (window.location.protocol === 'https:' ? '; Secure' : '');
+      } catch (ignoreCookie) {}
+      showTelemetryConsent();
+      return false;
+    };
+    showTelemetryConsent();
+    consent.onchange = function () { setSendReady(true); };
+    sendButton.onclick = function (event) {
+      stopLink(event);
+      if (!currentReport || pendingChecks || !consent.checked) return false;
+      sendButton.setAttribute('aria-disabled', 'true');
+      status.textContent = 'Sending compatibility report…';
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', '/api/diagnostics/kobo', true);
+      xhr.setRequestHeader('Content-Type', 'application/json');
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        var result = {};
+        try { result = JSON.parse(xhr.responseText || '{}'); } catch (error) {}
+        if (xhr.status >= 200 && xhr.status < 300) {
+          status.textContent = 'Report received. Thank you. Reference: ' + result.reportId;
+          consent.checked = false;
+        } else {
+          status.textContent = result.error || ('Could not send report (HTTP ' + xhr.status + '). Try again later.');
+          setSendReady(true);
+        }
+      };
+      xhr.onerror = function () {
+        status.textContent = 'Could not reach the server. Check your connection and try again.';
+        setSendReady(true);
+      };
+      try { xhr.send(JSON.stringify(currentReport)); }
+      catch (error) {
+        status.textContent = 'This browser could not send the report: ' + String(error).slice(0, 100);
+        setSendReady(true);
+      }
+      return false;
+    };
+    if (/(?:\?|&)run=1(?:&|$)/.test(String(window.location.search || ''))) runProbe();
+  }());
+  </script>
+</body>
+</html>

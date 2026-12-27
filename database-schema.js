@@ -484,6 +484,37 @@ CREATE TABLE IF NOT EXISTS github_changelog_cache (
   expires_at BIGINT NOT NULL,
   PRIMARY KEY (page, per_page)
 );
+CREATE TABLE IF NOT EXISTS kobo_probe_reports (
+  id BIGSERIAL PRIMARY KEY,
+  user_agent TEXT NOT NULL,
+  firmware_major INTEGER,
+  firmware TEXT NOT NULL DEFAULT '',
+  model_code TEXT NOT NULL DEFAULT '',
+  page_path TEXT NOT NULL DEFAULT '/kobo/probe.html',
+  viewport JSONB NOT NULL DEFAULT '{}'::jsonb,
+  capabilities JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at BIGINT NOT NULL
+);
+ALTER TABLE kobo_probe_reports
+  ADD COLUMN IF NOT EXISTS page_path TEXT NOT NULL DEFAULT '/kobo/probe.html';
+CREATE INDEX IF NOT EXISTS kobo_probe_reports_created_idx
+  ON kobo_probe_reports (created_at DESC);
+CREATE TABLE IF NOT EXISTS kobo_compat_events (
+  id BIGSERIAL PRIMARY KEY,
+  user_agent TEXT NOT NULL,
+  firmware_major INTEGER,
+  firmware TEXT NOT NULL DEFAULT '',
+  model_code TEXT NOT NULL DEFAULT '',
+  page_path TEXT NOT NULL DEFAULT '/',
+  level TEXT NOT NULL CHECK (level IN ('error', 'warning')),
+  code TEXT NOT NULL,
+  message TEXT NOT NULL DEFAULT '',
+  line_number INTEGER,
+  column_number INTEGER,
+  created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS kobo_compat_events_created_idx
+  ON kobo_compat_events (created_at DESC);
 `;
 
 export const backfill = `

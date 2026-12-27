@@ -128,11 +128,15 @@ function authAttemptThrottle(scope, limit, windowMs) {
 
 const limitRegistrations = authAttemptThrottle('register', 5, 60 * 60 * 1000);
 const limitLogins = authAttemptThrottle('login', 12, 15 * 60 * 1000);
+const limitKoboProbeReports = authAttemptThrottle('kobo-probe-report', 30, 60 * 60 * 1000);
+const limitKoboCompatEvents = authAttemptThrottle('kobo-compat-event', 12, 60 * 60 * 1000);
 
 async function initDatabase() {
   try {
     log('Verifying structural integrity...');
     await db.initialize();
+    await db.query('DELETE FROM kobo_probe_reports WHERE created_at < $1;', [Date.now() - 180 * 24 * 60 * 60 * 1000]);
+    await db.query('DELETE FROM kobo_compat_events WHERE created_at < $1;', [Date.now() - 180 * 24 * 60 * 60 * 1000]);
     log('Structural migration successful.');
     return true;
   } catch (err) {
@@ -916,6 +920,147 @@ app.use((req, res, next) => {
       : standardJsonParser;
     parser(req, res, next);
   });
+});
+
+const KOBO_PROBE_CAPABILITIES = new Set([
+  'localStorage', 'XMLHttpRequest', 'Promise', 'fetch', 'Intl', 'JSON',
+  'Object.assign', 'syntaxLet', 'syntaxConst', 'syntaxArrow', 'syntaxTemplate',
+  'syntaxClass', 'syntaxOptionalChaining', 'syntaxNullishCoalescing', 'syntaxAsyncAwait',
+  'moduleScripts', 'browserBranch', 'sessionStorage', 'arrayForEach', 'functionBind',
+  'objectKeys', 'intlDateStyle', 'elementMatches', 'boundingClientRect',
+  'touchEvents', 'pointerEvents', 'pageHasHorizontalOverflow',
+  'CSS.supports', 'cssFlex', 'cssGrid', 'cssVariables', 'cssFlexGap',
+  'cssSticky', 'cssFixed', 'classList', 'closest', 'dataset', 'elementRemove',
+  'addEventListener', 'WebSocket', 'canvas2d', 'webp', 'requestAnimationFrame',
+  'sameOriginXHR', 'sameOriginFetch',
+]);
+app.get('/api/diagnostics/kobo/ping', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, time: Date.now() });
+});
+app.post('/api/diagnostics/kobo', limitKoboProbeReports, async (req, res) => {
+  try {
+    const body = req.body;
+    if (!body || body.version !== 1 || typeof body.viewport !== 'object' ||
+        !body.viewport || typeof body.capabilities !== 'object' || !body.capabilities ||
+        Array.isArray(body.viewport) || Array.isArray(body.capabilities)) {
+      return res.status(400).json({ error: 'Invalid Kobo probe report.' });
+    }
+
+    const viewport = {};
+    for (const key of ['innerWidth', 'innerHeight', 'clientWidth', 'clientHeight', 'screenWidth', 'screenHeight', 'devicePixelRatio', 'rootScrollWidth', 'bodyScrollWidth', 'bodyScrollHeight']) {
+      const value = Number(body.viewport[key]);
+      if (Number.isFinite(value) && value >= 0 && value <= 10000) viewport[key] = value;
+    }
+    const capabilities = {};
+    for (const [key, value] of Object.entries(body.capabilities)) {
+      if (!KOBO_PROBE_CAPABILITIES.has(key)) continue;
+      if (typeof value === 'boolean') capabilities[key] = value;
+      else if (typeof value === 'string') capabilities[key] = value.replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 80);
+    }
+    if (!Object.keys(capabilities).length) return res.status(400).json({ error: 'No supported capability results were included.' });
+
+    const userAgent = String(req.get('user-agent') || '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 512);
+    const firmwareMatch = userAgent.match(/\(Kobo Touch (\d+)\/([\d.]+)\)/i);
+    const firmware = firmwareMatch ? firmwareMatch[2].slice(0, 32) : '';
+    const parsedMajor = firmware ? parseInt(firmware.split('.')[0], 10) : NaN;
+    const firmwareMajor = Number.isFinite(parsedMajor) ? parsedMajor : null;
+    const modelCode = firmwareMatch ? firmwareMatch[1].slice(0, 12) : '';
+    const rawPagePath = String(body.pagePath || '/kobo/probe.html');
+    const pagePath = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)?\.(?:html?|htm)$/i.test(rawPagePath)
+      ? rawPagePath.slice(0, 100)
+      : '/app';
+    const createdAt = Date.now();
+
+    // Keep reports for compatibility research, but do not persist source IPs.
+    await db.query('DELETE FROM kobo_probe_reports WHERE created_at < $1;', [createdAt - 180 * 24 * 60 * 60 * 1000]);
+    const saved = await db.query(
+      `INSERT INTO kobo_probe_reports
+         (user_agent, firmware_major, firmware, model_code, page_path, viewport, capabilities, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8)
+       RETURNING id, created_at;`,
+      [userAgent || 'Unavailable', firmwareMajor, firmware, modelCode, pagePath, JSON.stringify(viewport), JSON.stringify(capabilities), createdAt],
+    );
+    res.status(201).json({ ok: true, reportId: saved.rows[0].id, createdAt: saved.rows[0].created_at });
+  } catch (error) {
+    log('Kobo probe report save failed:', error.code || error.message);
+    res.status(503).json({ error: 'The compatibility report could not be saved. Please try again later.' });
+  }
+});
+
+app.post('/api/diagnostics/kobo/events', limitKoboCompatEvents, async (req, res) => {
+  try {
+    const events = req.body && req.body.version === 1 && Array.isArray(req.body.events)
+      ? req.body.events.slice(0, 10)
+      : null;
+    if (!events || !events.length) return res.status(400).json({ error: 'No Kobo compatibility events were included.' });
+
+    const userAgent = String(req.get('user-agent') || '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 512) || 'Unavailable';
+    const firmwareMatch = userAgent.match(/\(Kobo Touch (\d+)\/([\d.]+)\)/i);
+    const firmware = firmwareMatch ? firmwareMatch[2].slice(0, 32) : '';
+    const parsedMajor = firmware ? parseInt(firmware.split('.')[0], 10) : NaN;
+    const firmwareMajor = Number.isFinite(parsedMajor) ? parsedMajor : null;
+    const modelCode = firmwareMatch ? firmwareMatch[1].slice(0, 12) : '';
+    const createdAt = Date.now();
+    await db.query('DELETE FROM kobo_compat_events WHERE created_at < $1;', [createdAt - 180 * 24 * 60 * 60 * 1000]);
+
+    let saved = 0;
+    for (const event of events) {
+      if (!event || (event.level !== 'error' && event.level !== 'warning')) continue;
+      const code = String(event.code || '').toLowerCase();
+      if (!/^[a-z0-9_-]{1,48}$/.test(code)) continue;
+      const rawPath = String(event.pagePath || '/');
+      const pagePath = /^\/[a-z0-9_-]+(?:\/[a-z0-9_-]+)?\.(?:html?|htm)$/i.test(rawPath)
+        ? rawPath.slice(0, 100)
+        : '/app';
+      const message = String(event.message || '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 200);
+      const line = Number(event.line);
+      const column = Number(event.column);
+      await db.query(
+        `INSERT INTO kobo_compat_events
+           (user_agent, firmware_major, firmware, model_code, page_path, level, code, message, line_number, column_number, created_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);`,
+        [userAgent, firmwareMajor, firmware, modelCode, pagePath, event.level, code, message,
+          Number.isInteger(line) && line > 0 && line < 100000 ? line : null,
+          Number.isInteger(column) && column > 0 && column < 100000 ? column : null,
+          createdAt],
+      );
+      saved += 1;
+    }
+    if (!saved) return res.status(400).json({ error: 'No valid Kobo compatibility events were included.' });
+    res.status(201).json({ ok: true, received: saved });
+  } catch (error) {
+    log('Kobo compatibility event save failed:', error.code || error.message);
+    res.status(503).json({ error: 'The compatibility logs could not be saved.' });
+  }
+});
+
+app.get('/api/admin/kobo-probe-reports', authenticateToken, async (req, res) => {
+  if (!hasAdminPrivileges(req.user)) return res.status(403).json({ error: 'Admins only.' });
+  try {
+    const result = await db.query(
+      `SELECT id, user_agent, firmware_major, firmware, model_code, page_path,
+              viewport, capabilities, created_at
+       FROM kobo_probe_reports
+       WHERE created_at >= $1
+       ORDER BY id DESC
+       LIMIT 100;`,
+      [Date.now() - 180 * 24 * 60 * 60 * 1000],
+    );
+    const events = await db.query(
+      `SELECT id, user_agent, firmware_major, firmware, model_code,
+              page_path, level, code, message, line_number, column_number, created_at
+       FROM kobo_compat_events
+       WHERE created_at >= $1
+       ORDER BY id DESC
+       LIMIT 200;`,
+      [Date.now() - 180 * 24 * 60 * 60 * 1000],
+    );
+    res.json({ reports: result.rows, events: events.rows });
+  } catch (error) {
+    log('Kobo probe report read failed:', error.code || error.message);
+    res.status(503).json({ error: 'Could not load Kobo probe reports.' });
+  }
 });
 
 function normalizeLauncherSite(site, position) {

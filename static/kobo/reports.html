@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Kobo Probe Reports</title>
+  <style>
+    * { box-sizing: border-box; -webkit-transition: none !important; transition: none !important; -webkit-animation: none !important; animation: none !important; }
+    html, body { margin: 0; min-height: 100%; background: #fff; color: #000; font: 16px Arial, Verdana, sans-serif; }
+    main { display: block; max-width: 1000px; margin: 0 auto; padding: 10px; }
+    header { border: 2px solid #000; padding: 8px; }
+    h1 { display: inline-block; margin: 4px 8px; font-size: 20px; }
+    a.button { display: inline-block; min-width: 48px; min-height: 48px; margin: 4px 4px 4px 0; padding: 10px; border: 2px solid #000; background: #fff; color: #000; font: bold 14px Arial, Verdana, sans-serif; text-align: center; text-decoration: none; }
+    #status { min-height: 24px; font-weight: bold; }
+    .report { margin: 10px 0; padding: 10px; border: 2px solid #000; }
+    .report h2 { margin: 0 0 6px; font-size: 16px; }
+    .report p { margin: 5px 0; line-height: 1.4; overflow-wrap: break-word; word-wrap: break-word; }
+    pre { padding: 8px; border: 1px solid #000; white-space: pre-wrap; overflow-wrap: break-word; word-wrap: break-word; font: 12px "Courier New", monospace; }
+  </style>
+</head>
+<body>
+  <main>
+    <header><a class="button" href="/">&lt; HOME</a><h1>KOBO PROBE REPORTS</h1></header>
+    <p>Latest 100 user-submitted browser reports and 200 runtime events. Reports are retained for up to 180 days. Raw IP addresses and account names are not stored with these reports.</p>
+    <a id="refresh" class="button" href="?refresh=1">REFRESH</a>
+    <p id="status" role="status" aria-live="polite"></p>
+    <h2>Probe reports</h2>
+    <section id="reports"></section>
+    <h2>Runtime warnings and errors</h2>
+    <section id="events"></section>
+  </main>
+  <script type="text/javascript">
+  (function () {
+    var status = document.getElementById('status');
+    var list = document.getElementById('reports');
+    var eventList = document.getElementById('events');
+    function getToken() {
+      try { return window.localStorage.getItem('token') || ''; }
+      catch (error) { return ''; }
+    }
+    function addText(parent, tag, value) {
+      var node = document.createElement(tag);
+      node.textContent = value;
+      parent.appendChild(node);
+      return node;
+    }
+    function render(reports) {
+      list.innerHTML = '';
+      if (!reports || !reports.length) {
+        addText(list, 'p', 'No reports have been submitted yet.');
+        return;
+      }
+      for (var i = 0; i < reports.length; i++) {
+        var report = reports[i];
+        var card = document.createElement('article');
+        card.className = 'report';
+        var branch = report.firmware ? 'Firmware ' + report.firmware : 'Firmware not parsed';
+        if (report.model_code) branch += ' · model code ' + report.model_code;
+        addText(card, 'h2', 'Report #' + report.id + ' · ' + branch);
+        addText(card, 'p', 'App page: ' + String(report.page_path || '/kobo/probe.html'));
+        addText(card, 'p', 'Received: ' + new Date(Number(report.created_at)).toUTCString());
+        addText(card, 'p', 'User agent: ' + report.user_agent);
+        addText(card, 'h3', 'Viewport and screen');
+        addText(card, 'pre', JSON.stringify(report.viewport || {}, null, 2));
+        addText(card, 'h3', 'Capabilities');
+        addText(card, 'pre', JSON.stringify(report.capabilities || {}, null, 2));
+        list.appendChild(card);
+      }
+    }
+    function renderEvents(events) {
+      eventList.innerHTML = '';
+      if (!events || !events.length) {
+        addText(eventList, 'p', 'No runtime events have been submitted.');
+        return;
+      }
+      for (var i = 0; i < events.length; i++) {
+        var event = events[i];
+        var card = document.createElement('article');
+        card.className = 'report';
+        var branch = event.firmware ? 'Firmware ' + event.firmware : 'Firmware not parsed';
+        if (event.model_code) branch += ' · model code ' + event.model_code;
+        addText(card, 'h2', String(event.level || 'event').toUpperCase() + ' · ' + String(event.code || 'unknown'));
+        addText(card, 'p', branch + ' · ' + String(event.page_path || '/'));
+        addText(card, 'p', 'Received: ' + new Date(Number(event.created_at)).toUTCString());
+        addText(card, 'p', event.message || '(no detail)');
+        if (event.line_number || event.column_number) {
+          addText(card, 'p', 'Line ' + (event.line_number || '?') + ', column ' + (event.column_number || '?'));
+        }
+        eventList.appendChild(card);
+      }
+    }
+    function load() {
+      var token = getToken();
+      if (!token) {
+        status.textContent = 'Sign in as an admin in this browser first.';
+        return;
+      }
+      status.textContent = 'Loading reports…';
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/admin/kobo-probe-reports', true);
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        var result = {};
+        try { result = JSON.parse(xhr.responseText || '{}'); } catch (error) {}
+        if (xhr.status === 200 && result.reports) {
+          render(result.reports);
+          renderEvents(result.events || []);
+          status.textContent = result.reports.length + ' report(s) and ' + (result.events || []).length + ' event(s) loaded.';
+        } else {
+          status.textContent = result.error || ('Could not load reports (HTTP ' + xhr.status + ').');
+        }
+      };
+      xhr.onerror = function () { status.textContent = 'Could not reach the server.'; };
+      xhr.send(null);
+    }
+    document.getElementById('refresh').onclick = function (event) {
+      event = event || window.event;
+      if (event && event.preventDefault) event.preventDefault();
+      if (event) event.returnValue = false;
+      load();
+      return false;
+    };
+    load();
+  }());
+  </script>
+</body>
+</html>
