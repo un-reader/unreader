@@ -1,67 +1,81 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Kobo Browser Check</title>
-  <style>
-    * { box-sizing: border-box; -webkit-transition: none !important; transition: none !important; -webkit-animation: none !important; animation: none !important; }
-    html, body { margin: 0; min-height: 100%; background: #fff; color: #000; font: 16px Arial, Verdana, sans-serif; }
-    main { display: block; max-width: 760px; margin: 0 auto; padding: 10px; }
-    h1 { margin: 6px 0 12px; padding: 8px; border: 2px solid #000; font-size: 20px; text-align: center; }
-    p { line-height: 1.4; }
-    a.button { display: inline-block; min-width: 48px; min-height: 48px; margin: 4px 4px 4px 0; padding: 10px; border: 2px solid #000; background: #fff; color: #000; font: bold 14px Arial, Verdana, sans-serif; text-align: center; text-decoration: none; }
-    a.button[aria-disabled="true"] { color: #666; border-color: #666; }
-    .app-links { padding: 8px; border: 2px solid #000; }
-    .app-links h2 { margin: 12px 0 4px; font-size: 16px; }
-    .app-directory { margin: 4px 0; line-height: 1.7; }
-    label { display: block; margin: 12px 0; line-height: 1.4; }
-    input[type="checkbox"] { width: 22px; height: 22px; vertical-align: middle; }
-    pre { min-height: 120px; padding: 10px; border: 2px solid #000; white-space: pre-wrap; overflow-wrap: break-word; word-wrap: break-word; font: 13px "Courier New", monospace; }
-    .note { padding: 8px; border-left: 4px solid #000; background: #eee; }
-    #status { min-height: 24px; font-weight: bold; }
-  </style>
+
 </head>
 <body>
-  <main>
-    <a class="button" href="/">&lt; HOME</a>
+  <div>
+    <a href="/">&lt; HOME</a>
     <h1>KOBO BROWSER CHECK</h1>
     <p>Run this on your Kobo to check its browser feature support and screen dimensions. This expanded check uses HTML5Test-style categories: forms, media, graphics, storage, browser APIs, and CSS. It checks whether features are exposed; it does not certify that every feature works correctly. It also suggests practical fallbacks. With runtime diagnostics enabled, the shared compatibility layer runs a smaller layout/API check in each app you open, at most once per app every 30 days.</p>
-    <p class="note"><strong>Nothing is uploaded until you choose to send it.</strong> A submitted report contains the browser user-agent, firmware/model if present, viewport and screen sizes, and the listed feature checks. It does not include your Un-Reader username, account token, page history, or entered text. Reports are kept for up to 180 days. The server uses the request IP temporarily for abuse checks but does not save it with the report.</p>
-    <a id="run" class="button" href="#run">RUN PROBE</a>
-    <section class="app-links">
+    <p><strong>Nothing is uploaded until you choose to send it.</strong> A submitted report contains the browser user-agent, firmware/model if present, viewport and screen sizes, and the listed feature checks. It does not include your Un-Reader username, account token, page history, or entered text. Reports are kept for up to 180 days. The server uses the request IP temporarily for abuse checks but does not save it with the report.</p>
+    <a id="run" href="?run=1">RUN PROBE</a>
+    <div>
       <strong>OPEN AN APP TO CHECK IT</strong>
       <p>These links mirror the main menu. Opening an Un-Reader app records its layout and browser checks once every 30 days when diagnostics are enabled.</p>
       <h2>FEATURED</h2>
-      <p class="app-directory"><a href="/chat/chat.html">CHAT</a> · <a href="/topics/topics.html">TOPICS</a> · <a href="/roles/neighbourhood.html">NEIGHBOURHOOD</a> · <a href="/chat/discord.html">UN-CORD</a> · <a href="https://undroid-server.onrender.com/" target="_blank" rel="noopener noreferrer">UN-CLOUD</a> · <a href="/github/github.htm">GITHUB</a></p>
+      <p><a href="/chat/chat.html">CHAT</a> · <a href="/topics/topics.html">TOPICS</a> · <a href="/roles/neighbourhood.html">NEIGHBOURHOOD</a> · <a href="/chat/discord.html">UN-CORD</a> · <a href="https://undroid-server.onrender.com/" target="_blank" rel="noopener noreferrer">UN-CLOUD</a> · <a href="/github/github.htm">GITHUB</a></p>
       <h2>COMMUNICATION</h2>
-      <p class="app-directory"><a href="/chat/chat.html">CHAT</a> · <a href="/topics/topics.html">TOPICS</a> · <a href="/roles/neighbourhood.html">NEIGHBOURHOOD</a> · <a href="/chat/discord.html">UN-CORD</a> · <a href="/irc/irc.html">IRC</a> · <a href="/mail/mail.html">MAIL</a></p>
+      <p><a href="/chat/chat.html">CHAT</a> · <a href="/topics/topics.html">TOPICS</a> · <a href="/roles/neighbourhood.html">NEIGHBOURHOOD</a> · <a href="/chat/discord.html">UN-CORD</a> · <a href="/irc/irc.html">IRC</a> · <a href="/mail/mail.html">MAIL</a></p>
       <h2>PLATFORM</h2>
-      <p class="app-directory"><a href="/search/search.html" data-requirement="user">SEARCH</a> · <a href="/xp/xp.html" data-requirement="user">XP &amp; KARMA</a> · <a href="/sites/sites.html">SITES I FIND KINDA COOL</a> · <a href="/lyrics/lyrics.html">LYRICS</a> · <a href="/suggestions/suggestions.html">SUGGESTIONS</a> · <a href="/kobo/probe.html">KOBO BROWSER PROBE</a> · <a href="/profile/profile-picture.html">PROFILE PICTURE EDITOR</a> · <a href="/screensaver/screensaver.html">SCREENSAVER</a> · <a href="/changelog/changelog.html">CHANGELOG</a> · <a href="https://github.com/SuprUsr123/UnReader.NET/releases/" target="_blank" rel="noopener noreferrer">UNREADER DESKTOP</a> · <a href="/calculator/calc.html">CALCULATOR</a> · <a href="/rot13/rot13.html">ROT13 ENCRYPTER</a> · <a href="/pokedex/pokedex.html">POKEDEX</a> · <a href="/fandom/fandom.html">FANDOM</a></p>
-      <div class="app-section" data-role-section="system"><h2>SYSTEM</h2>
-        <p class="app-directory"><a href="/moderation/modmenu.html" data-requirement="mod">MODERATION</a> · <a href="/moderation/mod-pfps.html" data-requirement="mod">PROFILE MODERATION</a> · <a href="/kobo/reports.html" data-requirement="admin">KOBO PROBE REPORTS</a> · <a href="/roles/roles.html" data-requirement="admin">ROLE MANAGER</a></p>
+      <p><a href="/search/search.html" data-requirement="user">SEARCH</a> · <a href="/xp/xp.html" data-requirement="user">XP &amp; KARMA</a> · <a href="/sites/sites.html">SITES I FIND KINDA COOL</a> · <a href="/lyrics/lyrics.html">LYRICS</a> · <a href="/suggestions/suggestions.html">SUGGESTIONS</a> · <a href="/kobo/probe.html">KOBO BROWSER PROBE</a> · <a href="/profile/profile-picture.html">PROFILE PICTURE EDITOR</a> · <a href="/screensaver/screensaver.html">SCREENSAVER</a> · <a href="/changelog/changelog.html">CHANGELOG</a> · <a href="https://github.com/SuprUsr123/UnReader.NET/releases/" target="_blank" rel="noopener noreferrer">UNREADER DESKTOP</a> · <a href="/calculator/calc.html">CALCULATOR</a> · <a href="/rot13/rot13.html">ROT13 ENCRYPTER</a> · <a href="/pokedex/pokedex.html">POKEDEX</a> · <a href="/fandom/fandom.html">FANDOM</a></p>
+      <div><h2>SYSTEM</h2>
+        <p><a href="/moderation/modmenu.html" data-requirement="mod">MODERATION</a> · <a href="/moderation/mod-pfps.html" data-requirement="mod">PROFILE MODERATION</a> · <a href="/kobo/reports.html" data-requirement="admin">KOBO PROBE REPORTS</a> · <a href="/roles/roles.html" data-requirement="admin">ROLE MANAGER</a></p>
       </div>
       <h2>ACHIEVEMENTS</h2>
-      <p class="app-directory">ACHIEVEMENTS — Coming soon. This feature is currently unavailable.</p>
+      <p>ACHIEVEMENTS — Coming soon. This feature is currently unavailable.</p>
       <h2>GAMES</h2>
-      <p class="app-directory"><a href="/oregon/oregon_trail.html">OREGON TRAIL</a> · <a href="/reversi/reversi.html">REVERSI</a> · <a href="/oasis/oasis.html">OASIS STEWARD</a> · <a href="/portal/portal-2d.html">PORTAL: THE KINDLE VERSION</a> · <a href="/unchess/unchess.html">UN-CHESS</a> · <a href="/portal/portal-2d-editor.html" data-requirement="admin">SLEDGEHAMMER EDITOR</a> · <a href="/conways/cwol.html">GAME OF LIFE</a> · <a href="/doodle/doodle.html">CLAUDE JUMP</a> · <a href="/whatbeats/whatbeatsrock.html">WHAT BEATS ROCK?</a> · <a href="https://suprusr123.github.io/rhythm-runner-reimagined-beta/" target="_blank" rel="noopener noreferrer">RHYTHM RUNNER REIMAGINED</a> · <a href="/racepedia/racepedia.html">RACEPEDIA</a> · <a href="/three%20points/three-points.html">THREE POINTS</a> · <a href="/your-only-move-is-eink/your-only-move-is-e-ink.html">YOUR ONLY MOVE IS E-INK</a></p>
-    </section>
-    <section class="note" aria-label="Runtime diagnostics setting">
+      <p><a href="/oregon/oregon_trail.html">OREGON TRAIL</a> · <a href="/reversi/reversi.html">REVERSI</a> · <a href="/oasis/oasis.html">OASIS STEWARD</a> · <a href="/portal/portal-2d.html">PORTAL: THE KINDLE VERSION</a> · <a href="/unchess/unchess.html">UN-CHESS</a> · <a href="/portal/portal-2d-editor.html" data-requirement="admin">SLEDGEHAMMER EDITOR</a> · <a href="/conways/cwol.html">GAME OF LIFE</a> · <a href="/doodle/doodle.html">CLAUDE JUMP</a> · <a href="/whatbeats/whatbeatsrock.html">WHAT BEATS ROCK?</a> · <a href="https://suprusr123.github.io/rhythm-runner-reimagined-beta/" target="_blank" rel="noopener noreferrer">RHYTHM RUNNER REIMAGINED</a> · <a href="/racepedia/racepedia.html">RACEPEDIA</a> · <a href="/three%20points/three-points.html">THREE POINTS</a> · <a href="/your-only-move-is-eink/your-only-move-is-e-ink.html">YOUR ONLY MOVE IS E-INK</a></p>
+    </div>
+    <div>
       <strong>Automatic per-app checks and runtime errors/warnings</strong>
       <p id="telemetry-status">Runtime diagnostic setting: checking…</p>
-      <a id="telemetry-toggle" class="button" href="#runtime-logging">CHECKING</a>
+      <a id="telemetry-toggle" href="#runtime-logging">CHECKING</a>
       <p>This setting is separate from sending the probe above. You can turn runtime logging off here or in Dashboard Settings.</p>
-    </section>
-    <pre id="results" aria-live="polite">Press RUN PROBE to check this browser.</pre>
-    <label><input id="consent" type="checkbox"> I reviewed the results and agree to send this compatibility report to Un-Reader.</label>
-    <a id="send" class="button" href="#send-report" aria-disabled="true">SEND REPORT</a>
-    <p id="status" role="status" aria-live="polite"></p>
-  </main>
+    </div>
+    <textarea id="results" rows="24" cols="60" readonly="readonly">Press RUN PROBE to check this browser.</textarea>
+    <p><input id="consent" type="checkbox"> I reviewed the results and agree to send this compatibility report to Un-Reader.</p>
+    <a id="send" href="#send-report">SEND REPORT</a>
+    <p id="status"></p>
+  </div>
   <script type="text/javascript">
   var koboReport = null;
 
+  function koboSetText(id, value) {
+    var element = document.getElementById(id);
+    if (String(element.tagName || '').toLowerCase() === 'textarea') element.value = value;
+    else if (typeof element.textContent !== 'undefined') element.textContent = value;
+    else if (typeof element.innerText !== 'undefined') element.innerText = value;
+    else element.innerHTML = String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
   function koboSafe(test, fallback) {
     try { return test(); } catch (error) { return fallback; }
+  }
+
+  function koboQuote(value) {
+    return '"' + String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+      .replace(/[\u0000-\u001f]/g, function (character) {
+        var hex = character.charCodeAt(0).toString(16);
+        while (hex.length < 4) hex = '0' + hex;
+        return '\\u' + hex;
+      }) + '"';
+  }
+
+  function koboEncode(value) {
+    if (value === null) return 'null';
+    if (typeof value === 'string') return koboQuote(value);
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (typeof value !== 'object') return 'null';
+    var parts = [];
+    var key;
+    for (key in value) {
+      if (Object.prototype.hasOwnProperty.call(value, key)) parts.push(koboQuote(key) + ':' + koboEncode(value[key]));
+    }
+    return '{' + parts.join(',') + '}';
   }
 
   function koboInput(type) {
@@ -100,6 +114,7 @@
       localStorage.removeItem(key);
       return ok;
     }, false);
+    caps.XMLHttpRequest = typeof window.XMLHttpRequest === 'function';
     caps.sessionStorage = koboSafe(function () { return !!window.sessionStorage; }, false);
     caps.indexedDB = !!(window.indexedDB || window.webkitIndexedDB);
     caps.fetch = typeof window.fetch === 'function';
@@ -168,12 +183,12 @@
     caps.browserBranch = firmware ? 'Kobo firmware ' + firmware[2] : 'not detected';
 
     koboRefreshResults();
-    document.getElementById('status').textContent = 'Probe complete. Review the results, then choose whether to send them.';
-    document.getElementById('send').setAttribute('aria-disabled', document.getElementById('consent').checked ? 'false' : 'true');
+    koboSetText('status', 'Probe complete. Review the results, then choose whether to send them.');
 
     var image = new Image();
-    image.onload = function () { caps.webp = image.width ? 'yes' : 'no'; koboRefreshResults(); };
-    image.onerror = function () { caps.webp = 'no'; koboRefreshResults(); };
+    var imageTimer = window.setTimeout(function () { caps.webp = 'timeout'; koboRefreshResults(); }, 5000);
+    image.onload = function () { window.clearTimeout(imageTimer); caps.webp = image.width ? 'yes' : 'no'; koboRefreshResults(); };
+    image.onerror = function () { window.clearTimeout(imageTimer); caps.webp = 'no'; koboRefreshResults(); };
     image.src = 'data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA';
     koboCheckServer();
   }
@@ -200,24 +215,42 @@
     if (!advice.length) lines.push('No fallback flags from these checks.');
     else for (var i = 0; i < advice.length; i++) lines.push('- ' + advice[i]);
     lines.push('', 'Checks show basic support signals, not full behavior or performance.');
-    result.textContent = lines.join('\n');
+    koboSetText('results', lines.join('\n'));
   }
 
   function koboCheckServer() {
+    if (!window.XMLHttpRequest) {
+      koboReport.capabilities.sameOriginXHR = 'unsupported';
+      koboRefreshResults();
+      return;
+    }
     var xhr = new XMLHttpRequest();
+    var done = false;
+    var timer = window.setTimeout(function () {
+      if (done || !koboReport) return;
+      done = true;
+      koboReport.capabilities.sameOriginXHR = 'timeout';
+      koboRefreshResults();
+    }, 7000);
     xhr.open('GET', '/api/diagnostics/kobo/ping', true);
     xhr.onreadystatechange = function () {
-      if (xhr.readyState !== 4 || !koboReport) return;
+      if (xhr.readyState !== 4 || done || !koboReport) return;
+      done = true;
+      window.clearTimeout(timer);
       koboReport.capabilities.sameOriginXHR = xhr.status === 200 ? 'ok' : 'HTTP ' + xhr.status;
       koboReport.capabilities.sameOriginFetch = typeof window.fetch === 'function' ? 'available (not requested)' : 'unsupported';
       koboRefreshResults();
     };
     xhr.onerror = function () {
-      if (!koboReport) return;
+      if (done || !koboReport) return;
+      done = true;
+      window.clearTimeout(timer);
       koboReport.capabilities.sameOriginXHR = 'network error';
       koboRefreshResults();
     };
     try { xhr.send(null); } catch (error) {
+      done = true;
+      window.clearTimeout(timer);
       koboReport.capabilities.sameOriginXHR = 'error';
       koboRefreshResults();
     }
@@ -230,15 +263,15 @@
     enabled = !enabled;
     try { localStorage.setItem(key, enabled ? 'yes' : 'no'); } catch (error) {}
     document.cookie = key + '=' + (enabled ? 'yes' : 'no') + '; path=/; max-age=31536000';
-    document.getElementById('telemetry-status').textContent = enabled ? 'Runtime error logging is on.' : 'Runtime error logging is off.';
-    document.getElementById('telemetry-toggle').textContent = enabled ? 'DISABLE RUNTIME LOGGING' : 'ENABLE RUNTIME LOGGING';
+    koboSetText('telemetry-status', enabled ? 'Runtime error logging is on.' : 'Runtime error logging is off.');
+    koboSetText('telemetry-toggle', enabled ? 'DISABLE RUNTIME LOGGING' : 'ENABLE RUNTIME LOGGING');
     return false;
   }
 
   function koboHideRestrictedLinks() {
     var rank = 'guest';
     var levels = { guest: 0, user: 1, mod: 2, moderator: 2, admin: 3 };
-    var links = document.querySelectorAll('[data-requirement]');
+    var links = document.getElementsByTagName('a');
     var i;
     try { rank = String(localStorage.getItem('unreader-rank') || rank).toLowerCase(); } catch (error) {}
     for (i = 0; i < links.length; i++) {
@@ -247,41 +280,46 @@
         links[i].style.display = 'none';
       }
     }
-    var sections = document.querySelectorAll('[data-role-section]');
-    for (i = 0; i < sections.length; i++) {
-      var visible = sections[i].querySelectorAll('a[data-requirement]');
-      var hasVisible = false;
-      for (var j = 0; j < visible.length; j++) if (visible[j].style.display !== 'none') hasVisible = true;
-      if (!hasVisible) sections[i].style.display = 'none';
-    }
   }
 
   function koboSendReport() {
-    if (!koboReport || !document.getElementById('consent').checked) return false;
+    if (!koboReport) {
+      koboSetText('status', 'Run the probe first.');
+      return false;
+    }
+    if (!document.getElementById('consent').checked) {
+      koboSetText('status', 'Review the report and tick the consent box before sending.');
+      return false;
+    }
+    if (!window.XMLHttpRequest) {
+      koboSetText('status', 'This browser does not support XMLHttpRequest, so it cannot send the report.');
+      return false;
+    }
     var xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/diagnostics/kobo', true);
     xhr.setRequestHeader('Content-Type', 'application/json');
     xhr.onreadystatechange = function () {
       if (xhr.readyState !== 4) return;
-      document.getElementById('status').textContent = xhr.status >= 200 && xhr.status < 300 ? 'Report received. Thank you.' : 'Could not send report (HTTP ' + xhr.status + ').';
+      koboSetText('status', xhr.status >= 200 && xhr.status < 300 ? 'Report received. Thank you.' : 'Could not send report (HTTP ' + xhr.status + ').');
     };
-    try { xhr.send(JSON.stringify(koboReport)); }
-    catch (error) { document.getElementById('status').textContent = 'Could not send report.'; }
+    try { xhr.send(window.JSON && window.JSON.stringify ? window.JSON.stringify(koboReport) : koboEncode(koboReport)); }
+    catch (error) { koboSetText('status', 'Could not send report.'); }
     return false;
   }
 
   document.getElementById('run').onclick = function () { koboRun(); return false; };
   document.getElementById('send').onclick = function () { return koboSendReport(); };
   document.getElementById('consent').onchange = function () {
-    document.getElementById('send').setAttribute('aria-disabled', this.checked && koboReport ? 'false' : 'true');
+    if (this.checked && koboReport) koboSetText('status', 'Consent recorded for this report.');
   };
   document.getElementById('telemetry-toggle').onclick = koboToggleLogging;
   koboHideRestrictedLinks();
+  if (/[?&]run=1(?:&|$)/.test(String(window.location.search || ''))) koboRun();
   (function () {
     var enabled = false;
     try { enabled = localStorage.getItem('unreader-kobo-diagnostics-consent') === 'yes'; } catch (error) {}
-    document.getElementById('telemetry-status').textContent = enabled ? 'Runtime error logging is on.' : 'Runtime error logging is off.';
-    document.getElementById('telemetry-toggle').textContent = enabled ? 'DISABLE RUNTIME LOGGING' : 'ENABLE RUNTIME LOGGING';
+    koboSetText('telemetry-status', enabled ? 'Runtime error logging is on.' : 'Runtime error logging is off.');
+    koboSetText('telemetry-toggle', enabled ? 'DISABLE RUNTIME LOGGING' : 'ENABLE RUNTIME LOGGING');
   }());
   </script>
 </body>
