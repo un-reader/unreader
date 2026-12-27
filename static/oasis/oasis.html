@@ -232,6 +232,16 @@ a { color: #000; }
   font-size: 14px;
   white-space: nowrap;
 }
+#online-listing-btn {
+  flex: 0 0 auto;
+  min-height: 40px;
+  margin: 0;
+  padding: 0 9px;
+  font-size: 13px;
+  font-weight: bold;
+  white-space: nowrap;
+}
+#online-listing-btn[aria-pressed="true"] { background: #000; color: #fff; }
 .map-scroll { max-width: 100%; max-height: 65vh; overflow: auto; overscroll-behavior: contain; }
 .map-scroll .map { margin-left: auto; margin-right: auto; }
 .map-scroll-controls { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
@@ -788,6 +798,7 @@ a { color: #000; }
     <div class="topbar">
       <button id="back-btn" class="btn" type="button">Back</button>
       <h1 id="game-title"></h1>
+      <button id="online-listing-btn" class="btn" type="button" aria-pressed="false" disabled>SHARE BOARD</button>
       <button id="end-season" class="btn" type="button">End season</button>
     </div>
     <div id="game-status" class="game-status-box game-top-status" aria-live="polite"></div>
@@ -878,7 +889,6 @@ a { color: #000; }
   </div>
   <div class="open-oases-toolbar">
     <p id="online-text" class="small" aria-live="polite"></p>
-    <button id="online-listing-btn" class="btn" type="button"></button>
     <button id="online-refresh-btn" class="btn" type="button">Refresh list</button>
   </div>
   <div class="open-oases-layout">
@@ -2092,7 +2102,10 @@ function renderTrade(data) {
   var online = data.online || {};
   $('online-text').textContent = online.message || 'Trade listing unavailable.';
   var listing = $('online-listing-btn');
-  listing.textContent = online.listed ? 'Close this oasis to trade' : 'Open this oasis for trade';
+  listing.textContent = online.listed ? 'UNSHARE BOARD' : 'SHARE BOARD';
+  listing.setAttribute('aria-label', online.listed ? 'Unshare this board' : 'Share this board');
+  listing.setAttribute('aria-pressed', online.listed ? 'true' : 'false');
+  listing.title = online.listed ? 'This oasis is visible in the community directory. Press to stop sharing.' : 'Make this oasis visible in the community directory.';
   listing.hidden = spectatorMode;
   listing.disabled = actionPending || (!online.listed && g.status !== 'active');
 }
