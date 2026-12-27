@@ -110,6 +110,20 @@ CREATE TABLE IF NOT EXISTS xp_inventory (
   acquired_at BIGINT NOT NULL,
   PRIMARY KEY (username, item_id)
 );
+CREATE TABLE IF NOT EXISTS site_launcher_sites (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  url TEXT NOT NULL,
+  rpc_name TEXT NOT NULL DEFAULT '',
+  open_mode TEXT NOT NULL DEFAULT 'iframe' CHECK (open_mode IN ('iframe', 'direct')),
+  position INTEGER NOT NULL DEFAULT 0
+);
+ALTER TABLE site_launcher_sites ADD COLUMN IF NOT EXISTS rpc_name TEXT NOT NULL DEFAULT '';
+INSERT INTO site_launcher_sites (id, name, description, url, rpc_name, open_mode, position) VALUES
+  ('rekindle', 'ReKindle', 'Open ReKindle directly.', 'https://rekindle.ink/', 'ReKindle', 'direct', 0),
+  ('readium', 'Readium', 'Readium in the launcher viewer.', 'https://readium.ink/', 'Readium!', 'iframe', 1)
+ON CONFLICT (id) DO NOTHING;
 CREATE TABLE IF NOT EXISTS ai_memory (
   id SERIAL PRIMARY KEY,
   subject TEXT NOT NULL DEFAULT '',

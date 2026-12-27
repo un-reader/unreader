@@ -529,7 +529,7 @@ var UnreaderMailCredentialVault = (function () {
   };
 }());
 
-function startRichPresence(mode) {
+function startRichPresence(mode, target) {
   const token = localStorage.getItem('token');
   if (!token) return;
 
@@ -547,7 +547,7 @@ function startRichPresence(mode) {
           stopped = true;
           socket.close();
         } else if (type === 'auth_success' && socket.readyState === WebSocket.OPEN) {
-          socket.send(JSON.stringify({ type: 'switch_context', mode, target: '' }));
+          socket.send(JSON.stringify({ type: 'switch_context', mode, target: String(target || '') }));
         }
       } catch (error) {
         log('Invalid rich presence packet:', error);
@@ -563,6 +563,11 @@ function startRichPresence(mode) {
     if (socket) socket.close();
   }, { once: true });
   connect();
+  return function stopRichPresence() {
+    stopped = true;
+    clearTimeout(reconnectTimer);
+    if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
+  };
 }
 
 function log(...args) {

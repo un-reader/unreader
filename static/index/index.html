@@ -550,6 +550,8 @@
     </div>
   </div>
 
+
+
   <script type="text/javascript">
     function setStorageItem(key, value) {
       localStorage.setItem(key, value);
@@ -599,12 +601,11 @@
     const PLATFORM_DATABASE = [
       { name: 'SEARCH', desc: 'Find any public message, topic or forum post.', url: '/search/search.html', req: 'user' },
       { name: 'XP & KARMA', desc: 'Check your site XP, claim daily XP, visit the shop, and see your Karma reputation.', url: '/xp/xp.html', req: 'user' },
+      { name: 'SITES I FIND KINDA COOL', desc: 'A shared launcher for interesting websites. Admins manage the directory.', url: '/sites/sites.html' },
       { name: 'LYRICS', desc: 'Search song lyrics with LRCLIB.', url: '/lyrics/lyrics.html' },
       { name: 'SUGGESTIONS', desc: "Suggestions! Just please don't suggest stupid things...", url: '/suggestions/suggestions.html' },
       { name: 'PROFILE PICTURE EDITOR', desc: 'Draw or import your profile picture.', url: '/profile/profile-picture.html' },
-      { name: 'REKINDLE', desc: 'Shortcut to what made this all possible!', url: '/rekindle/rekindle.html' },
       { name: 'SCREENSAVER', desc: 'Widgets, weather, your own background. Make it yours.', url: '/screensaver/screensaver.html' },
-      { name: 'READIUM', desc: "Free advertising spot! I don't expect her to pay me back, just... it's a cool project.", url: '/readium/readium.html' },
       { name: 'CHANGELOG', desc: 'A changelog for the site. What more do you want? Also expect the site to lag behind the commits, because deployment time may depend.', url: '/changelog/changelog.html' },
       { name: 'UNREADER DESKTOP', desc: '(BETA) Desktop client for unreader!', url: 'https://github.com/SuprUsr123/UnReader.NET/releases/', external: true },
       { name: 'CALCULATOR', desc: 'A simple calculator, what did you expect?', url: '/calculator/calc.html' },
@@ -747,7 +748,6 @@
     }
 
     document.getElementById('settings-trigger').onclick = () => document.getElementById('settings-view').style.display = 'block';
-
     document.getElementById('theme-toggle').onclick = () => {
       const enabled = !document.body.classList.contains('dark-mode');
       document.body.classList.toggle('dark-mode', enabled);

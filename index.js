@@ -46,6 +46,7 @@ const USER_ROLE_CACHE_TTL = Number(process.env.USER_ROLE_CACHE_TTL_MS || 30000);
 const userRoleCache = new Map();
 const bannedIpCache = new Map();
 const BANNED_IP_CACHE_TTL = Number(process.env.BANNED_IP_CACHE_TTL_MS || 30000);
+const BANNED_IP_NEGATIVE_CACHE_TTL = Number(process.env.BANNED_IP_NEGATIVE_CACHE_TTL_MS || 5000);
 const authAttemptBuckets = new Map();
 const CHANGELOG_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CHANGELOG_CACHE_MAX_ENTRIES = 200;
@@ -66,7 +67,40 @@ function invalidateUserRoleCache(username = null) {
 
 function invalidateBannedIpCache(ip = null) {
   if (!ip) return bannedIpCache.clear();
-  bannedIpCache.delete(ip);
+  bannedIpCache.delete(normalizeIpAddress(ip) || ip);
+}
+
+function normalizeIpAddress(value) {
+  const raw = String(value || '').split(',')[0].trim();
+  if (!raw) return null;
+  try {
+    const address = ipaddr.parse(raw);
+    return address.kind() === 'ipv6' && address.isIPv4MappedAddress()
+      ? address.toIPv4Address().toString()
+      : address.toString();
+  } catch {
+    return null;
+  }
+}
+
+function requestClientIp(req) {
+  return normalizeIpAddress(req.ip) || normalizeIpAddress(req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function websocketClientIp(req) {
+  const forwarded = req.headers && req.headers['x-forwarded-for'];
+  return normalizeIpAddress(forwarded) || normalizeIpAddress(req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function equivalentIpValues(ip) {
+  const canonical = normalizeIpAddress(ip);
+  if (!canonical) return [];
+  const values = [canonical];
+  try {
+    const address = ipaddr.parse(canonical);
+    if (address.kind() === 'ipv4') values.push('::ffff:' + canonical);
+  } catch {}
+  return values;
 }
 
 function authAttemptThrottle(scope, limit, windowMs) {
@@ -165,7 +199,7 @@ app.use(async (req, res, next) => {
 app.use(cors({ origin: '*' }));
 async function blockBannedIPs(req, res, next) {
   const now = Date.now();
-  const clientIp = req.ip;
+  const clientIp = requestClientIp(req);
   const cached = bannedIpCache.get(clientIp);
   const cachedBanStatus =
     cached && cached.expiresAt > now ? cached.banned : null;
@@ -174,13 +208,14 @@ async function blockBannedIPs(req, res, next) {
   if (cachedBanStatus === false || now < bannedIpDbRetryAfter) return next();
 
   try {
-    const check = await db.query('SELECT 1 FROM banned_ips WHERE ip = $1;', [
-      clientIp,
-    ]);
+    const check = await db.query(
+      'SELECT 1 FROM banned_ips WHERE ip = ANY($1::text[]) LIMIT 1;',
+      [equivalentIpValues(clientIp)],
+    );
     const banned = check.rowCount > 0;
     bannedIpCache.set(clientIp, {
       banned,
-      expiresAt: now + BANNED_IP_CACHE_TTL,
+      expiresAt: now + (banned ? BANNED_IP_CACHE_TTL : BANNED_IP_NEGATIVE_CACHE_TTL),
     });
     bannedIpDbRetryAfter = 0;
     if (banned)
@@ -881,6 +916,82 @@ app.use((req, res, next) => {
       : standardJsonParser;
     parser(req, res, next);
   });
+});
+
+function normalizeLauncherSite(site, position) {
+  if (!site || typeof site !== 'object' || Array.isArray(site)) throw new Error('Each site must be an object.');
+  const id = String(site.id || '').trim().toLowerCase();
+  const name = String(site.name || '').trim();
+  const description = String(site.description || '').trim();
+  const rpcName = String(site.rpc_name || name).trim();
+  const rawUrl = String(site.url || '').trim();
+  if (!/^[a-z0-9][a-z0-9_-]{0,39}$/.test(id)) throw new Error('Use a short, unique site ID with letters, numbers, dashes, or underscores.');
+  if (!name || name.length > 48) throw new Error('Site names must be 1–48 characters.');
+  if (description.length > 180) throw new Error('Descriptions must be 180 characters or fewer.');
+  if (!rpcName || rpcName.length > 48) throw new Error('RPC names must be 1–48 characters.');
+  if (rawUrl.length > 2048) throw new Error('Website addresses must be 2048 characters or fewer.');
+  let url;
+  try { url = new URL(rawUrl); } catch { throw new Error('Enter a complete HTTP or HTTPS website address.'); }
+  if (!['http:', 'https:'].includes(url.protocol) || !url.hostname || url.username || url.password) {
+    throw new Error('Enter a public HTTP or HTTPS website address without embedded credentials.');
+  }
+  const isReKindle = id === 'rekindle' || url.hostname.toLowerCase() === 'rekindle.ink' || url.hostname.toLowerCase().endsWith('.rekindle.ink');
+  const requestedMode = String(site.open_mode || 'iframe');
+  if (!['iframe', 'direct'].includes(requestedMode)) throw new Error('Choose a valid opening method.');
+  return {
+    id,
+    name,
+    description,
+    url: url.href,
+    rpc_name: rpcName,
+    open_mode: isReKindle ? 'direct' : requestedMode,
+    position
+  };
+}
+
+app.get('/api/sites-launcher', async (req, res) => {
+  try {
+    await databaseReady;
+    const result = await db.query('SELECT id, name, description, url, rpc_name, open_mode, position FROM site_launcher_sites ORDER BY position ASC, name ASC;');
+    res.json({ sites: result.rows });
+  } catch (error) {
+    log('Sites launcher load failed:', error.message);
+    res.status(503).json({ error: 'The sites directory is temporarily unavailable.' });
+  }
+});
+
+app.put('/api/admin/sites-launcher', authenticateToken, async (req, res) => {
+  if (!hasAdminPrivileges(req.user)) return res.status(403).json({ error: 'Only admins can edit this launcher.' });
+  const rawSites = req.body && req.body.sites;
+  if (!Array.isArray(rawSites) || rawSites.length > 40) {
+    return res.status(400).json({ error: 'Send a list of up to 40 sites.' });
+  }
+  let sites;
+  try {
+    sites = rawSites.map(normalizeLauncherSite);
+    if (new Set(sites.map(site => site.id)).size !== sites.length) throw new Error('Each site ID must be unique.');
+  } catch (error) {
+    return res.status(400).json({ error: error.message });
+  }
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('DELETE FROM site_launcher_sites;');
+    for (const site of sites) {
+      await client.query(
+        'INSERT INTO site_launcher_sites (id, name, description, url, rpc_name, open_mode, position) VALUES ($1, $2, $3, $4, $5, $6, $7);',
+        [site.id, site.name, site.description, site.url, site.rpc_name, site.open_mode, site.position]
+      );
+    }
+    await client.query('COMMIT');
+    res.json({ sites });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    log('Sites launcher save failed:', error.message);
+    res.status(500).json({ error: 'Could not save the sites directory.' });
+  } finally {
+    client.release();
+  }
 });
 
 app.get('/portal-2d-editor.html', (req, res) => {
@@ -2292,6 +2403,7 @@ function broadcastSystemUpdate(payloadObj, filterFn = null) {
 function getRosterPayload() {
   const users = [];
   activeClients.forEach((c, username) => {
+    if (c.stealthPresence) return;
     users.push({
       username: username,
       mode: c.mode || 'public',
@@ -3237,8 +3349,7 @@ app.post('/api/register', limitRegistrations, async (req, res) => {
   if (!username || username.length < 3)
     return res.status(400).json({ error: 'Username invalid or too short' });
 
-  const ip =
-    req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+  const ip = requestClientIp(req);
   log(`Registration request: ${username} from ${ip}`);
   try {
     const hash = await bcrypt.hash(password, 10);
@@ -3265,8 +3376,7 @@ app.post('/api/register', limitRegistrations, async (req, res) => {
 app.post('/api/login', limitLogins, async (req, res) => {
   let { username, password } = req.body;
   username = sanitizeUsername(username);
-  const ip =
-    req.ip || req.headers['x-forwarded-for'] || req.socket.remoteAddress;
+  const ip = requestClientIp(req);
   log(`Login request: ${username} from ${ip}`);
   try {
     const result = await db.query('SELECT * FROM users WHERE username = $1;', [
@@ -4512,7 +4622,7 @@ app.post('/api/admin/ban-ip', authenticateToken, async (req, res) => {
         .json({ error: 'Forbidden: Requires administrator privileges.' });
     }
 
-    const { username } = req.body;
+    const username = sanitizeUsername(req.body && req.body.username);
     if (!username) {
       return res.status(400).json({ error: 'Missing target IP address.' });
     }
@@ -4522,18 +4632,20 @@ app.post('/api/admin/ban-ip', authenticateToken, async (req, res) => {
     const r = await db.query('SELECT last_ip FROM users WHERE username = $1;', [
       username,
     ]);
-    const ip = r.rows[0]?.last_ip;
-    if (!ip) {
+    const ip = normalizeIpAddress(r.rows[0]?.last_ip);
+    const ipValues = equivalentIpValues(ip);
+    if (!ip || !ipValues.length) {
       return res.status(400).json({ error: 'Missing target IP address.' });
     }
 
     const checkProtectedIp = await db.query(
-      `SELECT username, roles, is_admin, is_bot FROM users WHERE last_ip = $1;`,
-      [ip],
+      `SELECT username, roles, is_admin, is_bot FROM users WHERE last_ip = ANY($1::text[]);`,
+      [ipValues],
     );
 
     for (const row of checkProtectedIp.rows) {
-      const roles = JSON.parse(row.roles || '[]');
+      let roles = [];
+      try { roles = Array.isArray(row.roles) ? row.roles : JSON.parse(row.roles || '[]'); } catch {}
       if (
         row.is_bot ||
         row.is_admin ||
@@ -4545,27 +4657,40 @@ app.post('/api/admin/ban-ip', authenticateToken, async (req, res) => {
       }
     }
 
-    await db.query(
-      `INSERT INTO banned_ips (ip, banned_by, reason, timestamp) 
-       VALUES ($1, $2, $3, $4) ON CONFLICT (ip) DO NOTHING;`,
-      [ip, req.user.username, reason, Date.now()],
-    );
-
-    await db.query(
-      `INSERT INTO mod_logs (mod_username, action_type, target_username, reason, timestamp) 
-       VALUES ($1, $2, $3, $4, $5);`,
-      [req.user.username, 'ip ban', username, reason, Date.now()],
-    );
-
-    await db.query('UPDATE users SET is_banned = true WHERE last_ip = $1;', [
-      ip,
-    ]);
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `INSERT INTO banned_ips (ip, banned_by, reason, timestamp)
+         VALUES ($1, $2, $3, $4) ON CONFLICT (ip) DO UPDATE SET banned_by = EXCLUDED.banned_by, reason = EXCLUDED.reason, timestamp = EXCLUDED.timestamp;`,
+        [ip, req.user.username, reason, Date.now()],
+      );
+      await client.query(
+        `INSERT INTO mod_logs (mod_username, action_type, target_username, reason, timestamp)
+         VALUES ($1, $2, $3, $4, $5);`,
+        [req.user.username, 'ip ban', username, reason, Date.now()],
+      );
+      const affected = await client.query(
+        'UPDATE users SET is_banned = true WHERE last_ip = ANY($1::text[]) RETURNING username;',
+        [ipValues],
+      );
+      for (const row of affected.rows) invalidateUserRoleCache(row.username);
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+    invalidateBannedIpCache(ip);
+    for (const ipValue of ipValues) bannedIpCache.delete(ipValue);
+    bannedIpDbRetryAfter = 0;
 
     for (const [username, client] of activeClients.entries()) {
-      if (client.lastIp === ip) {
+      if (normalizeIpAddress(client.lastIp) === ip) {
         client.ws.send(
           JSON.stringify({
-            type: 'terminate',
+            type: 'terminated',
             reason: 'Your IP address has been banned.',
           }),
         );
@@ -6810,13 +6935,18 @@ wss.on('connection', (ws, req) => {
           ws.sessionToken = data.token;
           ws.sessionUser = authUser;
           userRoles = await getUserRoles(authUser);
+          const connectionIp = websocketClientIp(req);
+          const bannedIp = await db.query(
+            'SELECT 1 FROM banned_ips WHERE ip = ANY($1::text[]) LIMIT 1;',
+            [equivalentIpValues(connectionIp)],
+          );
           log(
             `WS Auth Session Established: ${authUser} (Admin: ${userRoles.is_admin}, Mod: ${userRoles.is_moderator})`,
           );
-          if (userRoles.is_banned) {
-            log(`WS Termination Triggered: Banned or Timed out user session`);
+          if (userRoles.is_banned || bannedIp.rowCount > 0) {
+            log(`WS Termination Triggered: Banned account or IP`);
             ws.send(
-              JSON.stringify({ type: 'terminated', reason: 'You are banned' }),
+              JSON.stringify({ type: 'terminated', reason: bannedIp.rowCount ? 'This IP address is banned.' : 'You are banned' }),
             );
             ws.close();
             return;
@@ -6838,8 +6968,9 @@ wss.on('connection', (ws, req) => {
               ws,
               mode: 'public',
               target: '',
+              stealthPresence: false,
               userRoles: userRoles,
-              lastIp: req.socket.remoteAddress,
+              lastIp: connectionIp,
               // Presence karma is measured by the server's own clock while the
               // socket stays open; a client cannot claim time it did not spend.
               lastPresenceKarmaAt: Date.now(),
@@ -6866,6 +6997,18 @@ wss.on('connection', (ws, req) => {
         return;
       }
       if (!authUser) return;
+      if (data.type === 'mod_stealth_presence') {
+        if (!hasAdminPrivileges(userRoles)) {
+          ws.send(JSON.stringify({ type: 'error_alert', message: 'Only admins can use stealth presence.' }));
+          return;
+        }
+        const client = activeClients.get(authUser);
+        if (!client || client.ws !== ws) return;
+        client.stealthPresence = data.enabled === true;
+        ws.send(JSON.stringify({ type: 'stealth_presence', enabled: client.stealthPresence }));
+        broadcastSystemUpdate(getRosterPayload());
+        return;
+      }
       if (data.type === 'oasis_action') {
         if (!oasisActionSocket) return;
         const requestId = typeof data.request_id === 'string' ? data.request_id.slice(0, 80) : '';

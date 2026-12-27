@@ -1,0 +1,359 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org">
+<html lang="en">
+<head>
+  <script src="/shared/neko-loader.js"></script>
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Sites I Find Kinda Cool</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+  <link rel="stylesheet" href="/css/bbs.css" />
+  <script src="/shared/common.js"></script>
+  <style type="text/css">
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; }
+    body { align-items: stretch; justify-content: stretch; }
+    .window { width: 94vw; height: 94vh; min-width: 0; min-height: 0; }
+    .title-bar { flex-shrink: 0; }
+    .title-bar .title-text { position: absolute; left: 50%; transform: translateX(-50%); max-width: calc(100% - 160px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #site-screen .title-bar .title-text { max-width: calc(100% - 220px); }
+    #back-btn { color: var(--text-color); text-decoration: none; }
+    #menu-screen, #site-screen { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+    #menu-screen { overflow-y: auto; padding: 10px; }
+    .intro { margin: 0 0 10px; line-height: 1.4; }
+    .directory-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .directory-heading h1 { margin: 0; font-size: 18px; }
+    .site-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; }
+    .site-card { min-width: 0; border: var(--border); padding: 9px; background: var(--bg-color); }
+    .site-card.selected { box-shadow: var(--shadow); }
+    .site-name { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+    .site-description, .site-address { display: block; margin-top: 5px; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+    .site-address { opacity: .7; }
+    .site-actions { display: flex; flex-wrap: wrap; margin-top: 8px; }
+    .site-actions > * { margin: 0 5px 5px 0; }
+    .site-actions .paper-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 5px 8px; color: var(--text-color); text-decoration: none; }
+    #manage-sites { margin-top: 10px; }
+    .status { margin: 8px 0 0; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+    #site-screen { display: none; }
+    #site-screen .title-bar { justify-content: center; }
+    #site-back { position: absolute; left: 10px; z-index: 2; }
+    #site-direct-link { position: absolute; right: 10px; z-index: 2; font-size: 10px; padding: 3px 6px; }
+    #site-frame { display: block; flex: 1 1 auto; width: 100%; height: 100%; min-width: 0; min-height: 0; border: 0; background: var(--bg-color); }
+    .admin-panel { margin-top: 12px; border-top: var(--border); padding-top: 10px; }
+    .admin-panel[hidden] { display: none; }
+    .admin-panel h2 { margin: 0 0 6px; font-size: 16px; }
+    .admin-note { margin: 0 0 8px; font-size: 12px; line-height: 1.4; }
+    .admin-site { border: 1px solid #777; padding: 8px; margin: 8px 0; }
+    .form-grid { display: flex; flex-wrap: wrap; margin: -3px; }
+    .form-grid label { display: block; flex: 1 1 210px; min-width: 0; margin: 3px; font-size: 12px; font-weight: bold; }
+    .form-grid input, .form-grid select { display: block; width: 100%; min-width: 0; min-height: 34px; margin-top: 3px; padding: 5px; border: var(--border); background: var(--bg-color); color: var(--text-color); }
+    .admin-actions { display: flex; flex-wrap: wrap; }
+    .admin-actions button { margin: 0 5px 5px 0; }
+    @media (max-width: 700px) {
+      .window { width: 100vw; height: 100vh; }
+      .title-bar { justify-content: center; padding: 0 4px; }
+      .title-bar .title-text { max-width: calc(100% - 140px); padding: 0 6px; }
+      #site-screen .title-bar .title-text { max-width: calc(100% - 150px); }
+      #back-btn { left: 5px; max-width: 30%; padding: 3px 5px; font-size: 10px; }
+      #site-direct-link { right: 5px; max-width: 30%; white-space: nowrap; }
+      .site-grid { display: block; }
+      .site-card { margin-bottom: 7px; }
+      .directory-heading h1 { font-size: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="window">
+    <header class="title-bar">
+      <div class="title-stripes" aria-hidden="true"></div>
+      <a id="back-btn" class="paper-btn" href="/index/index.html">◀ HOME</a>
+      <div class="title-text">SITES I FIND KINDA COOL</div>
+    </header>
+    <main id="menu-screen">
+      <p class="intro">A shared launcher for interesting sites. Choose one to open it here or directly.</p>
+      <section aria-labelledby="directory-heading">
+        <div class="directory-heading">
+          <h1 id="directory-heading">SITE DIRECTORY</h1>
+          <button id="refresh-sites" class="paper-btn" type="button">REFRESH</button>
+        </div>
+        <div id="directory" class="site-grid">Loading sites…</div>
+        <div id="directory-status" class="status" role="status" aria-live="polite"></div>
+        <button id="manage-sites" class="paper-btn" type="button" hidden>MANAGE SITES</button>
+      </section>
+      <section id="admin-panel" class="admin-panel" hidden aria-labelledby="admin-title">
+        <h2 id="admin-title">ADMIN SITE DIRECTORY</h2>
+        <p class="admin-note">Changes are shared with everyone. ReKindle always opens directly because it cannot be embedded.</p>
+        <div id="admin-sites"></div>
+        <div class="admin-actions">
+          <button id="add-site" class="paper-btn" type="button">ADD SITE</button>
+          <button id="save-sites" class="paper-btn" type="button">SAVE DIRECTORY</button>
+          <button id="cancel-manage" class="paper-btn" type="button">CLOSE</button>
+        </div>
+        <div id="admin-status" class="status" role="status" aria-live="polite"></div>
+      </section>
+    </main>
+    <main id="site-screen">
+      <header class="title-bar">
+        <div class="title-stripes" aria-hidden="true"></div>
+        <button id="site-back" class="paper-btn" type="button">◀ SITES</button>
+        <div id="site-title" class="title-text">SITE</div>
+        <a id="site-direct-link" class="paper-btn" href="#" target="_blank" rel="noopener noreferrer">OPEN DIRECTLY</a>
+      </header>
+      <iframe id="site-frame" title="Selected site"></iframe>
+    </main>
+  </div>
+  <script type="text/javascript">
+    (function () {
+      'use strict';
+      function stored(key) {
+        try { var value = localStorage.getItem(key); if (value) return value; } catch (ignore) {}
+        var parts = document.cookie.split(';');
+        for (var i = 0; i < parts.length; i++) {
+          var pair = parts[i].trim().split('=');
+          if (pair[0] === key) {
+            try { return decodeURIComponent(pair.slice(1).join('=')); } catch (ignoreDecode) { return pair.slice(1).join('='); }
+          }
+        }
+        return '';
+      }
+      var token = stored('token');
+      var username = stored('username');
+      var apiBase = typeof BACKEND_URL !== 'undefined' ? BACKEND_URL : '';
+      var sites = [];
+      var isAdmin = false;
+      var stopSitePresence = null;
+      var directory = document.getElementById('directory');
+      var menuScreen = document.getElementById('menu-screen');
+      var siteScreen = document.getElementById('site-screen');
+      var frame = document.getElementById('site-frame');
+
+      function safeUrl(value) {
+        try {
+          var url = new URL(String(value || ''));
+          if ((url.protocol !== 'http:' && url.protocol !== 'https:') || !url.hostname || url.username || url.password) return '';
+          return url.href;
+        } catch (ignore) { return ''; }
+      }
+      function isRekindle(site) {
+        if (String(site.id || '').toLowerCase() === 'rekindle') return true;
+        try { return /(^|\.)rekindle\.ink$/i.test(new URL(site.url).hostname); } catch (ignore) { return false; }
+      }
+      function request(method, path, body, callback) {
+        var xhr = new XMLHttpRequest();
+        var completed = false;
+        function finish(status, payload) {
+          if (completed) return;
+          completed = true;
+          callback(status, payload);
+        }
+        xhr.open(method, apiBase + path, true);
+        xhr.setRequestHeader('Accept', 'application/json');
+        if (body !== null) xhr.setRequestHeader('Content-Type', 'application/json');
+        if (token) xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+        xhr.onreadystatechange = function () {
+          if (xhr.readyState !== 4) return;
+          var payload = {};
+          try { payload = JSON.parse(xhr.responseText || '{}'); } catch (ignore) {}
+          finish(xhr.status, payload);
+        };
+        xhr.onerror = function () { finish(0, { error: 'Could not reach the Un-Reader server. Check the connection and try refresh.' }); };
+        xhr.send(body === null ? null : JSON.stringify(body));
+      }
+      function button(label, handler) {
+        var result = document.createElement('button');
+        result.type = 'button';
+        result.className = 'paper-btn';
+        result.textContent = label;
+        result.onclick = handler;
+        return result;
+      }
+      function directOpen(site) {
+        window.open(site.url, '_blank');
+      }
+      function openEmbedded(site) {
+        document.getElementById('site-title').textContent = site.name;
+        document.getElementById('site-direct-link').href = site.url;
+        if (stopSitePresence) stopSitePresence();
+        stopSitePresence = typeof startRichPresence === 'function'
+          ? startRichPresence('site', site.rpc_name || site.name)
+          : null;
+        menuScreen.style.display = 'none';
+        siteScreen.style.display = 'flex';
+        frame.src = site.url;
+      }
+      function openSite(site) {
+        if (isRekindle(site) || site.open_mode === 'direct') directOpen(site);
+        else openEmbedded(site);
+      }
+      function renderDirectory() {
+        directory.innerHTML = '';
+        if (!sites.length) {
+          directory.textContent = 'No sites have been added yet.';
+          return;
+        }
+        sites.forEach(function (site) {
+          var card = document.createElement('article');
+          card.className = 'site-card';
+          var name = document.createElement('h2');
+          name.className = 'site-name';
+          name.textContent = site.name;
+          var description = document.createElement('span');
+          description.className = 'site-description';
+          description.textContent = site.description || 'No description.';
+          var address = document.createElement('span');
+          address.className = 'site-address';
+          address.textContent = site.url;
+          var presence = document.createElement('span');
+          presence.className = 'site-address';
+          presence.textContent = 'UN-READER PRESENCE: ' + (site.rpc_name || site.name);
+          var actions = document.createElement('div');
+          actions.className = 'site-actions';
+          actions.appendChild(button(isRekindle(site) || site.open_mode === 'direct' ? 'OPEN SITE' : 'OPEN HERE', function () { openSite(site); }));
+          var direct = document.createElement('a');
+          direct.className = 'paper-btn';
+          direct.href = site.url;
+          direct.target = '_blank';
+          direct.rel = 'noopener noreferrer';
+          direct.textContent = 'OPEN DIRECTLY';
+          actions.appendChild(direct);
+          card.appendChild(name);
+          card.appendChild(description);
+          card.appendChild(address);
+          card.appendChild(presence);
+          card.appendChild(actions);
+          directory.appendChild(card);
+        });
+      }
+      function loadSites() {
+        var status = document.getElementById('directory-status');
+        status.textContent = 'Loading shared directory…';
+        request('GET', '/api/sites-launcher', null, function (code, payload) {
+          if (code !== 200 || !Array.isArray(payload.sites)) {
+            directory.textContent = 'The shared directory could not be loaded.';
+            status.textContent = (payload.error || 'Server returned HTTP ' + code + '.') + ' If this is a new deploy, confirm the latest server and database schema are deployed.';
+            return;
+          }
+          sites = payload.sites.map(function (site) {
+            return { id: String(site.id || ''), name: String(site.name || ''), description: String(site.description || ''), url: safeUrl(site.url), rpc_name: String(site.rpc_name || site.name || ''), open_mode: isRekindle(site) ? 'direct' : site.open_mode };
+          }).filter(function (site) { return site.id && site.name && site.url; });
+          status.textContent = '';
+          renderDirectory();
+          var query = window.location.search.match(/[?&]rpc=([^&]*)/);
+          if (query) {
+            var rpcName = '';
+            try { rpcName = decodeURIComponent(query[1].replace(/\+/g, ' ')); } catch (ignore) {}
+            for (var i = 0; i < sites.length; i++) {
+              if (sites[i].rpc_name === rpcName && sites[i].open_mode === 'iframe' && !isRekindle(sites[i])) {
+                openEmbedded(sites[i]);
+                break;
+              }
+            }
+          }
+        });
+      }
+      function checkAdmin() {
+        if (!token || !username) return;
+        request('GET', '/api/profile/' + encodeURIComponent(username), null, function (code, profile) {
+          if (code === 200 && profile.is_admin) {
+            isAdmin = true;
+            document.getElementById('manage-sites').hidden = false;
+          }
+        });
+      }
+      function readAdminRows() {
+        var rows = document.getElementById('admin-sites').getElementsByClassName('admin-site');
+        var result = [];
+        for (var i = 0; i < rows.length; i++) {
+          var inputs = rows[i].getElementsByTagName('input');
+          var select = rows[i].getElementsByTagName('select')[0];
+          var item = { id: inputs[0].value.trim().toLowerCase(), name: inputs[1].value.trim(), url: inputs[2].value.trim(), description: inputs[3].value.trim(), rpc_name: inputs[4].value.trim(), open_mode: select.value };
+          if (isRekindle(item)) item.open_mode = 'direct';
+          result.push(item);
+        }
+        return result;
+      }
+      function syncMode(row) {
+        var inputs = row.getElementsByTagName('input');
+        var select = row.getElementsByTagName('select')[0];
+        var item = { id: inputs[0].value, url: inputs[2].value };
+        select.disabled = isRekindle(item);
+        if (select.disabled) select.value = 'direct';
+      }
+      function renderAdminEditor() {
+        var list = document.getElementById('admin-sites');
+        list.innerHTML = '';
+        sites.forEach(function (site) {
+          var row = document.createElement('div');
+          row.className = 'admin-site';
+          var fields = document.createElement('div');
+          fields.className = 'form-grid';
+          [['Site ID', site.id, 40], ['Name', site.name, 48], ['Website URL', site.url, 2048], ['Description', site.description, 180], ['Custom RPC name', site.rpc_name || site.name, 48]].forEach(function (spec) {
+            var label = document.createElement('label');
+            label.appendChild(document.createTextNode(spec[0]));
+            var input = document.createElement('input');
+            input.type = 'text';
+            input.value = spec[1];
+            input.maxLength = spec[2];
+            label.appendChild(input);
+            fields.appendChild(label);
+          });
+          var modeLabel = document.createElement('label');
+          modeLabel.appendChild(document.createTextNode('Open method'));
+          var mode = document.createElement('select');
+          [['iframe', 'Inside launcher'], ['direct', 'Direct page']].forEach(function (option) {
+            var choice = document.createElement('option');
+            choice.value = option[0];
+            choice.textContent = option[1];
+            mode.appendChild(choice);
+          });
+          mode.value = isRekindle(site) ? 'direct' : site.open_mode;
+          modeLabel.appendChild(mode);
+          fields.appendChild(modeLabel);
+          row.appendChild(fields);
+          row.appendChild(button('REMOVE SITE', function () { row.parentNode.removeChild(row); }));
+          list.appendChild(row);
+          row.getElementsByTagName('input')[0].oninput = function () { syncMode(row); };
+          row.getElementsByTagName('input')[2].oninput = function () { syncMode(row); };
+          syncMode(row);
+        });
+      }
+      document.getElementById('refresh-sites').onclick = loadSites;
+      document.getElementById('manage-sites').onclick = function () {
+        if (!isAdmin) return;
+        renderAdminEditor();
+        document.getElementById('admin-panel').hidden = false;
+      };
+      document.getElementById('add-site').onclick = function () {
+        if (!isAdmin || document.getElementById('admin-sites').getElementsByClassName('admin-site').length >= 40) return;
+        sites = readAdminRows();
+        sites.push({ id: 'site-' + new Date().getTime().toString(36), name: '', description: '', url: 'https://', rpc_name: '', open_mode: 'iframe' });
+        renderAdminEditor();
+      };
+      document.getElementById('save-sites').onclick = function () {
+        if (!isAdmin) return;
+        var status = document.getElementById('admin-status');
+        status.textContent = 'Saving…';
+        request('PUT', '/api/admin/sites-launcher', { sites: readAdminRows() }, function (code, payload) {
+          if (code !== 200 || !Array.isArray(payload.sites)) {
+            status.textContent = payload.error || 'Could not save the directory (HTTP ' + code + ').';
+            return;
+          }
+          sites = payload.sites.map(function (site) { return { id: site.id, name: site.name, description: site.description, url: site.url, rpc_name: site.rpc_name, open_mode: site.open_mode }; });
+          renderDirectory();
+          renderAdminEditor();
+          status.textContent = 'Directory saved for everyone.';
+        });
+      };
+      document.getElementById('cancel-manage').onclick = function () { document.getElementById('admin-panel').hidden = true; };
+      document.getElementById('site-back').onclick = function () {
+        frame.src = 'about:blank';
+        if (stopSitePresence) stopSitePresence();
+        stopSitePresence = null;
+        siteScreen.style.display = 'none';
+        menuScreen.style.display = 'flex';
+      };
+      loadSites();
+      checkAdmin();
+    }());
+  </script>
+</body>
+</html>

@@ -402,6 +402,10 @@
         <div style="padding: 12px; font-size: 13px; font-weight: bold;">
           Role: <span id="mod-role-text" style="color: var(--text-color)">MODERATOR</span>
         </div>
+        <div id="admin-stealth-control" style="display:none; padding: 8px;">
+          <button id="admin-stealth-toggle" class="retro-btn" type="button" style="width:100%;">ENABLE STEALTH PRESENCE</button>
+          <div style="font-size:11px; line-height:1.4; margin-top:5px;">Hides your account from the active-user list. Moderation actions remain in the private audit history.</div>
+        </div>
       </div>
       
       <div id="console-cell">
@@ -483,6 +487,7 @@
       var token = localStorage.getItem('token');
       var myUsername = localStorage.getItem('username');
       var socket = null;
+      var stealthPresenceEnabled = false;
       var userRoles = { role: { role:'', prefix: '', style: '', class: '' }, is_banned: false, timeout_until: 0, last_ip: null };
 
       function isAdminUser(roles) {
@@ -511,6 +516,14 @@
         };
         socket.onmessage = async function (event) {
           var data = JSON.parse(event.data);
+          if (data.type === 'auth_success') {
+            stealthPresenceEnabled = false;
+            if (isAdminUser(data.userRoles)) {
+              document.getElementById('admin-stealth-control').style.display = 'block';
+              document.getElementById('admin-stealth-toggle').textContent = 'ENABLE STEALTH PRESENCE';
+            }
+            return;
+          }
           if (data.type === 'terminated') {
               if (showTimeoutCountdown(data.timeout_until, data.reason)) return
               await unAlert(data.reason || "Session expired.")
@@ -542,14 +555,27 @@
                 loadAdminRemovalProposals();
                 document.getElementById('xp-unlock-panel').style.display = 'block';
                 if (isAdminUser(userRoles)) document.getElementById('xp-adjust-panel').style.display = 'block';
+                if (isAdminUser(userRoles)) document.getElementById('admin-stealth-control').style.display = 'block';
                 loadXpUnlockRequests();
               }
             }
             return;
           }
+          if (data.type === 'stealth_presence') {
+            stealthPresenceEnabled = data.enabled === true;
+            document.getElementById('admin-stealth-toggle').textContent = stealthPresenceEnabled
+              ? 'DISABLE STEALTH PRESENCE'
+              : 'ENABLE STEALTH PRESENCE';
+            return;
+          }
         };
         openModLogs();
       }
+
+      document.getElementById('admin-stealth-toggle').onclick = function () {
+        if (!isAdminUser(userRoles) || !socket || socket.readyState !== WebSocket.OPEN) return;
+        socket.send(JSON.stringify({ type: 'mod_stealth_presence', enabled: !stealthPresenceEnabled }));
+      };
 
       function openModLogs() {
         log('Syncing audit log stream.');
