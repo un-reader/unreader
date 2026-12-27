@@ -21,9 +21,12 @@
 <body>
   <main>
     <header><a class="button" href="/">&lt; HOME</a><h1>KOBO PROBE REPORTS</h1></header>
-    <p>Latest 100 user-submitted browser reports and 200 runtime events. Reports are retained for up to 180 days. Raw IP addresses and account names are not stored with these reports.</p>
+    <p>Showing the latest 100 browser reports and 200 runtime events. The server keeps at most 1,000 reports and 5,000 runtime events, for up to 180 days. Raw IP addresses and account names are not stored with these reports. Export includes all retained entries.</p>
     <a id="refresh" class="button" href="?refresh=1">REFRESH</a>
+    <a id="export" class="button" href="#export">EXPORT ALL AS JSON</a>
     <p id="status" role="status" aria-live="polite"></p>
+    <p id="export-fallback-label" style="display:none">Automatic download is unavailable. Select and copy this JSON into a file:</p>
+    <textarea id="export-fallback" rows="12" cols="80" readonly="readonly" style="display:none"></textarea>
     <h2>Probe reports</h2>
     <section id="reports"></section>
     <h2>Runtime warnings and errors</h2>
@@ -115,11 +118,66 @@
       xhr.onerror = function () { status.textContent = 'Could not reach the server.'; };
       xhr.send(null);
     }
+    function exportAll() {
+      var token = getToken();
+      if (!token) {
+        status.textContent = 'Sign in as an admin in this browser first.';
+        return;
+      }
+      status.textContent = 'Preparing the full diagnostics export…';
+      var xhr = new XMLHttpRequest();
+      xhr.open('GET', '/api/admin/kobo-probe-reports?export=1', true);
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status !== 200) {
+          status.textContent = 'Could not export reports (HTTP ' + xhr.status + ').';
+          return;
+        }
+        var data = xhr.responseText || '{"reports":[],"events":[]}';
+        var link = document.createElement('a');
+        var urlApi = window.URL || window.webkitURL;
+        try {
+          if (window.Blob && urlApi && urlApi.createObjectURL && 'download' in link) {
+            var file = new Blob([data], { type: 'application/json' });
+            var objectUrl = urlApi.createObjectURL(file);
+            link.href = objectUrl;
+            link.download = 'unreader-kobo-diagnostics.json';
+            document.body.appendChild(link);
+            if (link.click) link.click();
+            else throw new Error('Download activation unavailable');
+            document.body.removeChild(link);
+            window.setTimeout(function () { urlApi.revokeObjectURL(objectUrl); }, 1000);
+            status.textContent = 'Diagnostics export downloaded.';
+          } else {
+            throw new Error('Download API unavailable');
+          }
+        } catch (error) {
+          document.getElementById('export-fallback-label').style.display = 'block';
+          var fallback = document.getElementById('export-fallback');
+          fallback.style.display = 'block';
+          fallback.value = data;
+          fallback.focus();
+          fallback.select();
+          status.textContent = 'Select and copy the JSON below to save the export.';
+        }
+      };
+      xhr.onerror = function () { status.textContent = 'Could not reach the server.'; };
+      xhr.send(null);
+    }
     document.getElementById('refresh').onclick = function (event) {
       event = event || window.event;
       if (event && event.preventDefault) event.preventDefault();
       if (event) event.returnValue = false;
       load();
+      return false;
+    };
+    document.getElementById('export').onclick = function (event) {
+      event = event || window.event;
+      if (event && event.preventDefault) event.preventDefault();
+      if (event) event.returnValue = false;
+      exportAll();
       return false;
     };
     load();

@@ -131,12 +131,24 @@ const limitLogins = authAttemptThrottle('login', 12, 15 * 60 * 1000);
 const limitKoboProbeReports = authAttemptThrottle('kobo-probe-report', 30, 60 * 60 * 1000);
 const limitKoboCompatEvents = authAttemptThrottle('kobo-compat-event', 12, 60 * 60 * 1000);
 
+async function pruneKoboDiagnostics(now = Date.now()) {
+  await db.query('DELETE FROM kobo_probe_reports WHERE created_at < $1;', [now - 180 * 24 * 60 * 60 * 1000]);
+  await db.query('DELETE FROM kobo_compat_events WHERE created_at < $1;', [now - 180 * 24 * 60 * 60 * 1000]);
+  await db.query(
+    `DELETE FROM kobo_probe_reports
+     WHERE id NOT IN (SELECT id FROM kobo_probe_reports ORDER BY id DESC LIMIT 1000);`,
+  );
+  await db.query(
+    `DELETE FROM kobo_compat_events
+     WHERE id NOT IN (SELECT id FROM kobo_compat_events ORDER BY id DESC LIMIT 5000);`,
+  );
+}
+
 async function initDatabase() {
   try {
     log('Verifying structural integrity...');
     await db.initialize();
-    await db.query('DELETE FROM kobo_probe_reports WHERE created_at < $1;', [Date.now() - 180 * 24 * 60 * 60 * 1000]);
-    await db.query('DELETE FROM kobo_compat_events WHERE created_at < $1;', [Date.now() - 180 * 24 * 60 * 60 * 1000]);
+    await pruneKoboDiagnostics();
     log('Structural migration successful.');
     return true;
   } catch (err) {
@@ -981,8 +993,7 @@ app.post('/api/diagnostics/kobo', limitKoboProbeReports, async (req, res) => {
       : '/app';
     const createdAt = Date.now();
 
-    // Keep reports for compatibility research, but do not persist source IPs.
-    await db.query('DELETE FROM kobo_probe_reports WHERE created_at < $1;', [createdAt - 180 * 24 * 60 * 60 * 1000]);
+    // Keep at most 1,000 recent reports and retain them for no more than 180 days.
     const saved = await db.query(
       `INSERT INTO kobo_probe_reports
          (user_agent, firmware_major, firmware, model_code, page_path, viewport, capabilities, created_at)
@@ -990,6 +1001,7 @@ app.post('/api/diagnostics/kobo', limitKoboProbeReports, async (req, res) => {
        RETURNING id, created_at;`,
       [userAgent || 'Unavailable', firmwareMajor, firmware, modelCode, pagePath, JSON.stringify(viewport), JSON.stringify(capabilities), createdAt],
     );
+    await pruneKoboDiagnostics(createdAt);
     res.status(201).json({ ok: true, reportId: saved.rows[0].id, createdAt: saved.rows[0].created_at });
   } catch (error) {
     log('Kobo probe report save failed:', error.code || error.message);
@@ -1011,8 +1023,6 @@ app.post('/api/diagnostics/kobo/events', limitKoboCompatEvents, async (req, res)
     const firmwareMajor = Number.isFinite(parsedMajor) ? parsedMajor : null;
     const modelCode = firmwareMatch ? firmwareMatch[1].slice(0, 12) : '';
     const createdAt = Date.now();
-    await db.query('DELETE FROM kobo_compat_events WHERE created_at < $1;', [createdAt - 180 * 24 * 60 * 60 * 1000]);
-
     let saved = 0;
     for (const event of events) {
       if (!event || (event.level !== 'error' && event.level !== 'warning')) continue;
@@ -1037,6 +1047,7 @@ app.post('/api/diagnostics/kobo/events', limitKoboCompatEvents, async (req, res)
       saved += 1;
     }
     if (!saved) return res.status(400).json({ error: 'No valid Kobo compatibility events were included.' });
+    await pruneKoboDiagnostics(createdAt);
     res.status(201).json({ ok: true, received: saved });
   } catch (error) {
     log('Kobo compatibility event save failed:', error.code || error.message);
@@ -1047,14 +1058,15 @@ app.post('/api/diagnostics/kobo/events', limitKoboCompatEvents, async (req, res)
 app.get('/api/admin/kobo-probe-reports', authenticateToken, async (req, res) => {
   if (!hasAdminPrivileges(req.user)) return res.status(403).json({ error: 'Admins only.' });
   try {
+    const exporting = req.query.export === '1';
     const result = await db.query(
       `SELECT id, user_agent, firmware_major, firmware, model_code, page_path,
               viewport, capabilities, created_at
        FROM kobo_probe_reports
        WHERE created_at >= $1
        ORDER BY id DESC
-       LIMIT 100;`,
-      [Date.now() - 180 * 24 * 60 * 60 * 1000],
+       LIMIT $2;`,
+      [Date.now() - 180 * 24 * 60 * 60 * 1000, exporting ? 1000 : 100],
     );
     const events = await db.query(
       `SELECT id, user_agent, firmware_major, firmware, model_code,
@@ -1062,9 +1074,11 @@ app.get('/api/admin/kobo-probe-reports', authenticateToken, async (req, res) => 
        FROM kobo_compat_events
        WHERE created_at >= $1
        ORDER BY id DESC
-       LIMIT 200;`,
-      [Date.now() - 180 * 24 * 60 * 60 * 1000],
+       LIMIT $2;`,
+      [Date.now() - 180 * 24 * 60 * 60 * 1000, exporting ? 5000 : 200],
     );
+    res.set('Cache-Control', 'no-store');
+    if (exporting) res.set('Content-Disposition', 'attachment; filename="unreader-kobo-diagnostics.json"');
     res.json({ reports: result.rows, events: events.rows });
   } catch (error) {
     log('Kobo probe report read failed:', error.code || error.message);
