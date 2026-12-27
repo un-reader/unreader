@@ -114,12 +114,12 @@
       localStorage.removeItem(key);
       return ok;
     }, false);
-    caps.XMLHttpRequest = typeof window.XMLHttpRequest === 'function';
+    caps.XMLHttpRequest = !!window.XMLHttpRequest;
     caps.sessionStorage = koboSafe(function () { return !!window.sessionStorage; }, false);
     caps.indexedDB = !!(window.indexedDB || window.webkitIndexedDB);
     caps.fetch = typeof window.fetch === 'function';
     caps.Promise = typeof window.Promise === 'function';
-    caps.WebSocket = typeof window.WebSocket === 'function';
+    caps.WebSocket = !!window.WebSocket;
     caps.webWorkers = typeof window.Worker === 'function';
     caps.fileReader = typeof window.FileReader === 'function';
     caps.geolocation = !!(navigator.geolocation);

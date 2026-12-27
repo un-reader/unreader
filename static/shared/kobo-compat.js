@@ -85,7 +85,8 @@
           return okay;
         } catch (ignore) { return false; }
       }()),
-      XMLHttpRequest: typeof window.XMLHttpRequest === 'function',
+      // Old WebKit may expose browser constructors as objects rather than functions.
+      XMLHttpRequest: !!window.XMLHttpRequest,
       Promise: typeof window.Promise === 'function',
       fetch: typeof window.fetch === 'function',
       Intl: typeof window.Intl === 'object',
@@ -121,7 +122,7 @@
       boundingClientRect: !!(rootElement && rootElement.getBoundingClientRect),
       touchEvents: 'ontouchstart' in window,
       pointerEvents: !!window.PointerEvent,
-      WebSocket: typeof window.WebSocket === 'function',
+      WebSocket: !!window.WebSocket,
       canvas2d: false,
       webp: 'not checked in this quick app probe',
       requestAnimationFrame: typeof window.requestAnimationFrame === 'function',
