@@ -188,7 +188,6 @@
       return false;
     }
   }
-  kobo.probeCurrentApp = probeCurrentApp;
   function flushDiagnostics() {
     diagnosticTimer = null;
     if (!isKobo || getConsent() !== 'yes' || !diagnosticQueue.length || diagnosticCount >= 10) {
@@ -349,6 +348,7 @@
       }
     }
   };
+  kobo.probeCurrentApp = probeCurrentApp;
   window.KoboCompat = kobo;
 
   /* XMLHttpRequest-backed fetch for older engines that have Promises but no fetch. */
