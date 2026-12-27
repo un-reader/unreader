@@ -13,6 +13,8 @@
     a.button { display: inline-block; min-width: 48px; min-height: 48px; margin: 4px 4px 4px 0; padding: 10px; border: 2px solid #000; background: #fff; color: #000; font: bold 14px Arial, Verdana, sans-serif; text-align: center; text-decoration: none; }
     a.button[aria-disabled="true"] { color: #666; border-color: #666; }
     .app-links { padding: 8px; border: 2px solid #000; }
+    .app-links h2 { margin: 12px 0 4px; font-size: 16px; }
+    .app-directory { margin: 4px 0; line-height: 1.7; }
     label { display: block; margin: 12px 0; line-height: 1.4; }
     input[type="checkbox"] { width: 22px; height: 22px; vertical-align: middle; }
     pre { min-height: 120px; padding: 10px; border: 2px solid #000; white-space: pre-wrap; overflow-wrap: break-word; word-wrap: break-word; font: 13px "Courier New", monospace; }
@@ -29,18 +31,20 @@
     <a id="run" class="button" href="?run=1">RUN PROBE</a>
     <section class="app-links">
       <strong>OPEN AN APP TO CHECK IT</strong>
-      <p>With per-app diagnostics enabled, opening one of these pages records that app's layout and browser checks once every 30 days.</p>
-      <a class="button" href="/chat/chat.html">CHAT</a>
-      <a class="button" href="/oasis/oasis.html">OASIS</a>
-      <a class="button" href="/fandom/fandom.html">FANDOM</a>
-      <a class="button" href="/rekindle/rekindle.html">REKINDLE</a>
-      <a class="button" href="/readium/readium.html">READIUM</a>
-      <a class="button" href="/irc/irc.html">IRC</a>
-      <a class="button" href="/mail/mail.html">MAIL</a>
-      <a class="button" href="/neko/pet-creator.html">NEKO PET CREATOR</a>
-      <a class="button" href="/portal/portal-2d.html">PORTAL 2D</a>
-      <a class="button" href="/doodle/doodle.html">DOODLE</a>
-      <a class="button" href="/unchess/unchess.html">UN-CHESS</a>
+      <p>These links mirror the main menu. Opening an Un-Reader app records its layout and browser checks once every 30 days when diagnostics are enabled.</p>
+      <h2>FEATURED</h2>
+      <p class="app-directory"><a href="/chat/chat.html">CHAT</a> · <a href="/topics/topics.html">TOPICS</a> · <a href="/roles/neighbourhood.html">NEIGHBOURHOOD</a> · <a href="/chat/discord.html">UN-CORD</a> · <a href="https://undroid-server.onrender.com/" target="_blank" rel="noopener noreferrer">UN-CLOUD</a> · <a href="/github/github.htm">GITHUB</a></p>
+      <h2>COMMUNICATION</h2>
+      <p class="app-directory"><a href="/chat/chat.html">CHAT</a> · <a href="/topics/topics.html">TOPICS</a> · <a href="/roles/neighbourhood.html">NEIGHBOURHOOD</a> · <a href="/chat/discord.html">UN-CORD</a> · <a href="/irc/irc.html">IRC</a> · <a href="/mail/mail.html">MAIL</a></p>
+      <h2>PLATFORM</h2>
+      <p class="app-directory"><a href="/search/search.html" data-requirement="user">SEARCH</a> · <a href="/xp/xp.html" data-requirement="user">XP &amp; KARMA</a> · <a href="/sites/sites.html">SITES I FIND KINDA COOL</a> · <a href="/lyrics/lyrics.html">LYRICS</a> · <a href="/suggestions/suggestions.html">SUGGESTIONS</a> · <a href="/kobo/probe.html">KOBO BROWSER PROBE</a> · <a href="/profile/profile-picture.html">PROFILE PICTURE EDITOR</a> · <a href="/screensaver/screensaver.html">SCREENSAVER</a> · <a href="/changelog/changelog.html">CHANGELOG</a> · <a href="https://github.com/SuprUsr123/UnReader.NET/releases/" target="_blank" rel="noopener noreferrer">UNREADER DESKTOP</a> · <a href="/calculator/calc.html">CALCULATOR</a> · <a href="/rot13/rot13.html">ROT13 ENCRYPTER</a> · <a href="/pokedex/pokedex.html">POKEDEX</a> · <a href="/fandom/fandom.html">FANDOM</a></p>
+      <div class="app-section" data-role-section="system"><h2>SYSTEM</h2>
+        <p class="app-directory"><a href="/moderation/modmenu.html" data-requirement="mod">MODERATION</a> · <a href="/moderation/mod-pfps.html" data-requirement="mod">PROFILE MODERATION</a> · <a href="/kobo/reports.html" data-requirement="admin">KOBO PROBE REPORTS</a> · <a href="/roles/roles.html" data-requirement="admin">ROLE MANAGER</a></p>
+      </div>
+      <h2>ACHIEVEMENTS</h2>
+      <p class="app-directory">ACHIEVEMENTS — Coming soon. This feature is currently unavailable.</p>
+      <h2>GAMES</h2>
+      <p class="app-directory"><a href="/oregon/oregon_trail.html">OREGON TRAIL</a> · <a href="/reversi/reversi.html">REVERSI</a> · <a href="/oasis/oasis.html">OASIS STEWARD</a> · <a href="/portal/portal-2d.html">PORTAL: THE KINDLE VERSION</a> · <a href="/unchess/unchess.html">UN-CHESS</a> · <a href="/portal/portal-2d-editor.html" data-requirement="admin">SLEDGEHAMMER EDITOR</a> · <a href="/conways/cwol.html">GAME OF LIFE</a> · <a href="/doodle/doodle.html">CLAUDE JUMP</a> · <a href="/whatbeats/whatbeatsrock.html">WHAT BEATS ROCK?</a> · <a href="https://suprusr123.github.io/rhythm-runner-reimagined-beta/" target="_blank" rel="noopener noreferrer">RHYTHM RUNNER REIMAGINED</a> · <a href="/racepedia/racepedia.html">RACEPEDIA</a> · <a href="/three%20points/three-points.html">THREE POINTS</a> · <a href="/your-only-move-is-eink/your-only-move-is-e-ink.html">YOUR ONLY MOVE IS E-INK</a></p>
     </section>
     <section class="note" aria-label="Runtime diagnostics setting">
       <strong>Automatic per-app checks and runtime errors/warnings</strong>
@@ -93,6 +97,33 @@
       var enabled = readTelemetryConsent() === 'yes';
       telemetryStatus.textContent = enabled ? 'Runtime errors and warnings will be sent anonymously.' : 'Runtime error and warning logging is off.';
       telemetryToggle.textContent = enabled ? 'DISABLE RUNTIME LOGGING' : 'ENABLE RUNTIME LOGGING';
+    }
+    function applyMainMenuRoleVisibility() {
+      var rank = 'guest';
+      var level = { guest: 0, user: 1, mod: 2, moderator: 2, admin: 3 };
+      var links = document.querySelectorAll('[data-requirement]');
+      try { rank = String(window.localStorage.getItem('unreader-rank') || rank).toLowerCase(); } catch (ignoreStorage) {}
+      var cookieParts = String(document.cookie || '').split(';');
+      for (var i = 0; i < cookieParts.length; i++) {
+        var pair = cookieParts[i].replace(/^\s+/, '').split('=');
+        if (pair[0] === 'unreader-rank') {
+          try { rank = decodeURIComponent(pair.slice(1).join('=')).toLowerCase(); } catch (ignoreDecode) {}
+        }
+      }
+      for (var j = 0; j < links.length; j++) {
+        var required = String(links[j].getAttribute('data-requirement') || 'guest').toLowerCase();
+        if (level[rank] === undefined) rank = 'guest';
+        if (level[rank] < level[required]) links[j].style.display = 'none';
+      }
+      var sections = document.querySelectorAll('[data-role-section]');
+      for (var s = 0; s < sections.length; s++) {
+        var sectionLinks = sections[s].querySelectorAll('a');
+        var visible = false;
+        for (var k = 0; k < sectionLinks.length; k++) {
+          if (sectionLinks[k].style.display !== 'none') { visible = true; break; }
+        }
+        if (!visible) sections[s].style.display = 'none';
+      }
     }
     function cssProperty(property, value) {
       var element = document.createElement('div');
@@ -349,6 +380,7 @@
       return false;
     };
     showTelemetryConsent();
+    applyMainMenuRoleVisibility();
     consent.onchange = function () { setSendReady(true); };
     sendButton.onclick = function (event) {
       stopLink(event);
