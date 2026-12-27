@@ -930,8 +930,13 @@ const KOBO_PROBE_CAPABILITIES = new Set([
   'objectKeys', 'intlDateStyle', 'elementMatches', 'boundingClientRect',
   'touchEvents', 'pointerEvents', 'pageHasHorizontalOverflow',
   'CSS.supports', 'cssFlex', 'cssGrid', 'cssVariables', 'cssFlexGap',
-  'cssSticky', 'cssFixed', 'classList', 'closest', 'dataset', 'elementRemove',
+  'cssSticky', 'cssFixed', 'cssBorderRadius', 'cssTransform', 'cssBoxSizing', 'mediaQueries',
+  'classList', 'closest', 'dataset', 'elementRemove',
   'addEventListener', 'WebSocket', 'canvas2d', 'webp', 'requestAnimationFrame',
+  'svg', 'webgl', 'htmlAudio', 'htmlVideo', 'audioMp3', 'videoH264',
+  'inputDate', 'inputEmail', 'inputNumber', 'inputRange', 'inputSearch', 'formValidation',
+  'detailsElement', 'templateElement', 'indexedDB', 'webWorkers', 'fileReader',
+  'geolocation', 'dragAndDrop', 'pageVisibility', 'orientationEvents',
   'sameOriginXHR', 'sameOriginFetch',
 ]);
 app.get('/api/diagnostics/kobo/ping', (req, res) => {
@@ -960,7 +965,11 @@ app.post('/api/diagnostics/kobo', limitKoboProbeReports, async (req, res) => {
     }
     if (!Object.keys(capabilities).length) return res.status(400).json({ error: 'No supported capability results were included.' });
 
-    const userAgent = String(req.get('user-agent') || '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 512);
+    // Prefer the browser's submitted navigator.userAgent so diagnostics retain
+    // the exact client string even when a proxy rewrites request headers.
+    const submittedUserAgent = typeof body.userAgent === 'string' ? body.userAgent : '';
+    const userAgent = String(submittedUserAgent || req.get('user-agent') || '')
+      .replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, 2048);
     const firmwareMatch = userAgent.match(/\(Kobo Touch (\d+)\/([\d.]+)\)/i);
     const firmware = firmwareMatch ? firmwareMatch[2].slice(0, 32) : '';
     const parsedMajor = firmware ? parseInt(firmware.split('.')[0], 10) : NaN;
