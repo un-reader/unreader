@@ -239,6 +239,25 @@ export async function initDiscord(inboundCallback) {
   }
 }
 
+// Mirror a suggestion through the bot when no dedicated webhook is configured.
+// Keep mention parsing disabled because suggestion content is user supplied.
+export async function sendSuggestionEmbed(embed, channelId) {
+  if (!channelId || !dc.isReady()) return false;
+  try {
+    const channel = await dc.channels.fetch(String(channelId));
+    if (!channel || typeof channel.send !== 'function') {
+      log(`Discord suggestion delivery skipped: channel=${channelId} is unavailable or not text-capable.`);
+      return false;
+    }
+    await channel.send({ embeds: [embed], allowedMentions: { parse: [] } });
+    log(`Discord suggestion delivered through bot: channel=${channelId}`);
+    return true;
+  } catch (error) {
+    log(`Discord suggestion delivery failed through bot: channel=${channelId} ${discordErrorDetails(error)}`);
+    return false;
+  }
+}
+
 // Standalone test (portable main-module check; `import.meta.main` needs Node 24+)
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const bot = await initDiscord(message => log(message.content))
