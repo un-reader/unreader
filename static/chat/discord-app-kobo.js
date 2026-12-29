@@ -783,6 +783,7 @@ function openDiscordProfileModal(message) {
       discordProfile.avatar_emoji = '';
       discordProfile.is_admin = false;
       discordProfile.is_moderator = false;
+      discordProfile.profile_source = 'discord';
       showProfileInModal(discordProfile);
     } else {
       openProfileModal(message.discord_username || message.username);
@@ -804,9 +805,19 @@ function showProfileInModal(p) {
   }
   document.getElementById("info-display-name").textContent = p.display_name || p.username;
   document.getElementById("info-handle").textContent = '@' + p.username;
-  document.getElementById("info-location").textContent = p.location;
-  document.getElementById("info-karma").textContent = p.karma == null ? "Karma: 0" : "Karma: " + p.karma;
-  document.getElementById("info-bio").textContent = p.bio;
+  document.getElementById("info-location").textContent = p.location || 'Not set';
+  document.getElementById("info-karma").textContent = p.karma == null ? "0" : p.karma;
+  document.getElementById("info-bio").textContent = p.bio || 'No bio yet.';
+  var presence = p.profile_source === 'discord' ? 'DISCORD PROFILE' : 'OFFLINE';
+  if (p.profile_source !== 'discord' && p.username === 'system') presence = 'SYSTEM ACCOUNT';
+  for (var presenceIndex = 0; p.profile_source !== 'discord' && presenceIndex < onlineUsers.length; presenceIndex++) {
+    if (String(onlineUsers[presenceIndex].username).toLowerCase() !== String(p.username).toLowerCase()) continue;
+    var onlineUser = onlineUsers[presenceIndex];
+    var modeNames = { public: 'GLOBAL CHAT', dm: 'DIRECT MESSAGE', group: 'GROUP CHAT', topic: 'TOPICS', neighborhood: 'NEIGHBOURHOOD', discord: 'UN-CORD', rekindle: 'REKINDLE', readium: 'READIUM' };
+    presence = onlineUser.screensharing ? 'ONLINE · LIVE SCREEN' : 'ONLINE · ' + (modeNames[onlineUser.mode] || 'ACTIVE');
+    break;
+  }
+  document.getElementById('info-presence').textContent = presence;
   var tags = document.getElementById('info-tags');
   tags.innerHTML = '';
   function addProfileTag(label) {
@@ -817,6 +828,23 @@ function showProfileInModal(p) {
   }
   if (p.is_admin) addProfileTag('administrator');
   if (p.is_moderator) addProfileTag('moderator');
+  if (p.profile_source === 'discord') addProfileTag('Discord');
+  var karmaRow = document.getElementById('info-karma-row');
+  if (karmaRow) karmaRow.style.display = p.karma == null ? 'none' : '';
+  var xpRow = document.getElementById('info-xp-row');
+  if (xpRow) {
+    xpRow.style.display = p.username === myUsername && p.xp != null ? '' : 'none';
+    if (p.username === myUsername && p.xp != null) {
+      document.getElementById('info-xp').textContent = p.xp;
+      document.getElementById('info-xp-locked').textContent = p.xp_locked > 0 ? '(' + p.xp_locked + ' starter XP, not sendable)' : '';
+    }
+  }
+  var badgesRow = document.getElementById('info-badges-row');
+  var badgesText = p.display_badge || (p.badges && p.badges.length ? p.badges.join(' ') : '');
+  if (badgesRow) {
+    badgesRow.style.display = badgesText ? '' : 'none';
+    document.getElementById('info-badges').textContent = badgesText;
+  }
   if (p.avatar_url) {
     var discordAvatar = document.getElementById('info-avatar');
     discordAvatar.innerHTML = '';
@@ -832,6 +860,7 @@ function showProfileInModal(p) {
     closeInfoModal();
     switchChannel("dm", p.username);
   };
+  if (p.profile_source === 'discord') hide('#info-dm-btn');else if (p.username !== myUsername) show('#info-dm-btn');
   if (isSelf) {
     document.querySelector('#info-edit-controls').style.display = 'flex';
     hide('#info-dm-btn');
@@ -845,7 +874,8 @@ function showProfileInModal(p) {
     document.getElementById("change-pass-new").value = "";
   } else {
     document.querySelector('#info-edit-controls').style.display = 'none';
-    show('#info-dm-btn');
+    if (p.profile_source === 'discord') hide('#info-dm-btn');
+    else show('#info-dm-btn');
   }
   if (isAdminUser(userRoles)) {
     show('#admin-controls');
@@ -940,6 +970,10 @@ function showProfileInModal(p) {
     }));
   } else {
     hide('#admin-controls');
+  }
+  if (isSelf || p.is_admin) {
+    hide('#admin-ban-btn');
+    hide('#admin-timeout-btn');
   }
   show('#modal-overlay');
 }

@@ -2320,11 +2320,31 @@ function showProfileInModal(p) {
     show('#modal-overlay');
     return;
   }
-  document.getElementById("info-username").textContent = p.username;
-  document.getElementById("info-location").textContent = p.location;
+  document.getElementById("info-display-name").textContent = p.display_name || p.username;
+  document.getElementById("info-handle").textContent = '@' + p.username;
+  document.getElementById("info-location").textContent = p.location || 'Not set';
   document.getElementById("info-karma").textContent = p.karma == null ? "0" : p.karma;
-  document.getElementById("info-bio").textContent = p.bio;
+  document.getElementById("info-bio").textContent = p.bio || 'No bio yet.';
   showProfilePicture(p.image_data, p.avatar_emoji);
+  var presence = p.username === 'system' ? 'SYSTEM ACCOUNT' : 'OFFLINE';
+  for (var presenceIndex = 0; presenceIndex < onlineUsers.length; presenceIndex++) {
+    if (String(onlineUsers[presenceIndex].username).toLowerCase() !== String(p.username).toLowerCase()) continue;
+    var onlineUser = onlineUsers[presenceIndex];
+    var modeNames = { public: 'GLOBAL CHAT', dm: 'DIRECT MESSAGE', group: 'GROUP CHAT', topic: 'TOPICS', neighborhood: 'NEIGHBOURHOOD', discord: 'UN-CORD', rekindle: 'REKINDLE', readium: 'READIUM' };
+    presence = onlineUser.screensharing ? 'ONLINE · LIVE SCREEN' : 'ONLINE · ' + (modeNames[onlineUser.mode] || 'ACTIVE');
+    break;
+  }
+  document.getElementById('info-presence').textContent = presence;
+  var tags = document.getElementById('info-tags');
+  tags.innerHTML = '';
+  function addProfileTag(label) {
+    var tag = document.createElement('span');
+    tag.className = 'profile-tag';
+    tag.textContent = label;
+    tags.appendChild(tag);
+  }
+  if (p.is_admin) addProfileTag('administrator');
+  else if (p.is_moderator) addProfileTag('moderator');
   var isSelf = p.username === myUsername;
   var xpRow = document.getElementById("info-xp-row");
   if (isSelf && p.xp != null) {
@@ -2497,6 +2517,10 @@ function showProfileInModal(p) {
     }));
   } else {
     hide('#admin-controls');
+  }
+  if (isSelf || p.is_admin) {
+    hide('#admin-ban-btn');
+    hide('#admin-timeout-btn');
   }
   show('#modal-overlay');
 }

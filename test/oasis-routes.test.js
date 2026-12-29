@@ -135,6 +135,11 @@ test('oasis routes: full game loop, ownership, validation, and concurrency', { s
 
     await t.test('online offers require a listed oasis and settle atomically', async () => {
       const buyerId = (await call(app.base, alice, 'GET', '/games')).data.games[0].id;
+      // A player's first oasis is listed automatically. Later ones stay private until opened.
+      const home = await call(app.base, bob, 'POST', '/games', { name: 'Home Oasis' });
+      assert.equal(home.status, 201);
+      const homeVisible = await call(app.base, alice, 'GET', '/online/games');
+      assert.equal(homeVisible.data.games.some(g => g.id === home.data.game.id), true);
       const seller = await call(app.base, bob, 'POST', '/games', { name: 'Open Oasis' });
       assert.equal(seller.status, 201);
       const sellerId = seller.data.game.id;

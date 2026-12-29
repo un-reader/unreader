@@ -9223,6 +9223,63 @@ wss.on('connection', (ws, req) => {
       }
 
       if (hasAdminPrivileges(userRoles) || hasModeratorPrivileges(userRoles)) {
+        if (data.type === 'mod_ban') {
+          if (!hasAdminPrivileges(userRoles)) {
+            return ws.send(JSON.stringify({
+              type: 'error_alert',
+              message: 'Only administrators can ban accounts.',
+            }));
+          }
+          const target = sanitizeUsername(data.target);
+          if (!target) {
+            return ws.send(JSON.stringify({
+              type: 'error_alert',
+              message: 'Choose a valid account to ban.',
+            }));
+          }
+          if (target.toLowerCase() === authUser.toLowerCase()) {
+            return ws.send(JSON.stringify({
+              type: 'error_alert',
+              message: 'You cannot ban your own account.',
+            }));
+          }
+          const targetRoles = await getUserRoles(target);
+          if (hasAdminPrivileges(targetRoles)) {
+            return ws.send(JSON.stringify({
+              type: 'error_alert',
+              message: 'Administrator accounts are protected from bans. Use the admin removal vote process if needed.',
+            }));
+          }
+          const targetResult = await db.query(
+            'SELECT username FROM users WHERE LOWER(username) = LOWER($1) LIMIT 1;',
+            [target],
+          );
+          if (!targetResult.rows[0]) {
+            return ws.send(JSON.stringify({
+              type: 'error_alert',
+              message: 'That account could not be found.',
+            }));
+          }
+          const canonicalTarget = targetResult.rows[0].username;
+          const reason = sanitize(data.reason || '') || "Admin doesn't need any reasons";
+          log(`ADMIN BAN: target=${canonicalTarget}, by=${authUser}`);
+          await db.query(
+            'UPDATE users SET is_banned = true WHERE username = $1;',
+            [canonicalTarget],
+          );
+          invalidateUserRoleCache(canonicalTarget);
+          await db.query(
+            'INSERT INTO mod_logs (mod_username, action_type, target_username, reason, timestamp) VALUES ($1, $2, $3, $4, $5);',
+            [authUser, 'ban', canonicalTarget, reason, Date.now()],
+          );
+          if (activeClients.has(canonicalTarget)) {
+            activeClients.get(canonicalTarget).ws.send(JSON.stringify({
+              type: 'terminated',
+              reason: 'You were banned by an administrator.',
+            }));
+            activeClients.get(canonicalTarget).ws.close();
+          }
+        }
         if (data.type === 'mod_timeout') {
           const target = sanitizeUsername(data.target);
           const requestedDuration = Number(data.duration);
@@ -9306,29 +9363,6 @@ wss.on('connection', (ws, req) => {
           }
         }
         if (hasAdminPrivileges(userRoles)) {
-          if (data.type === 'mod_ban') {
-            const target = sanitizeUsername(data.target);
-            const reason =
-              sanitize(data.reason || '') || "Admin doesn't need any reasons";
-            log(`ADMIN BAN: target=${target}, by=${authUser}`);
-            await db.query(
-              'UPDATE users SET is_banned = true WHERE username = $1;',
-              [target],
-            );
-            await db.query(
-              'INSERT INTO mod_logs (mod_username, action_type, target_username, reason, timestamp) VALUES ($1, $2, $3, $4, $5);',
-              [authUser, 'ban', target, reason, Date.now()],
-            );
-            if (activeClients.has(target)) {
-              activeClients.get(target).ws.send(
-                JSON.stringify({
-                  type: 'terminated',
-                  reason: 'You were banned by a moderator.',
-                }),
-              );
-              activeClients.get(target).ws.close();
-            }
-          }
           if (data.type === 'mod_pardon') {
             const target = sanitizeUsername(data.target);
             log(`ADMIN PARDON: target=${target}, by=${authUser}`);

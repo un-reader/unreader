@@ -571,7 +571,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
     }
   });
 
-  app.get(BASE + '/online/games', async (req, res) => {
+  app.get(BASE + '/online/games', authenticateToken, async (req, res) => {
     try {
       const viewer = req.user && req.user.username ? req.user.username : null;
       const result = await db.query(
@@ -591,7 +591,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
   });
 
   // Read-only visit to an oasis whose owner has opened it in the directory.
-  app.get(BASE + '/online/games/:id', async (req, res) => {
+  app.get(BASE + '/online/games/:id', authenticateToken, async (req, res) => {
     try {
       const gameId = String(req.params.id || '');
       if (!ID_RE.test(gameId)) throw notFound();
