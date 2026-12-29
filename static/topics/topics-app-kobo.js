@@ -707,7 +707,7 @@ document.getElementById('content').oninput = function () {
 function openProfileModal(targetUser) {
   log('Pulling profile metadata for:', targetUser);
   var xhr = new XMLHttpRequest();
-  xhr.open('GET', BACKEND_URL + '/api/profile/' + targetUser, true);
+  xhr.open('GET', BACKEND_URL + '/api/profile/' + encodeURIComponent(targetUser), true);
   xhr.setRequestHeader('Authorization', 'Bearer ' + token);
   xhr.onreadystatechange = function () {
     if (xhr.readyState === 4 && xhr.status === 200) {
@@ -729,11 +729,41 @@ function showProfileInModal(p) {
     show('#modal-overlay');
     return;
   }
-  document.getElementById('info-username').textContent = p.username;
-  document.getElementById('info-location').textContent = p.location;
+  document.getElementById('info-display-name').textContent = p.display_name || p.username;
+  document.getElementById('info-handle').textContent = '@' + p.username;
+  document.getElementById('info-location').textContent = p.location || 'Not set';
   document.getElementById('info-karma').textContent = p.karma == null ? '0' : p.karma;
-  document.getElementById('info-bio').textContent = p.bio;
+  document.getElementById('info-bio').textContent = p.bio || 'No bio yet.';
   showProfilePicture(p.image_data, p.avatar_emoji);
+
+  var presence = p.username === 'system' ? 'SYSTEM ACCOUNT' : 'OFFLINE';
+  for (var presenceIndex = 0; presenceIndex < onlineUsers.length; presenceIndex++) {
+    if (String(onlineUsers[presenceIndex].username).toLowerCase() !== String(p.username).toLowerCase()) continue;
+    var onlineUser = onlineUsers[presenceIndex];
+    var modeNames = { public: 'GLOBAL CHAT', dm: 'DIRECT MESSAGE', group: 'GROUP CHAT', topic: 'TOPICS', neighborhood: 'NEIGHBOURHOOD', discord: 'UN-CORD', rekindle: 'REKINDLE', readium: 'READIUM' };
+    presence = onlineUser.screensharing ? 'ONLINE · LIVE SCREEN' : 'ONLINE · ' + (modeNames[onlineUser.mode] || 'ACTIVE');
+    break;
+  }
+  document.getElementById('info-presence').textContent = presence;
+  var tags = document.getElementById('info-tags');
+  tags.innerHTML = '';
+  function addProfileTag(label) {
+    var tag = document.createElement('span');
+    tag.className = 'profile-tag';
+    tag.textContent = label;
+    tags.appendChild(tag);
+  }
+  if (p.is_admin) addProfileTag('administrator');
+  else if (p.is_moderator) addProfileTag('moderator');
+  var xpRow = document.getElementById('info-xp-row');
+  if (p.username === myUsername && p.xp != null) {
+    xpRow.style.display = '';
+    document.getElementById('info-xp').textContent = p.xp;
+    document.getElementById('info-xp-locked').textContent = p.xp_locked > 0 ? '(' + p.xp_locked + ' starter XP, not sendable)' : '';
+  } else xpRow.style.display = 'none';
+  var badgeText = p.display_badge || (p.badges && p.badges.length ? p.badges.join(' ') : '');
+  document.getElementById('info-badges-row').style.display = badgeText ? '' : 'none';
+  document.getElementById('info-badges').textContent = badgeText;
   var isSelf = p.username === myUsername;
   document.getElementById('info-dm-btn').onclick = function () {
     closeInfoModal();
@@ -868,6 +898,10 @@ function showProfileInModal(p) {
     }));
   } else {
     hide('#admin-controls');
+  }
+  if (isSelf || p.is_admin) {
+    hide('#admin-ban-btn');
+    hide('#admin-timeout-btn');
   }
   show('#modal-overlay');
 }
