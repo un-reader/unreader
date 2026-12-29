@@ -302,16 +302,57 @@ a { color: #000; }
 .grow-direction-copy { min-width: 0; }
 .grow-direction-copy strong, .grow-direction-copy span { display: block; }
 .grow-direction-copy span { font-size: 10px; }
-.skill-menu { margin-top: 8px; border: 2px solid #000; padding: 6px; background: #fff; }
-.skill-menu > summary { min-height: 32px; font-weight: bold; cursor: pointer; }
 .skill-summary { padding: 5px; background: #f2f2f2; font-size: 12px; }
 .quick-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 6px 0; }
 .quick-skill { min-width: 0; min-height: 42px; margin: 0; padding: 4px; font-size: 11px; }
 .quick-skills-empty { grid-column: 1 / -1; margin: 2px 0; font-size: 11px; }
+.skill-tree-open { width: 100%; min-height: 40px; margin: 4px 0 0; font-weight: bold; }
+.skill-tree-overlay {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+  padding: 8px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, .62);
+}
+.skill-tree-overlay[hidden] { display: none !important; }
+.skill-tree-dialog {
+  width: 100%;
+  max-width: 760px;
+  height: 100%;
+  margin: 0 auto;
+  padding: 10px;
+  box-sizing: border-box;
+  border: 3px solid #000;
+  background: #fff;
+  color: #000;
+}
+.skill-tree-heading { display: flex; align-items: center; gap: 8px; min-height: 40px; border-bottom: 2px solid #000; }
+.skill-tree-heading h2 { flex: 1; min-width: 0; margin: 0; font-size: 18px; }
+.skill-tree-close { flex: 0 0 72px; width: 72px; min-width: 72px; min-height: 34px; margin: 0; padding: 3px; font-size: 12px; }
+.skill-tree-scroll { position: relative; height: calc(100% - 46px); overflow-y: auto; padding-top: 6px; }
 .skill-entry { margin-top: 4px; padding: 0 5px; border: 1px solid #888; background: #fff; }
 .skill-entry > summary { min-height: 34px; padding: 5px 0; cursor: pointer; font-size: 12px; font-weight: bold; }
 .skill-entry .btn { min-height: 36px; margin: 2px 0 5px; font-size: 12px; }
 .skill-entry p { margin: 2px 0; font-size: 11px; }
+.skill-tree-root { margin: 5px auto 8px; padding: 8px; border: 2px solid #000; background: #e8e8e8; text-align: center; }
+.skill-tree-root strong, .skill-tree-root span { display: block; }
+.skill-tree-root span { margin-top: 2px; font-size: 11px; }
+.skill-tree-branch { margin: 6px 0; padding: 6px; border: 2px solid #000; background: #f7f7f7; }
+.skill-tree-branch-title { margin: 0 0 4px; padding-bottom: 4px; border-bottom: 1px solid #777; font-size: 13px; }
+.skill-tree-node { padding: 6px; border: 1px solid #777; background: #fff; }
+.skill-tree-node.is-learned { border: 2px solid #000; background: #e5e5e5; }
+.skill-tree-node.is-locked { color: #444; }
+.skill-tree-node-title { font-weight: bold; font-size: 12px; }
+.skill-tree-node-desc, .skill-tree-node-state { margin: 3px 0 0; font-size: 11px; }
+.skill-tree-node-links { margin: 5px 0 0; padding: 4px; border-left: 3px solid #777; background: #eee; font-size: 10px; }
+.skill-prereq-link { min-height: 26px; margin: 2px 2px 0 0; padding: 2px 5px; font-size: 10px; }
+.skill-tree-node-state { font-weight: bold; }
+.skill-tree-connector { height: 16px; line-height: 16px; text-align: center; font-weight: bold; }
+.skill-tree-node .btn { min-height: 34px; margin: 5px 0 0; font-size: 11px; }
 .trade-price-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .trade-price-card { min-width: 0; padding: 5px; border: 1px solid #888; font-size: 11px; }
 .trade-price-card strong { display: block; margin-bottom: 2px; font-size: 13px; }
@@ -757,7 +798,7 @@ a { color: #000; }
       <strong>OASIS STEWARD</strong>
     </div>
     <div class="home-menu-body">
-      <p class="home-menu-intro">Protect the spring at the heart of your oasis. Survive disasters, then open new land from any edge.</p>
+      <p class="home-menu-intro">Protect the spring for 50 seasons. Weather pressure rises every 10 seasons, so expand carefully and prepare defenses before the next forecast.</p>
       <div class="home-menu-actions">
         <button id="home-oases-btn" class="btn home-menu-action" type="button">
           <strong>YOUR OASES</strong><span>Continue a saved settlement</span>
@@ -849,10 +890,7 @@ a { color: #000; }
           <h2>Expand your oasis</h2>
           <div id="grow" class="box grow-panel"></div>
           <div id="quick-skills" class="quick-skills" aria-label="Skills ready to learn"></div>
-          <details class="skill-menu">
-            <summary>Browse all skills</summary>
-            <div id="skills"></div>
-          </details>
+          <button id="skill-tree-open" class="btn skill-tree-open" type="button" aria-haspopup="dialog" aria-controls="skill-tree-overlay">VIEW SKILL TREE</button>
         </section>
         <section id="trade-panel" class="game-tab-panel" role="tabpanel" aria-labelledby="tab-trade" hidden>
           <div class="trade-panel-heading">
@@ -935,6 +973,18 @@ a { color: #000; }
   </section>
 </div>
 
+<div id="skill-tree-overlay" class="skill-tree-overlay" role="presentation" hidden>
+  <section class="skill-tree-dialog" role="dialog" aria-modal="true" aria-labelledby="skill-tree-title">
+    <div class="skill-tree-heading">
+      <h2 id="skill-tree-title">Oasis skill tree</h2>
+      <button id="skill-tree-close" class="btn skill-tree-close" type="button">CLOSE</button>
+    </div>
+    <div id="skill-tree-scroll" class="skill-tree-scroll">
+      <div id="skills" class="skill-tree"></div>
+    </div>
+  </section>
+</div>
+
 <script src="/twemoji/twemoji.min.js"></script>
 <script>
 'use strict';
@@ -977,6 +1027,7 @@ var TERRAIN_EMOJI = { core: '🏝️', wetland: '💧', fertile: '🌱', sand: '
 var BUILDING_EMOJI = {
   well: '💧',
   cistern: '🛢️',
+  aqueduct: '🏗️',
   irrigation: '🚿',
   garden: '🥬',
   palm: '🌴',
@@ -1162,7 +1213,9 @@ function openStructureHelp() {
   var terrain = definition.terrain.map(function (terrainId) {
     return view.catalog.terrainLabels[terrainId] || terrainId;
   }).join(' or ');
-  var details = 'Cost: ' + definition.cost + ' XP. Build on: ' + terrain + '.';
+  var effectiveCost = view.game.buildingCosts && view.game.buildingCosts[id] !== undefined
+    ? view.game.buildingCosts[id] : definition.cost;
+  var details = 'Cost: ' + effectiveCost + ' XP. Build on: ' + terrain + '.';
   if (definition.skill) {
     var skill = view.catalog.skills[definition.skill];
     details += ' Requires: ' + (skill ? skill.name : definition.skill) + ' skill.';
@@ -1177,7 +1230,7 @@ function openStructureHelp() {
 function openMarketHelp() {
   helpReturnFocus = $('market-help-button');
   $('structure-help-title').textContent = 'Dunehold market';
-  $('structure-help-description').textContent = 'Buy food and water with site XP, or sell your stored food and water for XP. A trade can move up to 20 units. Base prices are 3 XP to buy food, 4 XP to buy water, and 2 XP to sell either resource. A locust disaster raises food prices, and a drought raises water prices. Caravan routes improves sale prices. The price cards show the current rates. Your stock and XP must cover the trade.';
+  $('structure-help-description').textContent = 'Buy food and water with site XP, or sell your stored food and water for XP. A trade can move up to 20 units. Base prices are 3 XP to buy food, 4 XP to buy water, and 2 XP to sell either resource. A locust disaster raises food prices, and a drought raises water prices. Caravan routes and a Market charter improve sale prices; a Trade ledger reduces purchase prices. The price cards show current rates. Your stock and XP must cover the trade.';
   $('structure-help-meta').textContent = 'Community offers are separate: visit an open oasis, choose food or water, then offer 1–20 units for 1–20 XP. The oasis owner must accept; balances are checked when the offer is accepted.';
   $('structure-help-overlay').hidden = false;
   $('structure-help-close').focus();
@@ -1190,6 +1243,21 @@ function closeStructureHelp() {
   var returnTarget = helpReturnFocus || $('tool-help-toggle');
   helpReturnFocus = null;
   if (returnTarget && document.documentElement.contains(returnTarget)) returnTarget.focus();
+}
+
+var skillTreeReturnFocus = null;
+function openSkillTree() {
+  skillTreeReturnFocus = $('skill-tree-open');
+  $('skill-tree-overlay').hidden = false;
+  $('skill-tree-close').focus();
+}
+
+function closeSkillTree() {
+  var overlay = $('skill-tree-overlay');
+  if (!overlay || overlay.hidden) return;
+  overlay.hidden = true;
+  if (skillTreeReturnFocus && document.documentElement.contains(skillTreeReturnFocus)) skillTreeReturnFocus.focus();
+  skillTreeReturnFocus = null;
 }
 
 function showError(e) {
@@ -1393,7 +1461,8 @@ function renderGamesList(games) {
     return;
   }
   games.forEach(function (g) {
-    var label = g.name + ', season ' + g.season + (g.status === 'lost' ? ' (fallen)' : '');
+    var label = g.name + ', season ' + g.season +
+      (g.status === 'lost' ? ' (fallen)' : (g.status === 'won' ? ' (milestone complete)' : ''));
     var row = el('div', '');
     var open = el('button', 'btn wide', label);
     open.type = 'button';
@@ -1496,9 +1565,18 @@ function setPending(pending, message) {
   if (status) status.textContent = message || '';
   var gameStatus = $('game-status');
   if (gameStatus) {
-    gameStatus.textContent = message ||
-      (view && view.game.status === 'lost' ? 'The oasis has fallen. Review the log or start another oasis.' :
-        (view ? 'Select a tile to inspect it, or choose an action.' : ''));
+    if (message) {
+      gameStatus.textContent = message;
+    } else if (view && view.game.status === 'lost') {
+      gameStatus.textContent = 'The oasis has fallen. Review the log or start another oasis.';
+    } else if (view && view.game.status === 'won') {
+      gameStatus.textContent = 'Milestone complete: this oasis survived 50 seasons. The board is now a lasting record.';
+    } else if (view) {
+      gameStatus.textContent = 'Season ' + view.game.season + ' of ' + view.game.seasonGoal +
+        ' · Threat stage ' + view.game.threatStage + ' of 5. Select a tile or choose an action.';
+    } else {
+      gameStatus.textContent = '';
+    }
   }
   var homeStatus = $('home-status');
   if (homeStatus) homeStatus.textContent = message || '';
@@ -1594,6 +1672,8 @@ async function act(body) {
     setPending(false, '');
     if (data.game.status === 'lost') {
       showMessage('Morale collapsed. The oasis has fallen. Go back to the list to start again.');
+    } else if (data.game.status === 'won') {
+      showMessage('Milestone complete! Your oasis survived 50 seasons and is now a lasting record.');
     }
   } catch (e) {
     if (pendingTile) {
@@ -1650,7 +1730,8 @@ function render(data, hints) {
     renderTools(data);
   }
 
-  var growKey = g.width + 'x' + g.height + '|' + (g.skills.indexOf('com_caravan') !== -1) + '|' + g.status;
+  var growKey = g.width + 'x' + g.height + '|' + (g.skills.indexOf('com_caravan') !== -1) +
+    '|' + g.skillPoints + '|' + g.routeLevel + '|' + g.expandCost + '|' + g.status;
   if (lastRenderKeys.grow !== growKey) {
     lastRenderKeys.grow = growKey;
     renderGrow(data);
@@ -1758,11 +1839,13 @@ function renderMap(data) {
   updateMapScrollControls();
 }
 
-function canBuildAt(tile, definition, data) {
+function canBuildAt(tile, definition, data, id) {
   if (!tile || !definition || tile.building || data.game.status !== 'active') return false;
   if (definition.terrain.indexOf(tile.terrain) === -1) return false;
   if (definition.skill && data.game.skills.indexOf(definition.skill) === -1) return false;
-  if (data.game.xp < definition.cost) return false;
+  var cost = data.game.buildingCosts && data.game.buildingCosts[id];
+  if (cost === undefined || cost === null) cost = definition.cost;
+  if (data.game.xp < cost) return false;
   return true;
 }
 
@@ -1770,7 +1853,7 @@ function canBuildAnythingAt(tile, data) {
   if (!tile || tile.building || data.game.status !== 'active') return false;
   var definitions = data.catalog.buildings;
   return Object.keys(definitions).some(function (id) {
-    return canBuildAt(tile, definitions[id], data);
+    return canBuildAt(tile, definitions[id], data, id);
   });
 }
 
@@ -1782,7 +1865,7 @@ function updateBuildTargetIndicators(data) {
     var x = Number(button.getAttribute('data-x'));
     var y = Number(button.getAttribute('data-y'));
     var tile = tileLookup[tileKey(x, y)];
-    var valid = canBuildAt(tile, definition, data);
+    var valid = canBuildAt(tile, definition, data, tool);
     var buildable = canBuildAnythingAt(tile, data);
     var baseLabel = button.getAttribute('data-base-label') || button.getAttribute('aria-label') || 'Tile';
     var hasStructure = !!(tile && tile.building);
@@ -1955,12 +2038,19 @@ function renderTools(data) {
   addTool(box, 'demolish', 'Demolish', gameOver);
   Object.keys(data.catalog.buildings).forEach(function (id) {
     var def = data.catalog.buildings[id];
+    var cost = data.game.buildingCosts && data.game.buildingCosts[id] !== undefined ? data.game.buildingCosts[id] : def.cost;
     var locked = !!def.skill && known.indexOf(def.skill) === -1;
-    var label = def.name + ' (' + def.cost + ' XP)' + (locked ? ' - locked' : '');
-    addTool(box, id, label, locked || gameOver, locked, def.name, def.cost);
+    var label = def.name + ' (' + cost + ' XP)' + (locked ? ' - locked' : '');
+    addTool(box, id, label, locked || gameOver, locked, def.name, cost);
   });
   renderTwemoji(box);
   updateStructureHelpButton();
+}
+
+function terminalGameMessage(game) {
+  return game.status === 'won'
+    ? 'This oasis completed its 50-season milestone.'
+    : 'This oasis has fallen.';
 }
 
 function renderGrow(data) {
@@ -1980,10 +2070,12 @@ function renderGrow(data) {
   box.appendChild(overview);
 
   var knowsRoutes = g.skills.indexOf('com_caravan') !== -1;
+  var expandCost = typeof g.expandCost === 'number' ? g.expandCost : cat.expandCost;
+  var terminalText = terminalGameMessage(g);
   var statusText = !knowsRoutes ? 'Learn Caravan routes in Skill tree and unlocks to open new land.' :
-    (g.status !== 'active' ? 'This oasis has fallen; it cannot expand.' :
-      (g.xp < cat.expandCost ? 'You need ' + cat.expandCost + ' XP to open an edge. You have ' + g.xp + ' XP.' :
-        'Each expansion adds one row or column and costs ' + cat.expandCost + ' XP.'));
+    (g.status !== 'active' ? terminalText + ' It cannot expand.' :
+      (g.xp < expandCost ? 'You need ' + expandCost + ' XP to open an edge. You have ' + g.xp + ' XP.' :
+        'Each expansion adds one row or column and costs ' + expandCost + ' XP.'));
   box.appendChild(el('p', 'grow-status', statusText));
 
   var row = el('div', 'grow-directions');
@@ -2007,15 +2099,16 @@ function renderGrow(data) {
     b.appendChild(copy);
     var reason = !knowsRoutes ? 'Requires Caravan routes skill.' :
       (full ? 'This map edge is at the ' + cat.maxSize + ' tile limit.' :
-        (g.status !== 'active' ? 'The oasis has fallen.' :
-          (g.xp < cat.expandCost ? 'Requires ' + cat.expandCost + ' XP.' : 'Expand ' + dir + ' for ' + cat.expandCost + ' XP.')));
-    b.disabled = !knowsRoutes || full || g.status !== 'active' || g.xp < cat.expandCost;
+        (g.status !== 'active' ? terminalText :
+          (g.xp < expandCost ? 'Requires ' + expandCost + ' XP.' : 'Expand ' + dir + ' for ' + expandCost + ' XP.')));
+    b.disabled = !knowsRoutes || full || g.status !== 'active' || g.xp < expandCost;
     b.title = reason;
     b.setAttribute('aria-label', direction.id + ': ' + direction.action + '. ' + reason);
     b.onclick = function () { act({ type: 'expand', direction: dir }); };
     row.appendChild(b);
   });
   box.appendChild(row);
+  if (knowsRoutes) box.appendChild(el('p', 'small', 'Caravan route upgrades are in the skill tree.'));
 }
 
 function renderSkills(data) {
@@ -2027,42 +2120,109 @@ function renderSkills(data) {
   box.innerHTML = '';
   box.appendChild(el('p', 'skill-summary', 'Skill points: ' + g.skillPoints + '. Earn 1 each season, plus 1 if no buildings are destroyed.'));
   var readyCount = 0;
-  Object.keys(skills).forEach(function (id) {
-    var s = skills[id];
-    var learned = g.skills.indexOf(id) !== -1;
-    var missing = s.requires.filter(function (r) { return g.skills.indexOf(r) === -1; });
-    if (!learned && !missing.length && g.skillPoints >= s.cost && g.status === 'active') {
-      readyCount++;
-      var quickButton = el('button', 'btn quick-skill', 'Learn ' + s.name + ' · ' + s.cost + ' points');
-      quickButton.type = 'button';
-      quickButton.onclick = function () { act({ type: 'learn', skill: id }); };
-      quick.appendChild(quickButton);
+  var root = el('div', 'skill-tree-root');
+  root.appendChild(el('strong', '', 'OASIS STEWARDSHIP'));
+  root.appendChild(el('span', '', 'Choose a branch, then follow its connected upgrades.'));
+  box.appendChild(root);
+  var branchOrder = data.catalog.skillBranches || ['Hydrology', 'Ecology', 'Commerce'];
+  branchOrder.forEach(function (branchName) {
+    box.appendChild(el('div', 'skill-tree-connector', '↓'));
+    var branch = el('section', 'skill-tree-branch');
+    branch.setAttribute('aria-label', branchName + ' skill branch');
+    var branchSkills = Object.keys(skills).filter(function (id) { return skills[id].branch === branchName; });
+    var learnedInBranch = branchSkills.filter(function (id) { return g.skills.indexOf(id) !== -1; }).length;
+    branch.appendChild(el('h3', 'skill-tree-branch-title', branchName + ' · ' + learnedInBranch + '/' + branchSkills.length + ' learned'));
+    var ids = branchSkills;
+    ids.forEach(function (id, index) {
+      var skill = skills[id];
+      var learned = g.skills.indexOf(id) !== -1;
+      var missing = skill.requires.filter(function (required) { return g.skills.indexOf(required) === -1; });
+      var canLearn = !learned && !missing.length && g.skillPoints >= skill.cost && g.status === 'active';
+      if (index > 0) branch.appendChild(el('div', 'skill-tree-connector', '↓'));
+      var node = el('div', 'skill-tree-node' + (learned ? ' is-learned' : '') + (missing.length ? ' is-locked' : ''));
+      node.id = 'skill-node-' + id;
+      node.setAttribute('tabindex', '-1');
+      node.appendChild(el('div', 'skill-tree-node-title', skill.name + ' · ' + skill.cost + ' points'));
+      node.appendChild(el('p', 'skill-tree-node-desc', skill.desc));
+      if (skill.requires.length) {
+        var links = el('div', 'skill-tree-node-links', 'LINKED FROM: ');
+        skill.requires.forEach(function (required) {
+          var link = el('button', 'btn skill-prereq-link', skills[required].name);
+          link.type = 'button';
+          link.onclick = function () {
+            var target = $('skill-node-' + required);
+            var holder = $('skill-tree-scroll');
+            if (!target || !holder) return;
+            var top = 0;
+            var current = target;
+            while (current && current !== holder) {
+              top += current.offsetTop || 0;
+              current = current.offsetParent;
+            }
+            holder.scrollTop = Math.max(0, top - 8);
+            target.focus();
+          };
+          links.appendChild(link);
+        });
+        node.appendChild(links);
+      } else {
+        node.appendChild(el('p', 'skill-tree-node-links', 'FOUNDATION TECHNOLOGY'));
+      }
+      var stateText = learned ? 'LEARNED' : (missing.length
+        ? 'Requires ' + missing.map(function (required) { return skills[required].name; }).join(', ')
+        : (g.status !== 'active' ? terminalGameMessage(g)
+          : (g.skillPoints < skill.cost ? 'Need ' + (skill.cost - g.skillPoints) + ' more skill points.' : 'Ready to learn.')));
+      node.appendChild(el('p', 'skill-tree-node-state', stateText));
+      if (!learned && !missing.length) {
+        var learnButton = el('button', 'btn wide', 'Learn ' + skill.name);
+        learnButton.type = 'button';
+        learnButton.disabled = !canLearn;
+        learnButton.title = stateText;
+        learnButton.onclick = function () { act({ type: 'learn', skill: id }); };
+        node.appendChild(learnButton);
+      }
+      if (canLearn) {
+        readyCount++;
+        var quickButton = el('button', 'btn quick-skill', 'Learn ' + skill.name + ' · ' + skill.cost + ' points');
+        quickButton.type = 'button';
+        quickButton.onclick = function () { act({ type: 'learn', skill: id }); };
+        quick.appendChild(quickButton);
+      }
+      branch.appendChild(node);
+    });
+    if (branchName === 'Commerce' && g.skills.indexOf('com_caravan') !== -1) {
+      branch.appendChild(el('div', 'skill-tree-connector', '↓'));
+      var routeLevel = Number(g.routeLevel) || 0;
+      var routeCost = Number(g.routeUpgradeCost) || data.catalog.routeUpgradeBaseCost || 3;
+      var maxDiscount = data.catalog.routeUpgradeMaxExpansionDiscount || 20;
+      var routeDiscount = Math.min(maxDiscount, routeLevel * (data.catalog.routeUpgradeExpansionDiscount || 2));
+      var routeNode = el('div', 'skill-tree-node');
+      routeNode.appendChild(el('div', 'skill-tree-node-title', 'Caravan mastery · Level ' + routeLevel));
+      routeNode.appendChild(el('p', 'skill-tree-node-desc', 'Sale rates improve by 5% per level. Expansion costs are reduced by ' +
+        routeDiscount + ' XP' + (routeDiscount >= maxDiscount ? ' (maximum).' : '.')));
+      routeNode.appendChild(el('p', 'skill-tree-node-links', 'LINKED FROM: Caravan routes · repeatable upgrade'));
+      routeNode.appendChild(el('p', 'skill-tree-node-state', 'Next upgrade costs ' + routeCost + ' skill points.'));
+      var routeButton = el('button', 'btn wide', 'Upgrade Caravan routes');
+      routeButton.type = 'button';
+      routeButton.disabled = g.status !== 'active' || g.skillPoints < routeCost;
+      routeButton.onclick = function () { act({ type: 'upgrade_routes' }); };
+      routeNode.appendChild(routeButton);
+      branch.appendChild(routeNode);
+      if (g.status === 'active' && g.skillPoints >= routeCost) {
+        readyCount++;
+        var routeQuick = el('button', 'btn quick-skill', 'Upgrade Caravan routes · ' + routeCost + ' points');
+        routeQuick.type = 'button';
+        routeQuick.onclick = function () { act({ type: 'upgrade_routes' }); };
+        quick.appendChild(routeQuick);
+      }
     }
-    var label;
-    if (learned) {
-      label = s.name + ' · Learned';
-    } else if (missing.length) {
-      label = s.name + ' · Needs prerequisite';
-    } else {
-      label = s.name + ' · ' + s.cost + ' points';
-    }
-    var card = el('details', 'skill-entry');
-    var summary = el('summary', '', label);
-    card.appendChild(summary);
-    card.appendChild(el('p', '', s.desc));
-    card.appendChild(el('p', 'small', s.branch + (s.requires.length ? ' · Follows ' + s.requires.map(function (req) { return skills[req].name; }).join(', ') : ' · First skill in branch')));
-    if (!learned) {
-      var b = el('button', 'btn wide', missing.length ? 'Needs ' + missing.map(function (r) { return skills[r].name; }).join(', ') : 'Learn for ' + s.cost + ' skill points');
-      b.type = 'button';
-      b.disabled = missing.length > 0 || g.skillPoints < s.cost || g.status !== 'active';
-      b.onclick = function () { act({ type: 'learn', skill: id }); };
-      card.appendChild(b);
-    }
-    box.appendChild(card);
+    box.appendChild(branch);
   });
   if (!readyCount) {
-    quick.appendChild(el('p', 'quick-skills-empty', g.status !== 'active' ? 'The fallen oasis cannot learn skills.' : 'No skills are ready yet. Browse all skills to see what each one needs.'));
+    quick.appendChild(el('p', 'quick-skills-empty', g.status !== 'active' ? terminalGameMessage(g) : 'No upgrades are ready. Open the skill tree to see what is next.'));
   }
+  renderTwemoji(box);
+  renderTwemoji(quick);
 }
 
 function renderTrade(data) {
@@ -2103,12 +2263,14 @@ function renderTrade(data) {
   var online = data.online || {};
   $('online-text').textContent = online.message || 'Trade listing unavailable.';
   var listing = $('online-listing-btn');
-  listing.textContent = online.listed ? 'UNSHARE BOARD' : 'SHARE BOARD';
-  listing.setAttribute('aria-label', online.listed ? 'Unshare this board' : 'Share this board');
+  listing.textContent = g.firstBoard ? 'PUBLIC' : (online.listed ? 'UNSHARE BOARD' : 'SHARE BOARD');
+  listing.setAttribute('aria-label', g.firstBoard ? 'This first Oasis board is always public' :
+    (online.listed ? 'Unshare this board' : 'Share this board'));
   listing.setAttribute('aria-pressed', online.listed ? 'true' : 'false');
-  listing.title = online.listed ? 'This oasis is visible in the community directory. Press to stop sharing.' : 'Make this oasis visible in the community directory.';
+  listing.title = g.firstBoard ? 'Your first Oasis board is always visible in the community directory.' :
+    (online.listed ? 'This oasis is visible in the community directory. Press to stop sharing.' : 'Make this oasis visible in the community directory.');
   listing.hidden = spectatorMode;
-  listing.disabled = actionPending || (!online.listed && g.status !== 'active');
+  listing.disabled = actionPending || g.firstBoard || (!online.listed && g.status !== 'active');
 }
 
 function updateTradeControls() {
@@ -2126,7 +2288,7 @@ function updateTradeControls() {
     var enough = action === 'buy' ? view.game.xp >= total : view.game[resource] >= amount;
     button.textContent = (action === 'buy' ? 'Buy ' : 'Sell ') + resource + (validAmount ? ' · ' + (action === 'buy' ? '' : '+') + total + ' XP' : '');
     var reason = !validAmount ? 'Enter a whole number from 1 to ' + limit + '.' :
-      (view.game.status !== 'active' ? 'This oasis has fallen.' :
+      (view.game.status !== 'active' ? terminalGameMessage(view.game) :
         (!enough ? (action === 'buy' ? 'Need ' + total + ' XP; you have ' + view.game.xp + '.' : 'You have ' + view.game[resource] + ' ' + resource + '.') : ''));
     button.disabled = actionPending || !validAmount || view.game.status !== 'active' || !enough;
     button.title = reason || (action === 'buy' ? 'Buy ' + amount + ' ' + resource + ' for ' + total + ' XP.' : 'Sell ' + amount + ' ' + resource + ' for ' + total + ' XP.');
@@ -2454,6 +2616,11 @@ function init() {
   };
   $('tool-help-toggle').onclick = openStructureHelp;
   $('market-help-button').onclick = openMarketHelp;
+  $('skill-tree-open').onclick = openSkillTree;
+  $('skill-tree-close').onclick = closeSkillTree;
+  $('skill-tree-overlay').onclick = function (event) {
+    if (event.target === this) closeSkillTree();
+  };
   $('structure-help-close').onclick = closeStructureHelp;
   $('structure-help-overlay').onclick = function (event) {
     if (event.target === this) closeStructureHelp();
@@ -2491,6 +2658,7 @@ function init() {
     if (event.key === 'Escape') {
       closeMessage();
       closeStructureHelp();
+      closeSkillTree();
     }
   });
   window.addEventListener('resize', function () {

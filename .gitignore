@@ -256,3 +256,5 @@ idea.txt
 .env*
 
 .database-replica/
+# whoops
+static/add-on-better-ragdoll-v1.0.0.zip

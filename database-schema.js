@@ -389,10 +389,14 @@ CREATE TABLE IF NOT EXISTS oasis_games (
   forecast JSONB,
   last_disaster TEXT,
   status TEXT NOT NULL,
+  first_board BOOLEAN NOT NULL DEFAULT false,
   updated_at BIGINT NOT NULL
 );
+ALTER TABLE oasis_games ADD COLUMN IF NOT EXISTS first_board BOOLEAN NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS oasis_games_owner_idx
   ON oasis_games (owner, updated_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS oasis_games_one_first_board_idx
+  ON oasis_games (owner) WHERE first_board;
 
 CREATE TABLE IF NOT EXISTS oasis_tiles (
   game_id TEXT NOT NULL REFERENCES oasis_games(id) ON DELETE CASCADE,
@@ -434,6 +438,26 @@ CREATE TABLE IF NOT EXISTS oasis_trade_listings (
   game_id TEXT PRIMARY KEY REFERENCES oasis_games(id) ON DELETE CASCADE,
   created_at BIGINT NOT NULL
 );
+WITH first_games AS (
+  SELECT DISTINCT ON (g.owner) g.id, g.owner
+  FROM oasis_games g
+  LEFT JOIN LATERAL (
+    SELECT MIN(e.id) AS started_at
+    FROM oasis_events e
+    WHERE e.game_id = g.id AND e.kind = 'start'
+  ) started ON true
+  WHERE NOT EXISTS (
+    SELECT 1 FROM oasis_games marked
+    WHERE marked.owner = g.owner AND marked.first_board
+  )
+  ORDER BY g.owner, started.started_at NULLS LAST, g.updated_at, g.id
+)
+UPDATE oasis_games g SET first_board = true
+FROM first_games f
+WHERE f.id = g.id;
+INSERT INTO oasis_trade_listings (game_id, created_at)
+SELECT id, updated_at FROM oasis_games WHERE first_board
+ON CONFLICT (game_id) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS oasis_trade_offers (
   id TEXT PRIMARY KEY,

@@ -411,6 +411,8 @@
       window.addEventListener('error', function (event) {
         if (!event) return;
         var message = event.message || '';
+        var sourceName = String(event.filename || '').replace(/[?#].*$/, '').replace(/^.*\//, '').slice(0, 64);
+        if (sourceName) message += ' [source: ' + sourceName + ']';
         var code = /syntax|parse|unexpected token/i.test(message) ? 'script_syntax_error' : 'uncaught_error';
         reportDiagnostic('error', code, message || 'A script or resource failed.', event.lineno, event.colno);
       }, true);

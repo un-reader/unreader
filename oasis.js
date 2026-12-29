@@ -73,6 +73,7 @@ async function loadState(q, id, owner, lockRow, includeListing) {
   );
   if (!g.rows[0]) return null;
   const row = g.rows[0];
+  const status = engine.statusForSeason(row.status, row.season);
   const state = {
     id: row.id,
     name: row.name,
@@ -86,9 +87,10 @@ async function loadState(q, id, owner, lockRow, includeListing) {
     morale: row.morale,
     population: row.population,
     skillPoints: row.skill_points,
-    forecast: row.forecast || null,
+    forecast: status === 'active' ? (row.forecast || null) : null,
     lastDisaster: row.last_disaster,
-    status: row.status,
+    status,
+    firstBoard: !!row.first_board,
     skills: Array.isArray(row.skills_json) ? row.skills_json : [],
     tiles: Array.isArray(row.tiles_json) ? row.tiles_json : []
   };
@@ -194,6 +196,8 @@ function applyAction(state, body) {
       return engine.demolish(state, Number(body.x), Number(body.y));
     case 'learn':
       return engine.learn(state, String(body.skill));
+    case 'upgrade_routes':
+      return engine.upgradeRoutes(state);
     case 'expand':
       return engine.expand(state, String(body.direction));
     case 'trade':
@@ -206,6 +210,11 @@ function applyAction(state, body) {
 }
 
 function gameSummaryOf(state) {
+  const status = engine.statusForSeason(state.status, state.season);
+  const buildingCosts = {};
+  Object.keys(engine.catalog().buildings).forEach(id => {
+    buildingCosts[id] = engine.buildingCost(state, id);
+  });
   return {
     id: state.id,
     name: state.name,
@@ -219,18 +228,35 @@ function gameSummaryOf(state) {
     population: state.population,
     skillPoints: state.skillPoints,
     skills: state.skills,
+    buildingCosts,
     forecast: state.forecast,
     forecastText: engine.describeForecast(state.forecast),
     lastDisaster: state.lastDisaster,
-    status: state.status
+    status: status,
+    firstBoard: !!state.firstBoard,
+    seasonsSurvived: Math.min(engine.VICTORY_SEASON, Math.max(0, state.season - 1)),
+    seasonGoal: engine.VICTORY_SEASON,
+    threatStage: engine.threatStep(state.season) + 1,
+    routeLevel: engine.routeUpgradeLevel(state),
+    routeUpgradeCost: engine.routeUpgradeCost(state),
+    expandCost: engine.expansionCost(state)
   };
 }
 
 function buildViewPayload(state, events, listed) {
+  const visibleEvents = events.slice();
+  if (engine.statusForSeason(state.status, state.season) === 'won' &&
+      !visibleEvents.some(event => event.kind === 'victory')) {
+    visibleEvents.push({
+      season: engine.VICTORY_SEASON,
+      kind: 'victory',
+      message: 'This oasis had already survived beyond the 50-season milestone.'
+    });
+  }
   return {
     game: gameSummaryOf(state),
     tiles: state.tiles,
-    events,
+    events: visibleEvents.slice(-30),
     market: engine.marketPrices(state),
     catalog: STATIC_CATALOG,
     online: Object.assign({}, ONLINE_STATUS, { listed: !!listed })
@@ -363,8 +389,10 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
   app.get(BASE + '/games', authenticateToken, async (req, res) => {
     try {
       const r = await db.query(
-        'SELECT id, name, season, status FROM oasis_games WHERE owner = $1 ORDER BY updated_at DESC LIMIT 50;',
-        [req.user.username]
+        `SELECT id, name, season,
+                CASE WHEN status = 'active' AND season > $2 THEN 'won' ELSE status END AS status
+         FROM oasis_games WHERE owner = $1 ORDER BY updated_at DESC LIMIT 50;`,
+        [req.user.username, engine.VICTORY_SEASON]
       );
       res.json({ games: r.rows });
     } catch (err) {
@@ -383,7 +411,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
       const startEvent = {
         season: 1,
         kind: 'start',
-        message: 'The spring still runs. Season 1 is calm, so build while you can.'
+        message: 'The spring still runs. Season 1 is calm. Survive 50 seasons; disasters grow stronger every 10 seasons.'
       };
       await withTransaction(db, async (client) => {
         const wallet = await lockXpWallet(client, owner);
@@ -392,22 +420,30 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         if (count.rows[0].n >= MAX_GAMES_PER_USER) {
           throw new engine.GameError('GAME_LIMIT', 'You can keep up to ' + MAX_GAMES_PER_USER + ' oases. Delete one first.');
         }
+        const firstBoard = Number(count.rows[0].n) === 0;
+        state.firstBoard = firstBoard;
         state.coins = wallet.balance;
         await client.query(
           `INSERT INTO oasis_games (id, owner, name, seed, season, width, height, food, water, coins, morale,
-             population, skill_points, forecast, last_disaster, status, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17);`,
+             population, skill_points, forecast, last_disaster, status, first_board, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18);`,
           [state.id, owner, state.name, state.seed, state.season, state.width, state.height, state.food,
             state.water, 0, state.morale, state.population, state.skillPoints, null, null,
-            state.status, Date.now()]
+            state.status, firstBoard, Date.now()]
         );
         await saveTiles(client, state.id, state.tiles);
         await client.query(
           'INSERT INTO oasis_events (game_id, season, kind, message) VALUES ($1, $2, $3, $4);',
           [state.id, startEvent.season, startEvent.kind, startEvent.message]
         );
+        if (firstBoard) {
+          await client.query(
+            'INSERT INTO oasis_trade_listings (game_id, created_at) VALUES ($1, $2) ON CONFLICT (game_id) DO NOTHING;',
+            [state.id, Date.now()]
+          );
+        }
       });
-      res.status(201).json(buildViewPayload(state, [startEvent], false));
+      res.status(201).json(buildViewPayload(state, [startEvent], !!state.firstBoard));
     } catch (err) {
       handleError(res, err, log);
     }
@@ -446,8 +482,42 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
   app.delete(BASE + '/games/:id', authenticateToken, async (req, res) => {
     try {
       if (!ID_RE.test(req.params.id)) throw notFound();
-      const r = await db.query('DELETE FROM oasis_games WHERE id = $1 AND owner = $2;', [req.params.id, req.user.username]);
-      if (r.rowCount === 0) throw notFound();
+      const owner = req.user.username;
+      await ensureXpAccount(owner);
+      await withTransaction(db, async (client) => {
+        await lockXpWallet(client, owner);
+        const current = await client.query(
+          'SELECT first_board FROM oasis_games WHERE id = $1 AND owner = $2 FOR UPDATE;',
+          [req.params.id, owner]
+        );
+        if (!current.rows[0]) throw notFound();
+        const wasFirstBoard = !!current.rows[0].first_board;
+        await client.query('DELETE FROM oasis_games WHERE id = $1 AND owner = $2;', [req.params.id, owner]);
+        if (wasFirstBoard) {
+          const replacement = await client.query(
+            `SELECT g.id
+             FROM oasis_games g
+             LEFT JOIN LATERAL (
+               SELECT MIN(e.id) AS started_at
+               FROM oasis_events e
+               WHERE e.game_id = g.id AND e.kind = 'start'
+             ) started ON true
+             WHERE g.owner = $1
+             ORDER BY started.started_at NULLS LAST, g.updated_at, g.id
+             LIMIT 1 FOR UPDATE OF g;`,
+            [owner]
+          );
+          if (replacement.rows[0]) {
+            const promotedId = replacement.rows[0].id;
+            const timestamp = Date.now();
+            await client.query('UPDATE oasis_games SET first_board = true WHERE id = $1;', [promotedId]);
+            await client.query(
+              'INSERT INTO oasis_trade_listings (game_id, created_at) VALUES ($1, $2) ON CONFLICT (game_id) DO NOTHING;',
+              [promotedId, timestamp]
+            );
+          }
+        }
+      });
       res.json({ ok: true });
     } catch (err) {
       handleError(res, err, log);
@@ -466,7 +536,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
                SELECT g2.id, g2.name, g2.season, g2.owner
                FROM oasis_trade_listings l
                JOIN oasis_games g2 ON g2.id = l.game_id
-               WHERE g2.owner <> $2 AND g2.status = 'active'
+               WHERE g2.owner <> $2 AND g2.status = 'active' AND g2.season <= ${engine.VICTORY_SEASON}
                ORDER BY l.created_at DESC
                LIMIT 100
              ) lg),
@@ -508,7 +578,8 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         `SELECT g.id, g.name, g.season, g.owner
          FROM oasis_trade_listings l
          JOIN oasis_games g ON g.id = l.game_id
-         WHERE ($1::text IS NULL OR g.owner <> $1::text) AND g.status = 'active'
+         WHERE ($1::text IS NULL OR g.owner <> $1::text)
+           AND (g.status IN ('active', 'won') OR g.first_board)
          ORDER BY l.created_at DESC
          LIMIT 100;`,
         [viewer]
@@ -529,7 +600,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         `SELECT g.owner
          FROM oasis_trade_listings l
          JOIN oasis_games g ON g.id = l.game_id
-         WHERE g.id = $1 AND g.status = 'active'
+         WHERE g.id = $1 AND (g.status IN ('active', 'won') OR g.first_board)
            AND ($2::text IS NULL OR g.owner <> $2::text)
          LIMIT 1;`,
         [gameId, viewer]
@@ -564,11 +635,14 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
       }
       const listed = await withTransaction(db, async (client) => {
         const result = await client.query(
-          'SELECT status FROM oasis_games WHERE id = $1 AND owner = $2 FOR UPDATE;',
+          'SELECT status, season, first_board FROM oasis_games WHERE id = $1 AND owner = $2 FOR UPDATE;',
           [gameId, req.user.username]
         );
         if (!result.rows[0]) throw notFound();
-        if (body.open && result.rows[0].status !== 'active') {
+        if (result.rows[0].first_board && !body.open) {
+          throw new engine.GameError('FIRST_BOARD_PUBLIC', 'Your first Oasis board is always public.');
+        }
+        if (body.open && engine.statusForSeason(result.rows[0].status, result.rows[0].season) !== 'active') {
           throw new engine.GameError('GAME_OVER', 'Only active oases can be opened for trade.');
         }
         if (body.open) {
@@ -604,7 +678,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
       const offer = await withTransaction(db, async (client) => {
         const ids = [senderGameId, recipientGameId].sort();
         const games = await client.query(
-          `SELECT g.id, g.owner, g.name, g.status, g.food, g.water, g.coins,
+          `SELECT g.id, g.owner, g.name, g.status, g.season, g.food, g.water, g.coins,
                   EXISTS (SELECT 1 FROM oasis_trade_listings l WHERE l.game_id = g.id) AS is_listed
            FROM oasis_games g
            WHERE g.id = ANY($1::text[])
@@ -615,7 +689,8 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         const sender = games.rows.find(g => g.id === senderGameId);
         const recipient = games.rows.find(g => g.id === recipientGameId);
         if (!sender || sender.owner !== req.user.username || !recipient) throw notFound();
-        if (sender.status !== 'active' || recipient.status !== 'active') {
+        if (engine.statusForSeason(sender.status, sender.season) !== 'active' ||
+            engine.statusForSeason(recipient.status, recipient.season) !== 'active') {
           throw new engine.GameError('GAME_OVER', 'Both oases must be active to trade.');
         }
         if (!recipient.is_listed) throw new engine.GameError('NOT_LISTED', 'That oasis is not currently open for trade.');
@@ -719,7 +794,8 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         const sender = games.rows.find(g => g.id === offer.sender_game_id);
         const recipient = games.rows.find(g => g.id === offer.recipient_game_id);
         if (!sender || !recipient || recipient.owner !== req.user.username) throw notFound();
-        if (sender.status !== 'active' || recipient.status !== 'active') {
+        if (engine.statusForSeason(sender.status, sender.season) !== 'active' ||
+            engine.statusForSeason(recipient.status, recipient.season) !== 'active') {
           throw new engine.GameError('GAME_OVER', 'Both oases must still be active to complete this trade.');
         }
         if (recipient[offer.resource] < offer.amount) {

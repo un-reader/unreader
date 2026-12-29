@@ -27,6 +27,34 @@
     };
   }
 
+  if (!Array.prototype.includes) {
+    Array.prototype.includes = function (search, start) {
+      var index = start || 0;
+      if (index < 0) index = Math.max(this.length + index, 0);
+      for (; index < this.length; index++) {
+        if (this[index] === search || (this[index] !== this[index] && search !== search)) return true;
+      }
+      return false;
+    };
+  }
+
+  if (!Object.assign) {
+    Object.assign = function (target) {
+      if (target === null || target === undefined) throw new TypeError('Cannot convert undefined or null to object');
+      var output = Object(target);
+      var sourceIndex;
+      for (sourceIndex = 1; sourceIndex < arguments.length; sourceIndex++) {
+        var source = arguments[sourceIndex];
+        if (!source) continue;
+        var key;
+        for (key in source) {
+          if (Object.prototype.hasOwnProperty.call(source, key)) output[key] = source[key];
+        }
+      }
+      return output;
+    };
+  }
+
   if (root.Uint8Array && !root.Uint8Array.from) {
     root.Uint8Array.from = function (source, mapper) {
       var length = source && typeof source.length === 'number' ? source.length : 0;
@@ -154,5 +182,44 @@
       return new SimplePromise(function (resolve, reject) { reject(error); });
     };
     root.Promise = SimplePromise;
+  }
+
+  // The old WebKit reports no fetch(). These app requests only need the small
+  // response surface implemented here; XHR keeps same-origin cookie behavior.
+  if (!root.fetch && root.XMLHttpRequest) {
+    root.fetch = function (input, options) {
+      options = options || {};
+      return new root.Promise(function (resolve, reject) {
+        var request = new root.XMLHttpRequest();
+        var method = String(options.method || 'GET').toUpperCase();
+        var headers = options.headers || {};
+        var key;
+        request.open(method, String(input), true);
+        if (options.credentials === 'include') request.withCredentials = true;
+        for (key in headers) {
+          if (Object.prototype.hasOwnProperty.call(headers, key)) request.setRequestHeader(key, headers[key]);
+        }
+        request.onload = function () {
+          var bodyText = request.responseText || '';
+          var response = {
+            ok: request.status >= 200 && request.status < 300,
+            status: request.status,
+            statusText: request.statusText || '',
+            url: String(input),
+            text: function () { return root.Promise.resolve(bodyText); },
+            json: function () {
+              try { return root.Promise.resolve(JSON.parse(bodyText)); }
+              catch (error) { return root.Promise.reject(error); }
+            }
+          };
+          resolve(response);
+        };
+        request.onerror = function () { reject(new TypeError('Network request failed')); };
+        request.ontimeout = function () { reject(new TypeError('Network request timed out')); };
+        request.onabort = function () { reject(new TypeError('Network request was aborted')); };
+        try { request.send(options.body === undefined ? null : options.body); }
+        catch (error) { reject(error); }
+      });
+    };
   }
 }(window));

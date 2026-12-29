@@ -12,6 +12,40 @@ const START_SIZE = 7;
 const MAX_SIZE = 16;
 const EXPAND_COST = 40;
 const TRADE_LIMIT = 20;
+const VICTORY_SEASON = 50;
+const ROUTE_UPGRADE_BASE_COST = 3;
+const ROUTE_UPGRADE_EXPANSION_DISCOUNT = 2;
+const ROUTE_UPGRADE_MAX_EXPANSION_DISCOUNT = 20;
+
+function threatStep(season) {
+  return Math.min(4, Math.max(0, Math.floor((Number(season) - 1) / 10)));
+}
+
+function statusForSeason(status, season) {
+  return status === 'active' && Number(season) > VICTORY_SEASON ? 'won' : status;
+}
+
+function routeUpgradeLevel(state) {
+  return state.skills.reduce((level, id) =>
+    typeof id === 'string' && /^com_route_upgrade_[1-9][0-9]*$/.test(id) ? level + 1 : level, 0);
+}
+
+function routeUpgradeCost(state) {
+  return ROUTE_UPGRADE_BASE_COST + routeUpgradeLevel(state);
+}
+
+function expansionCost(state) {
+  const discount = Math.min(ROUTE_UPGRADE_MAX_EXPANSION_DISCOUNT,
+    routeUpgradeLevel(state) * ROUTE_UPGRADE_EXPANSION_DISCOUNT);
+  return EXPAND_COST - discount;
+}
+
+function buildingCost(state, id) {
+  const def = BUILDINGS[id];
+  if (!def) return null;
+  const advanced = id === 'cistern' || id === 'aqueduct' || id === 'granary';
+  return Math.max(1, def.cost - (advanced && known(state, 'eng_masonry') ? 2 : 0));
+}
 
 const TERRAIN_LABEL = {
   core: 'Oasis core',
@@ -28,11 +62,15 @@ const BUILDINGS = {
   },
   cistern: {
     name: 'Cistern', cost: 10, terrain: ['rock', 'sand'], skill: 'hyd_cistern',
-    desc: 'Adds 2 water each season and softens drought.'
+    desc: 'Adds 2 water each season and softens drought. Reservoir lining adds 1 more water.'
+  },
+  aqueduct: {
+    name: 'Aqueduct', cost: 12, terrain: ['rock', 'sand'], skill: 'hyd_aqueduct',
+    desc: 'Adds 2 water each season when connected to a well, cistern, or another aqueduct.'
   },
   irrigation: {
     name: 'Irrigation', cost: 6, terrain: ['fertile', 'wetland'], skill: 'hyd_drip',
-    desc: 'Gardens beside it yield +1 food, if it touches a well or cistern.'
+    desc: 'Gardens beside it yield +1 food when the irrigation is connected to a well, cistern, or aqueduct.'
   },
   garden: {
     name: 'Garden', cost: 8, terrain: ['fertile', 'wetland'], skill: null,
@@ -57,13 +95,42 @@ const BUILDINGS = {
 };
 
 const SKILLS = {
-  hyd_cistern:   { name: 'Cisterns',        branch: 'Hydrology', cost: 2, requires: [],               desc: 'Unlocks cisterns.' },
-  hyd_drip:      { name: 'Drip irrigation', branch: 'Hydrology', cost: 3, requires: ['hyd_cistern'],  desc: 'Unlocks irrigation.' },
-  eco_windbreak: { name: 'Windbreaks',      branch: 'Ecology',   cost: 2, requires: [],               desc: 'Unlocks windbreaks.' },
-  eco_roost:     { name: 'Bird roosts',     branch: 'Ecology',   cost: 2, requires: ['eco_windbreak'], desc: 'Unlocks bird roosts.' },
-  eco_cover:     { name: 'Cover crops',     branch: 'Ecology',   cost: 3, requires: ['eco_roost'],    desc: 'Empty land recovers soil three times faster.' },
-  com_caravan:   { name: 'Caravan routes',  branch: 'Commerce',  cost: 2, requires: [],                 desc: 'Better resource sale prices and opens a new edge of land.' },
-  com_granary:   { name: 'Granaries',       branch: 'Commerce',  cost: 3, requires: ['com_caravan'],  desc: 'Unlocks granaries.' }
+  hyd_cistern: { name: 'Cisterns', branch: 'Hydrology', cost: 2, requires: [], desc: 'Unlocks cisterns.' },
+  hyd_drip: { name: 'Drip irrigation', branch: 'Hydrology', cost: 3, requires: ['hyd_cistern'], desc: 'Unlocks irrigation.' },
+  hyd_reservoir: { name: 'Reservoir lining', branch: 'Hydrology', cost: 4, requires: ['hyd_drip'], desc: 'Cisterns produce 1 extra water each season.' },
+  hyd_conserve: { name: 'Water conservation', branch: 'Hydrology', cost: 5, requires: ['hyd_reservoir'], desc: 'The oasis uses 1 less water for people each season.' },
+  hyd_aqueduct: { name: 'Stone aqueducts', branch: 'Hydrology', cost: 5, requires: ['hyd_reservoir', 'eng_masonry'], desc: 'Unlocks aqueducts, which extend waterworks through connected tiles.' },
+  hyd_reclaim: { name: 'Water reclamation', branch: 'Hydrology', cost: 6, requires: ['hyd_aqueduct', 'civ_sanitation'], desc: 'Aqueducts produce 1 extra water each season.' },
+
+  eco_windbreak: { name: 'Windbreaks', branch: 'Ecology', cost: 2, requires: [], desc: 'Unlocks windbreaks.' },
+  eco_roost: { name: 'Bird roosts', branch: 'Ecology', cost: 2, requires: ['eco_windbreak'], desc: 'Unlocks bird roosts.' },
+  eco_cover: { name: 'Cover crops', branch: 'Ecology', cost: 3, requires: ['eco_roost'], desc: 'Empty land recovers soil three times faster.' },
+  eco_soilcare: { name: 'Soil stewardship', branch: 'Ecology', cost: 4, requires: ['eco_cover'], desc: 'Gardens wear down soil more slowly.' },
+  eco_seedbank: { name: 'Community seed bank', branch: 'Ecology', cost: 5, requires: ['eco_soilcare', 'agr_rotation'], desc: 'Empty fertile and wetland tiles recover soil faster.' },
+  eco_pollinators: { name: 'Pollinator corridors', branch: 'Ecology', cost: 5, requires: ['eco_roost', 'agr_selective'], desc: 'Gardens and date palms produce 1 extra food.' },
+
+  com_caravan: { name: 'Caravan routes', branch: 'Commerce', cost: 2, requires: [], desc: 'Improves resource sale prices and opens new land.' },
+  com_granary: { name: 'Granaries', branch: 'Commerce', cost: 3, requires: ['com_caravan'], desc: 'Unlocks granaries.' },
+  com_storehouse: { name: 'Storehouse craft', branch: 'Commerce', cost: 4, requires: ['com_granary', 'eng_masonry'], desc: 'Each granary protects 2 more food from locusts.' },
+  com_market: { name: 'Market charter', branch: 'Commerce', cost: 5, requires: ['com_storehouse'], desc: 'Improves sale rates by another 10%.' },
+  com_ledger: { name: 'Trade ledger', branch: 'Commerce', cost: 5, requires: ['com_market', 'eng_tools'], desc: 'Careful purchasing reduces each unit price by 1 XP (minimum 1).' },
+
+  eng_masonry: { name: 'Stone masonry', branch: 'Engineering', cost: 3, requires: ['hyd_cistern', 'com_caravan'], desc: 'Skilled builders reduce the cost of cisterns, aqueducts, and granaries by 2 XP.' },
+  eng_tools: { name: 'Workshop tools', branch: 'Engineering', cost: 4, requires: ['eng_masonry', 'eco_cover'], desc: 'Better tools make gardens and date palms produce 1 extra food.' },
+  eng_floodworks: { name: 'Floodworks', branch: 'Engineering', cost: 5, requires: ['eng_masonry', 'hyd_reservoir'], desc: 'Drainage cuts flash-flood building damage by 20 percentage points.' },
+  eng_maintenance: { name: 'Preventive maintenance', branch: 'Engineering', cost: 6, requires: ['eng_tools', 'eng_floodworks'], desc: 'Prepared structures are less likely to be lost in storms and floods.' },
+  eng_machinery: { name: 'Water-lifting machinery', branch: 'Engineering', cost: 7, requires: ['hyd_aqueduct', 'eng_maintenance'], desc: 'Connected aqueducts produce 1 additional water.' },
+
+  agr_rotation: { name: 'Crop rotation', branch: 'Agriculture', cost: 3, requires: ['eco_cover'], desc: 'Gardens use 1 less soil each season.' },
+  agr_seed: { name: 'Selective seed saving', branch: 'Agriculture', cost: 4, requires: ['agr_rotation', 'eco_soilcare'], desc: 'Fertile soil sustains full crop yields down to 20 soil.' },
+  agr_selective: { name: 'Desert-adapted cultivars', branch: 'Agriculture', cost: 5, requires: ['agr_seed', 'eng_tools'], desc: 'Date palms use less soil and handle poor ground better.' },
+  agr_horticulture: { name: 'Intensive horticulture', branch: 'Agriculture', cost: 6, requires: ['agr_selective', 'hyd_drip'], desc: 'Irrigated gardens gain another food per harvest.' },
+  agr_compost: { name: 'Compost practice', branch: 'Agriculture', cost: 6, requires: ['agr_rotation', 'com_storehouse'], desc: 'Unbuilt fertile, wetland, and sand tiles recover soil faster.' },
+
+  civ_sanitation: { name: 'Clean water standards', branch: 'Civic life', cost: 4, requires: ['hyd_conserve', 'eng_masonry'], desc: 'Reliable water and clean storage restore 1 extra morale in calm seasons.' },
+  civ_school: { name: 'Stewardship school', branch: 'Civic life', cost: 5, requires: ['com_ledger', 'agr_selective'], desc: 'Training earns 1 extra skill point each season.' },
+  civ_clinic: { name: 'Field clinic', branch: 'Civic life', cost: 6, requires: ['civ_sanitation', 'eco_pollinators'], desc: 'A food or water shortage costs 3 morale instead of 6.' },
+  civ_council: { name: 'Settlement council', branch: 'Civic life', cost: 7, requires: ['civ_school', 'civ_clinic'], desc: 'The oasis can grow to 16 people instead of 12.' }
 };
 
 class GameError extends Error {
@@ -102,8 +169,32 @@ function known(state, skillId) {
   return state.skills.indexOf(skillId) !== -1;
 }
 
-function fed(state, tile) {
-  return neighbors(state, tile.x, tile.y).some(n => n.building === 'well' || n.building === 'cistern');
+function connectedAqueducts(state) {
+  const connected = {};
+  const queue = [];
+  state.tiles.forEach(tile => {
+    if (tile.building === 'aqueduct' && neighbors(state, tile.x, tile.y).some(n => n.building === 'well' || n.building === 'cistern')) {
+      connected[tile.x + ',' + tile.y] = true;
+      queue.push(tile);
+    }
+  });
+  while (queue.length) {
+    const current = queue.shift();
+    neighbors(state, current.x, current.y).forEach(tile => {
+      const key = tile.x + ',' + tile.y;
+      if (tile.building === 'aqueduct' && !connected[key]) {
+        connected[key] = true;
+        queue.push(tile);
+      }
+    });
+  }
+  return connected;
+}
+
+function fed(state, tile, connectedAqueductsCache) {
+  const connected = connectedAqueductsCache || connectedAqueducts(state);
+  return neighbors(state, tile.x, tile.y).some(n => n.building === 'well' || n.building === 'cistern' ||
+    (n.building === 'aqueduct' && connected[n.x + ',' + n.y]));
 }
 
 function assertActive(state) {
@@ -193,16 +284,24 @@ function createGame(name, seed) {
 function production(s) {
   let food = 0;
   let water = 0;
+  const waterworks = connectedAqueducts(s);
   s.tiles.forEach(t => {
     if (t.building === 'well') water += 4;
-    if (t.building === 'cistern') water += 2;
-    const factor = t.soil < 30 ? 0.5 : 1;
+    if (t.building === 'cistern') water += known(s, 'hyd_reservoir') ? 3 : 2;
+    if (t.building === 'aqueduct' && waterworks[t.x + ',' + t.y]) {
+      water += 2 + (known(s, 'hyd_reclaim') ? 1 : 0) + (known(s, 'eng_machinery') ? 1 : 0);
+    }
+    const poorSoilLimit = (t.building === 'palm' && known(s, 'agr_selective')) ||
+      (t.building === 'garden' && known(s, 'agr_seed')) ? 20 : 30;
+    const factor = t.soil < poorSoilLimit ? 0.5 : 1;
     if (t.building === 'garden') {
-      let yieldFood = 3;
-      if (neighbors(s, t.x, t.y).some(n => n.building === 'irrigation' && fed(s, n))) yieldFood += 1;
+      let yieldFood = 3 + (known(s, 'eng_tools') ? 1 : 0) + (known(s, 'eco_pollinators') ? 1 : 0);
+      if (neighbors(s, t.x, t.y).some(n => n.building === 'irrigation' && fed(s, n, waterworks))) yieldFood += 1;
+      if (known(s, 'agr_horticulture') && neighbors(s, t.x, t.y).some(n => n.building === 'irrigation' && fed(s, n, waterworks))) yieldFood += 1;
       food += Math.round(yieldFood * factor);
     }
-    if (t.building === 'palm') food += Math.round(2 * factor);
+    if (t.building === 'palm') food += Math.round((2 + (known(s, 'eng_tools') ? 1 : 0) +
+      (known(s, 'eco_pollinators') ? 1 : 0) + (known(s, 'agr_selective') ? 1 : 0)) * factor);
   });
   return { food: food, water: water };
 }
@@ -217,8 +316,11 @@ function marketPrices(state) {
     const buy = Math.round(base[r] * (scarce ? 1.5 : 1));
     let sell = Math.max(1, Math.floor(buy * 0.7));
     // Round upward so the skill has a visible benefit at the small prices used here.
-    if (known(state, 'com_caravan')) sell = Math.ceil(sell * 1.2);
-    out[r] = { buy: buy, sell: sell };
+    if (known(state, 'com_caravan')) {
+      sell = Math.ceil(sell * (1.2 + routeUpgradeLevel(state) * 0.05) * (known(state, 'com_market') ? 1.1 : 1));
+    }
+    if (known(state, 'com_ledger')) out[r] = { buy: Math.max(1, buy - 1), sell: sell };
+    else out[r] = { buy: buy, sell: sell };
   });
   return out;
 }
@@ -240,7 +342,8 @@ function describeForecast(f) {
 }
 
 function rollForecast(rand, season, width, height) {
-  if (season < 3 || rand() < 0.25) return null;
+  const calmChance = Math.max(0.13, 0.25 - threatStep(season) * 0.03);
+  if (season < 3 || rand() < calmChance) return null;
   const kinds = ['sandstorm', 'drought', 'flash_flood', 'locust'];
   const kind = kinds[randInt(rand, kinds.length)];
   if (kind === 'sandstorm') return { kind: kind, row: randInt(rand, height) };
@@ -252,9 +355,10 @@ function rollForecast(rand, season, width, height) {
 
 /* ---------- disasters ---------- */
 
-function resolveDisaster(s, f, rand) {
+function resolveDisaster(s, f, rand, season) {
   const events = [];
   let lost = 0;
+  const pressure = threatStep(season);
   const label = b => BUILDINGS[b].name;
 
   if (f.kind === 'sandstorm') {
@@ -272,7 +376,8 @@ function resolveDisaster(s, f, rand) {
         sheltered++;
         continue;
       }
-      if (t.building && rand() < 0.3) {
+      const stormRisk = 0.3 + pressure * 0.05 - (known(s, 'eng_maintenance') ? 0.1 : 0);
+      if (t.building && rand() < Math.min(0.5, Math.max(0.05, stormRisk))) {
         events.push(ev('disaster', 'Sand buried the ' + label(t.building) + ' at column ' + (x + 1) + '.'));
         t.building = null;
         lost++;
@@ -284,7 +389,7 @@ function resolveDisaster(s, f, rand) {
     events.push(ev('disaster', sheltered + ' tiles were sheltered by windbreaks.'));
   } else if (f.kind === 'drought') {
     const cisterns = s.tiles.filter(t => t.building === 'cistern').length;
-    const loss = Math.max(0, 6 - 2 * cisterns);
+    const loss = Math.max(0, 6 + pressure * 2 - 2 * cisterns);
     s.water -= loss;
     events.push(ev('disaster', cisterns
       ? 'Drought dried up ' + loss + ' water. Cisterns softened the blow.'
@@ -294,7 +399,10 @@ function resolveDisaster(s, f, rand) {
     s.tiles.forEach(t => {
       if (!t.building || t.building === 'well') return;
       const low = t.terrain === 'wetland' || neighbors(s, t.x, t.y).some(n => n.terrain === 'wetland');
-      if (low && rand() < 0.5) {
+      let floodRisk = 0.5 + pressure * 0.05;
+      if (known(s, 'eng_floodworks')) floodRisk -= 0.2;
+      if (known(s, 'eng_maintenance')) floodRisk -= 0.1;
+      if (low && rand() < Math.min(0.7, Math.max(0.05, floodRisk))) {
         events.push(ev('disaster', 'Flood washed away the ' + label(t.building) + ' at column ' + (t.x + 1) + ', row ' + (t.y + 1) + '.'));
         t.building = null;
         lost++;
@@ -307,7 +415,7 @@ function resolveDisaster(s, f, rand) {
     const frontier = [];
     const origin = tileAt(s, f.start.x, f.start.y);
     if (origin) frontier.push(origin);
-    const target = 2 + randInt(rand, 4);
+    const target = 2 + randInt(rand, 4) + pressure;
     while (frontier.length && swarm.length < target) {
       const t = frontier.splice(randInt(rand, frontier.length), 1)[0];
       const k = t.x + ',' + t.y;
@@ -328,14 +436,15 @@ function resolveDisaster(s, f, rand) {
         return;
       }
       eaten += t.building === 'garden' ? 3 : 2;
-      if (rand() < 0.25) {
+      if (rand() < 0.25 + pressure * 0.04) {
         events.push(ev('disaster', 'Locusts stripped the ' + label(t.building) + ' at column ' + (t.x + 1) + ', row ' + (t.y + 1) + '.'));
         t.building = null;
         lost++;
       }
     });
     const granaries = s.tiles.filter(t => t.building === 'granary').length;
-    const saved = Math.min(eaten, granaries * 3);
+    const savedPerGranary = known(s, 'com_storehouse') ? 5 : 3;
+    const saved = Math.min(eaten, granaries * savedPerGranary);
     s.food -= eaten - saved;
     events.push(ev('disaster', 'Locusts ate ' + (eaten - saved) + ' food. Birds saved ' + roosted + ' crops. Granaries kept ' + saved + '.'));
   }
@@ -359,8 +468,9 @@ function build(state, x, y, id) {
   if (def.skill && !known(s, def.skill)) {
     throw new GameError('LOCKED', def.name + ' needs the ' + SKILLS[def.skill].name + ' skill.');
   }
-  if (s.coins < def.cost) throw new GameError('INSUFFICIENT_XP', def.name + ' costs ' + def.cost + ' XP.');
-  s.coins -= def.cost;
+  const cost = buildingCost(s, id);
+  if (s.coins < cost) throw new GameError('INSUFFICIENT_XP', def.name + ' costs ' + cost + ' XP.');
+  s.coins -= cost;
   t.building = id;
   return finish(state, s, [ev('build', 'Built ' + def.name + ' at column ' + (x + 1) + ', row ' + (y + 1) + '.')]);
 }
@@ -397,6 +507,22 @@ function learn(state, id) {
   return finish(state, s, [ev('skill', 'Learned ' + def.name + '.')]);
 }
 
+function upgradeRoutes(state) {
+  assertActive(state);
+  if (!known(state, 'com_caravan')) {
+    throw new GameError('LOCKED', 'Learn Caravan routes before upgrading them.');
+  }
+  const level = routeUpgradeLevel(state);
+  const cost = routeUpgradeCost(state);
+  if (state.skillPoints < cost) {
+    throw new GameError('INSUFFICIENT_POINTS', 'The next Caravan route upgrade costs ' + cost + ' skill points.');
+  }
+  const s = clone(state);
+  s.skillPoints -= cost;
+  s.skills.push('com_route_upgrade_' + (level + 1));
+  return finish(state, s, [ev('skill', 'Upgraded Caravan routes to level ' + (level + 1) + '.')]);
+}
+
 function expand(state, direction) {
   assertActive(state);
   if (!['north', 'east', 'south', 'west'].includes(direction)) {
@@ -406,10 +532,11 @@ function expand(state, direction) {
   const horizontal = direction === 'east' || direction === 'west';
   const full = horizontal ? state.width >= MAX_SIZE : state.height >= MAX_SIZE;
   if (full) throw new GameError('MAX_SIZE', 'The map cannot grow past ' + MAX_SIZE + ' by ' + MAX_SIZE + '.');
-  if (state.coins < EXPAND_COST) throw new GameError('INSUFFICIENT_XP', 'Expanding costs ' + EXPAND_COST + ' XP.');
+  const cost = expansionCost(state);
+  if (state.coins < cost) throw new GameError('INSUFFICIENT_XP', 'Expanding costs ' + cost + ' XP.');
 
   const s = clone(state);
-  s.coins -= EXPAND_COST;
+  s.coins -= cost;
   const directionSalt = { north: 1, east: 2, south: 3, west: 4 }[direction];
   const rand = rngFor(s, 3 + s.width * 31 + s.height * 127 + directionSalt);
   const fresh = () => {
@@ -490,7 +617,7 @@ function endSeason(state) {
   const forecast = s.forecast;
   let lost = 0;
   if (forecast) {
-    const hit = resolveDisaster(s, forecast, rand);
+    const hit = resolveDisaster(s, forecast, rand, s.season);
     lost = hit.lost;
     hit.events.forEach(e => events.push(e));
   }
@@ -498,38 +625,41 @@ function endSeason(state) {
   // 3. Soil. Gardens wear it down, empty land recovers it.
   const recovery = known(s, 'eco_cover') ? 3 : 1;
   s.tiles.forEach(t => {
-    if (t.building === 'garden') t.soil = Math.max(0, t.soil - 4);
-    else if (t.building === 'palm') t.soil = Math.max(0, t.soil - 1);
+    if (t.building === 'garden') t.soil = Math.max(0, t.soil - (known(s, 'agr_rotation') ? 1 : (known(s, 'eco_soilcare') ? 2 : 4)));
+    else if (t.building === 'palm') t.soil = Math.max(0, t.soil - (known(s, 'agr_selective') ? 0 : 1));
     else if (!t.building && (t.terrain === 'fertile' || t.terrain === 'wetland' || t.terrain === 'sand')) {
-      t.soil = Math.min(100, t.soil + recovery);
+      const seedBonus = known(s, 'eco_seedbank') && (t.terrain === 'fertile' || t.terrain === 'wetland') ? 2 : 0;
+      const compostBonus = known(s, 'agr_compost') ? 1 : 0;
+      t.soil = Math.min(100, t.soil + recovery + seedBonus + compostBonus);
     }
   });
 
   // 4. Upkeep. People eat and drink.
   s.food -= s.population;
-  s.water -= Math.ceil(s.population / 2);
+  s.water -= Math.max(0, Math.ceil(s.population / 2) - (known(s, 'hyd_conserve') ? 1 : 0));
+  const shortageMoraleLoss = known(s, 'civ_clinic') ? 3 : 6;
   let short = false;
   if (s.food < 0) {
-    s.food = 0; s.morale -= 6; short = true;
+    s.food = 0; s.morale -= shortageMoraleLoss; short = true;
     events.push(ev('shortage', 'Food ran short. Morale fell.'));
   }
   if (s.water < 0) {
-    s.water = 0; s.morale -= 6; short = true;
+    s.water = 0; s.morale -= shortageMoraleLoss; short = true;
     events.push(ev('shortage', 'Water ran short. Morale fell.'));
   }
-  if (!short) s.morale = Math.min(100, s.morale + 3);
+  if (!short) s.morale = Math.min(100, s.morale + 3 + (known(s, 'civ_sanitation') && !forecast ? 1 : 0));
 
   // 5. Population.
   if (s.morale < 25 && s.population > 1) {
     s.population -= 1;
     events.push(ev('people', 'A family left the oasis.'));
-  } else if (!short && s.morale >= 60 && s.population < 12 && s.food >= s.population + 4 && s.water >= s.population) {
+  } else if (!short && s.morale >= 60 && s.population < (known(s, 'civ_council') ? 16 : 12) && s.food >= s.population + 4 && s.water >= s.population) {
     s.population += 1;
     events.push(ev('people', 'A family settled at the oasis.'));
   }
 
   // 6. Skill rewards. XP comes only from explicit resource sales.
-  s.skillPoints += 1 + (forecast && lost === 0 ? 1 : 0);
+  s.skillPoints += 1 + (forecast && lost === 0 ? 1 : 0) + (known(s, 'civ_school') ? 1 : 0);
 
   // 7. Game over?
   if (s.morale <= 0) {
@@ -541,8 +671,16 @@ function endSeason(state) {
   // 8. Next season.
   s.lastDisaster = forecast ? forecast.kind : null;
   s.season += 1;
-  s.forecast = s.status === 'active' ? rollForecast(rngFor(s, 2), s.season, s.width, s.height) : null;
-  events.push(ev('forecast', 'Next season: ' + describeForecast(s.forecast)));
+  if (s.status === 'active' && s.season > VICTORY_SEASON) {
+    s.status = 'won';
+    events.push(ev('victory', 'The oasis endured 50 seasons. The spring is protected and the settlement has become a lasting home.'));
+  }
+  if (s.status === 'active') {
+    s.forecast = rollForecast(rngFor(s, 2), s.season, s.width, s.height);
+    events.push(ev('forecast', 'Next season: ' + describeForecast(s.forecast)));
+  } else {
+    s.forecast = null;
+  }
 
   return finish(before, s, events);
 }
@@ -553,11 +691,16 @@ function catalog() {
   return {
     buildings: BUILDINGS,
     skills: SKILLS,
+    skillBranches: ['Hydrology', 'Ecology', 'Commerce', 'Engineering', 'Agriculture', 'Civic life'],
     terrainLabels: TERRAIN_LABEL,
     startSize: START_SIZE,
     maxSize: MAX_SIZE,
     expandCost: EXPAND_COST,
-    tradeLimit: TRADE_LIMIT
+    tradeLimit: TRADE_LIMIT,
+    victorySeason: VICTORY_SEASON,
+    routeUpgradeBaseCost: ROUTE_UPGRADE_BASE_COST,
+    routeUpgradeExpansionDiscount: ROUTE_UPGRADE_EXPANSION_DISCOUNT,
+    routeUpgradeMaxExpansionDiscount: ROUTE_UPGRADE_MAX_EXPANSION_DISCOUNT
   };
 }
 
@@ -565,10 +708,18 @@ export {
   GameError,
   START_SIZE,
   MAX_SIZE,
+  VICTORY_SEASON,
+  threatStep,
+  statusForSeason,
+  routeUpgradeLevel,
+  routeUpgradeCost,
+  buildingCost,
+  expansionCost,
   createGame,
   build,
   demolish,
   learn,
+  upgradeRoutes,
   expand,
   trade,
   endSeason,
