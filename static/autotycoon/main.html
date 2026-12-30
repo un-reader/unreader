@@ -3,34 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>un-reader — Biznes Dashboard</title>
+  <title>un-reader — AutoTycoon</title>
   <style>
     * {
       box-sizing: border-box;
       border-radius: 0 !important;
       box-shadow: none !important;
     }
-    body {
+    html, body {
       margin: 0;
       padding: 0;
+      height: 100%;
       background: #ffffff;
       color: #000000;
-      font-family: Georgia, "Times New Roman", serif;
-      font-size: 16px;
-      line-height: 1.4;
+      font-family: Arial, Helvetica, sans-serif;
     }
     .header {
       border-bottom: 3px solid #000;
-      padding: 10px 14px;
+      padding: 8px 12px;
       background: #fff;
-    }
-    .header-top {
       display: table;
       width: 100%;
     }
     .header-title {
       display: table-cell;
-      font-size: 20px;
+      font-size: 18px;
       font-weight: bold;
       vertical-align: middle;
     }
@@ -38,10 +35,10 @@
       display: table-cell;
       text-align: right;
       vertical-align: middle;
-      font-family: Arial, Helvetica, sans-serif;
       font-size: 13px;
     }
-    .header-nav a, .header-nav button {
+    .header-nav a,
+    .header-nav button {
       margin-left: 6px;
       padding: 5px 10px;
       border: 2px solid #000;
@@ -51,809 +48,57 @@
       font-weight: bold;
       cursor: pointer;
     }
-    .container {
-      max-width: 820px;
-      margin: 0 auto;
-      padding: 12px;
+    .frame-wrap {
+      width: 100%;
+      height: calc(100% - 48px);
+      border: 0;
     }
-    .status-box {
-      border: 2px solid #000;
-      padding: 8px 10px;
-      margin-bottom: 12px;
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 13px;
-      background: #f5f5f5;
-    }
-    .tabs {
-      border-bottom: 2px solid #000;
-      margin-bottom: 12px;
-      padding-bottom: 6px;
-    }
-    .tab-btn {
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 13px;
-      font-weight: bold;
-      padding: 7px 10px;
-      margin: 0 4px 6px 0;
-      border: 2px solid #000;
-      background: #fff;
-      color: #000;
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: #000;
-      color: #fff;
-    }
-    .box {
-      border: 2px solid #000;
-      padding: 12px;
-      margin-bottom: 12px;
-      background: #fff;
-    }
-    .box h2, .box h3 {
-      margin: 0 0 8px 0;
-      padding-bottom: 4px;
-      border-bottom: 1px solid #000;
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 15px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-    label {
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
       display: block;
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 13px;
-      font-weight: bold;
-      margin-top: 8px;
-      margin-bottom: 2px;
     }
-    input, select {
-      width: 100%;
-      padding: 8px;
-      border: 2px solid #000;
-      background: #fff;
-      color: #000;
-      font-size: 15px;
-      font-family: Arial, Helvetica, sans-serif;
-    }
-    .btn {
-      display: inline-block;
-      margin-top: 10px;
-      margin-right: 6px;
-      padding: 8px 14px;
-      border: 2px solid #000;
-      background: #000;
-      color: #fff;
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 14px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-    .btn-light {
-      background: #fff;
-      color: #000;
-    }
-    .row {
-      margin-bottom: 6px;
-      font-size: 14px;
-    }
-    table.eink-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 6px;
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 13px;
-    }
-    table.eink-table th,
-    table.eink-table td {
-      border: 1px solid #000;
-      padding: 6px 8px;
-      text-align: left;
-      vertical-align: top;
-    }
-    table.eink-table th {
-      background: #e8e8e8;
-      font-weight: bold;
-    }
-    .muted-note {
-      font-family: Arial, Helvetica, sans-serif;
-      font-size: 13px;
-      font-style: italic;
-      margin: 4px 0;
-    }
-    pre {
-      border: 1px solid #000;
-      padding: 8px;
-      background: #f9f9f9;
-      font-family: "Courier New", Courier, monospace;
-      font-size: 12px;
-      overflow-x: auto;
-      white-space: pre-wrap;
-      word-break: break-word;
-      max-height: 260px;
-    }
-    .hidden {
-      display: none;
-    }
-    .footer {
+    .fallback {
       border-top: 2px solid #000;
-      padding: 10px 14px;
-      font-family: Arial, Helvetica, sans-serif;
+      padding: 6px 12px;
       font-size: 12px;
+      background: #f5f5f5;
       text-align: center;
-      margin-top: 20px;
+    }
+    .fallback a {
+      color: #000;
+      font-weight: bold;
     }
   </style>
 </head>
 <body>
 
   <div class="header">
-    <div class="header-top">
-      <div class="header-title">un-reader // BIZNES</div>
-      <div class="header-nav">
-        <a href="index.html">Home</a>
-        <a href="/chat/chat.html">Chat</a>
-        <button id="btnRefresh" class="hidden" onclick="loadState()">Refresh</button>
-        <button id="btnLogout" class="hidden" onclick="logout()">Logout</button>
-      </div>
+    <div class="header-title">AutoTycoon</div>
+    <div class="header-nav">
+      <a href="/index/index.html">Home</a>
+      <a href="/chat/chat.html">Chat</a>
+      <button onclick="reloadFrame()">Reload</button>
+      <a href="https://biznes.ct8.pl" target="_blank">Open Direct</a>
     </div>
   </div>
 
-  <div class="container">
-    <div id="statusBox" class="status-box">Ready. Log in or register your company.</div>
-
-    <!-- AUTH VIEW -->
-    <div id="authView">
-      <div class="box">
-        <h2>Login (token_login)</h2>
-        <label for="loginUser">Username</label>
-        <input id="loginUser" type="text" placeholder="your_login" />
-
-        <label for="loginPass">Password</label>
-        <input id="loginPass" type="password" placeholder="password" />
-
-        <label for="loginDevice">Device</label>
-        <input id="loginDevice" type="text" value="Kindle / un-reader" />
-
-        <label for="loginDeviceId">Device ID</label>
-        <input id="loginDeviceId" type="text" />
-
-        <button class="btn" onclick="login()">Sign In</button>
-      </div>
-
-      <div class="box">
-        <h2>Register Company (register)</h2>
-        <label for="regLogin">Username</label>
-        <input id="regLogin" type="text" placeholder="new_login" />
-
-        <label for="regEmail">Email</label>
-        <input id="regEmail" type="email" placeholder="name@example.com" />
-
-        <label for="regPass">Password</label>
-        <input id="regPass" type="password" placeholder="password" />
-
-        <label for="regFirma">Company Name</label>
-        <input id="regFirma" type="text" placeholder="My Company Ltd." />
-
-        <label for="regBranza">Industry</label>
-        <input id="regBranza" type="text" placeholder="e.g. spozywcza / elektroniczna" />
-
-        <button class="btn btn-light" onclick="register()">Create Company</button>
-      </div>
-    </div>
-
-    <!-- GAME VIEW -->
-    <div id="gameView" class="hidden">
-      <div class="tabs">
-        <button class="tab-btn active" onclick="openTab('tabDash', this)">Dashboard</button>
-        <button class="tab-btn" onclick="openTab('tabProd', this)">Production</button>
-        <button class="tab-btn" onclick="openTab('tabMarket', this)">Market</button>
-        <button class="tab-btn" onclick="openTab('tabStaff', this)">Staff</button>
-        <button class="tab-btn" onclick="openTab('tabBank', this)">Bank</button>
-        <button class="tab-btn" onclick="openTab('tabContracts', this)">Contracts</button>
-        <button class="tab-btn" onclick="openTab('tabSpy', this)">Intel</button>
-        <button class="tab-btn" onclick="openTab('tabPublic', this)">Public API</button>
-      </div>
-
-      <!-- DASHBOARD -->
-      <div id="tabDash" class="tab-panel">
-        <div class="box">
-          <h3>Company Overview</h3>
-          <div id="companySummary" class="row">No data yet. Press "Refresh State".</div>
-          <button class="btn" onclick="loadState()">Refresh State</button>
-          <button class="btn btn-light" onclick="callGame('mark_events_read', {})">Mark Events Read</button>
-        </div>
-
-        <div class="box">
-          <h3>Warehouse (Magazyn)</h3>
-          <div id="warehouseTable" class="muted-note">No data loaded yet.</div>
-        </div>
-
-        <div class="box">
-          <h3>Production Queue (Kolejka)</h3>
-          <div id="queueTable" class="muted-note">No data loaded yet.</div>
-        </div>
-
-        <div class="box">
-          <h3>Market Offers (Giełda)</h3>
-          <div id="marketTable" class="muted-note">No data loaded yet.</div>
-        </div>
-
-        <div class="box">
-          <h3>Debug JSON</h3>
-          <button class="btn btn-light" style="margin-top:0;" onclick="toggleRaw()">Show / Hide Raw API JSON</button>
-          <pre id="rawOutput" class="hidden">{}</pre>
-        </div>
-      </div>
-
-      <!-- PRODUCTION & TECH -->
-      <div id="tabProd" class="tab-panel hidden">
-        <div class="box">
-          <h3>Start Production (produce)</h3>
-          <label for="prodId">Item ID</label>
-          <input id="prodId" type="number" placeholder="1" />
-          <label for="prodQty">Quantity</label>
-          <input id="prodQty" type="number" placeholder="100" />
-          <button class="btn" onclick="doProduce()">Produce</button>
-        </div>
-
-        <div class="box">
-          <h3>Unlock / Upgrade Tech</h3>
-          <label for="unlockId">Unlock Item ID (unlock_tech)</label>
-          <input id="unlockId" type="number" placeholder="2" />
-          <button class="btn btn-light" onclick="doUnlockTech()">Unlock License</button>
-
-          <label for="upgTechId">Upgrade Item ID (upgrade_tech)</label>
-          <input id="upgTechId" type="number" placeholder="1" />
-          <label for="upgTechType">Upgrade Type</label>
-          <select id="upgTechType">
-            <option value="poziom_jakosci">poziom_jakosci (Quality)</option>
-            <option value="poziom_wydajnosci">poziom_wydajnosci (Efficiency)</option>
-            <option value="poziom_optymalizacji">poziom_optymalizacji (Optimization)</option>
-          </select>
-          <button class="btn" onclick="doUpgradeTech()">Upgrade Tech</button>
-        </div>
-
-        <div class="box">
-          <h3>Upgrade Facility (upgrade_facility)</h3>
-          <label for="upgFacType">Facility</label>
-          <select id="upgFacType">
-            <option value="poziom_magazynu">poziom_magazynu (Warehouse)</option>
-            <option value="poziom_linii">poziom_linii (Production Line)</option>
-            <option value="poziom_ochrony">poziom_ochrony (Security)</option>
-          </select>
-          <button class="btn" onclick="doUpgradeFacility()">Upgrade Facility</button>
-        </div>
-      </div>
-
-      <!-- MARKET & NPC -->
-      <div id="tabMarket" class="tab-panel hidden">
-        <div class="box">
-          <h3>Sell on Exchange (market_sell)</h3>
-          <label for="msId">Item ID</label>
-          <input id="msId" type="number" />
-          <label for="msQ">Quality Level</label>
-          <input id="msQ" type="number" value="1" />
-          <label for="msQty">Quantity</label>
-          <input id="msQty" type="number" />
-          <label for="msPrice">Unit Price (35%-300% ref)</label>
-          <input id="msPrice" type="number" step="0.01" />
-          <button class="btn" onclick="doMarketSell()">Post Offer</button>
-        </div>
-
-        <div class="box">
-          <h3>Buy / Cancel Exchange Offer</h3>
-          <label for="mbId">Offer ID (market_buy)</label>
-          <input id="mbId" type="number" />
-          <label for="mbQty">Quantity</label>
-          <input id="mbQty" type="number" />
-          <button class="btn" onclick="doMarketBuy()">Buy Offer</button>
-
-          <label for="mcId">Cancel Offer ID (market_cancel)</label>
-          <input id="mcId" type="number" />
-          <button class="btn btn-light" onclick="doMarketCancel()">Cancel Offer</button>
-        </div>
-
-        <div class="box">
-          <h3>NPC Trade</h3>
-          <label for="npcId">Item ID</label>
-          <input id="npcId" type="number" />
-          <label for="npcQ">Quality Level (for sell)</label>
-          <input id="npcQ" type="number" value="1" />
-          <label for="npcQty">Quantity</label>
-          <input id="npcQty" type="number" />
-          <button class="btn btn-light" onclick="doNpcImport()">NPC Import (Q1)</button>
-          <button class="btn" onclick="doNpcSell()">NPC Sell</button>
-        </div>
-      </div>
-
-      <!-- STAFF -->
-      <div id="tabStaff" class="tab-panel hidden">
-        <div class="box">
-          <h3>Hire / Fire Staff</h3>
-          <label for="staffCode">Role Code</label>
-          <select id="staffCode">
-            <option value="pracownik">pracownik (Worker)</option>
-            <option value="kierownik">kierownik (Manager)</option>
-            <option value="ksiegowa">ksiegowa (Accountant)</option>
-            <option value="logistyk">logistyk (Logistics)</option>
-            <option value="kadrowa">kadrowa (HR)</option>
-          </select>
-          <button class="btn" onclick="doHire()">Hire</button>
-          <button class="btn btn-light" onclick="doFire()">Fire</button>
-        </div>
-
-        <div class="box">
-          <h3>Wages &amp; Bonus</h3>
-          <label for="wageMult">Wage Multiplier (80-130%)</label>
-          <input id="wageMult" type="number" min="80" max="130" value="100" />
-          <button class="btn" onclick="doWage()">Set Wages</button>
-          <button class="btn btn-light" onclick="callGame('pay_bonus', {})">Pay Bonus (+15%)</button>
-        </div>
-      </div>
-
-      <!-- BANK -->
-      <div id="tabBank" class="tab-panel hidden">
-        <div class="box">
-          <h3>Take Loan (bank_loan)</h3>
-          <label for="loanAmt">Amount (min 10000)</label>
-          <input id="loanAmt" type="number" min="10000" value="10000" />
-          <label for="loanInstallments">Installments</label>
-          <select id="loanInstallments">
-            <option value="10">10</option>
-            <option value="20">20</option>
-            <option value="30">30</option>
-          </select>
-          <button class="btn" onclick="doLoan()">Borrow</button>
-        </div>
-
-        <div class="box">
-          <h3>Repay Loan (bank_repay)</h3>
-          <label for="repayId">Loan ID</label>
-          <input id="repayId" type="number" />
-          <button class="btn btn-light" onclick="doRepay()">Repay Full</button>
-        </div>
-      </div>
-
-      <!-- CONTRACTS -->
-      <div id="tabContracts" class="tab-panel hidden">
-        <div class="box">
-          <h3>B2B Contract Proposal / Counter</h3>
-          <label for="cId">Contract ID (for counter only)</label>
-          <input id="cId" type="number" />
-          <label for="cRola">Role</label>
-          <select id="cRola">
-            <option value="kupujacy">kupujacy (Buyer)</option>
-            <option value="sprzedajacy">sprzedajacy (Seller)</option>
-          </select>
-          <label for="cKontrahent">Partner Company ID</label>
-          <input id="cKontrahent" type="number" />
-          <label for="cTowar">Item ID</label>
-          <input id="cTowar" type="number" />
-          <label for="cJakosc">Min Quality</label>
-          <input id="cJakosc" type="number" value="1" />
-          <label for="cIlosc">Quantity per Delivery</label>
-          <input id="cIlosc" type="number" />
-          <label for="cCena">Unit Price</label>
-          <input id="cCena" type="number" step="0.01" />
-          <label for="cInterwal">Interval (hours)</label>
-          <input id="cInterwal" type="number" value="24" />
-          <label for="cLiczba">Number of Deliveries</label>
-          <input id="cLiczba" type="number" value="5" />
-          <label for="cKaraBrak">Missed Delivery Penalty</label>
-          <input id="cKaraBrak" type="number" value="0" />
-          <label for="cKaraZerw">Termination Penalty</label>
-          <input id="cKaraZerw" type="number" value="0" />
-          <button class="btn" onclick="doContractPropose()">Propose</button>
-          <button class="btn btn-light" onclick="doContractCounter()">Counter</button>
-        </div>
-
-        <div class="box">
-          <h3>Contract Actions</h3>
-          <label for="cActId">Contract ID</label>
-          <input id="cActId" type="number" />
-          <button class="btn" onclick="doContractAction('contract_accept')">Accept</button>
-          <button class="btn btn-light" onclick="doContractAction('contract_reject')">Reject</button>
-          <button class="btn btn-light" onclick="doContractAction('contract_terminate')">Terminate</button>
-        </div>
-      </div>
-
-      <!-- INTEL -->
-      <div id="tabSpy" class="tab-panel hidden">
-        <div class="box">
-          <h3>Spy Action (every 30 min)</h3>
-          <label for="spyTarget">Target Company ID</label>
-          <input id="spyTarget" type="number" />
-          <label for="spyType">Type</label>
-          <select id="spyType">
-            <option value="podstawowy">podstawowy (Basic)</option>
-            <option value="magazyn">magazyn (Warehouse)</option>
-            <option value="ksiegowosc">ksiegowosc (Accounting)</option>
-          </select>
-          <button class="btn" onclick="doSpy()">Run Spy Action</button>
-        </div>
-
-        <div class="box">
-          <h3>Report Competitor (3 000 PLN)</h3>
-          <label for="repTarget">Target Company ID</label>
-          <input id="repTarget" type="number" />
-          <label for="repInst">Agency</label>
-          <select id="repInst">
-            <option value="pip">pip</option>
-            <option value="wios">wios</option>
-            <option value="us">us</option>
-          </select>
-          <button class="btn btn-light" onclick="doReport()">Send Inspection</button>
-        </div>
-      </div>
-
-      <!-- PUBLIC API -->
-      <div id="tabPublic" class="tab-panel hidden">
-        <div class="box">
-          <h3>Public Read-Only API</h3>
-          <label for="extApiKey">X-API-Key</label>
-          <input id="extApiKey" type="text" placeholder="your_api_key" />
-          <button class="btn" onclick="callExternal('stats')">Stats</button>
-          <button class="btn btn-light" onclick="callExternal('ranking&limit=20')">Ranking (20)</button>
-          <button class="btn btn-light" onclick="callExternal('market')">Market</button>
-
-          <label for="extCompanyId">Company ID</label>
-          <input id="extCompanyId" type="number" placeholder="1" />
-          <button class="btn btn-light" onclick="callExternal('company&id=' + val('extCompanyId'))">Get Company</button>
-
-          <pre id="extOutput" style="margin-top:10px;">{}</pre>
-        </div>
-      </div>
-    </div>
+  <div class="frame-wrap">
+    <iframe
+      id="biznesFrame"
+      src="https://biznes.ct8.pl"
+      title="Biznes.ct8.pl"
+      allowfullscreen>
+    </iframe>
   </div>
 
-  <div class="footer">
-    un-reader &bull; E-Ink Biznes Client &bull; API: biznes.ct8.pl
-  </div>
-
-<script>
-  var AUTH_URL = 'https://biznes.ct8.pl/api_auth.php';
-  var GAME_URL = 'https://biznes.ct8.pl/api_game.php';
-  var EXT_URL  = 'https://biznes.ct8.pl/api_external.php';
-
-  var token = '';
-  var deviceId = '';
-  try {
-    token = localStorage.getItem('biznes_token') || '';
-    deviceId = localStorage.getItem('biznes_device_id') || '';
-    if (!deviceId) {
-      deviceId = 'kindle_' + Math.floor(Math.random() * 1000000000);
-      localStorage.setItem('biznes_device_id', deviceId);
+  <script>
+    function reloadFrame() {
+      var frame = document.getElementById('biznesFrame');
+      frame.src = frame.src;
     }
-  } catch (e) {
-    deviceId = 'kindle_' + Math.floor(Math.random() * 1000000000);
-  }
-  document.getElementById('loginDeviceId').value = deviceId;
+  </script>
 
-  function val(id) {
-    var el = document.getElementById(id);
-    return el ? el.value.replace(/^\s+|\s+$/g, '') : '';
-  }
-
-  function escHtml(str) {
-    if (str === null || str === undefined) return '-';
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
-  function setStatus(msg) {
-    document.getElementById('statusBox').innerHTML = msg;
-  }
-
-  function hasClass(el, cls) {
-    return (' ' + el.className + ' ').indexOf(' ' + cls + ' ') > -1;
-  }
-
-  function addClass(el, cls) {
-    if (!hasClass(el, cls)) {
-      el.className = (el.className ? el.className + ' ' : '') + cls;
-    }
-  }
-
-  function removeClass(el, cls) {
-    el.className = (' ' + el.className + ' ').replace(' ' + cls + ' ', ' ').replace(/^\s+|\s+$/g, '');
-  }
-
-  function toggleRaw() {
-    var el = document.getElementById('rawOutput');
-    if (hasClass(el, 'hidden')) {
-      removeClass(el, 'hidden');
-    } else {
-      addClass(el, 'hidden');
-    }
-  }
-
-  function openTab(tabId, btn) {
-    var panels = document.getElementsByClassName('tab-panel');
-    var i;
-    for (i = 0; i < panels.length; i++) {
-      addClass(panels[i], 'hidden');
-    }
-    removeClass(document.getElementById(tabId), 'hidden');
-
-    var btns = document.getElementsByClassName('tab-btn');
-    for (i = 0; i < btns.length; i++) {
-      removeClass(btns[i], 'active');
-    }
-    addClass(btn, 'active');
-  }
-
-  function updateUI() {
-    var authView = document.getElementById('authView');
-    var gameView = document.getElementById('gameView');
-    var btnLogout = document.getElementById('btnLogout');
-    var btnRefresh = document.getElementById('btnRefresh');
-    if (token) {
-      addClass(authView, 'hidden');
-      removeClass(gameView, 'hidden');
-      removeClass(btnLogout, 'hidden');
-      removeClass(btnRefresh, 'hidden');
-    } else {
-      removeClass(authView, 'hidden');
-      addClass(gameView, 'hidden');
-      addClass(btnLogout, 'hidden');
-      addClass(btnRefresh, 'hidden');
-    }
-  }
-
-  function buildDynamicTable(items, emptyText) {
-    if (!items || !items.length) {
-      return '<div class="muted-note">' + escHtml(emptyText) + '</div>';
-    }
-    var keys = [];
-    var k;
-    for (k in items[0]) {
-      if (items[0].hasOwnProperty(k)) {
-        keys.push(k);
-      }
-    }
-    if (!keys.length) {
-      return '<div class="muted-note">' + escHtml(emptyText) + '</div>';
-    }
-    var html = '<table class="eink-table"><thead><tr>';
-    var i, j;
-    for (i = 0; i < keys.length; i++) {
-      html += '<th>' + escHtml(keys[i]) + '</th>';
-    }
-    html += '</tr></thead><tbody>';
-    for (i = 0; i < items.length; i++) {
-      html += '<tr>';
-      for (j = 0; j < keys.length; j++) {
-        html += '<td>' + escHtml(items[i][keys[j]]) + '</td>';
-      }
-      html += '</tr>';
-    }
-    html += '</tbody></table>';
-    return html;
-  }
-
-  function renderDashboard(data) {
-    var firma = data.firma || (data.data && data.data.firma) || null;
-    if (firma) {
-      var html = '<table class="eink-table"><tbody>';
-      html += '<tr><th>Company</th><td>' + escHtml(firma.nazwa || firma.nazwa_firmy || '-') + '</td></tr>';
-      html += '<tr><th>Cash</th><td>' + escHtml(firma.gotowka !== undefined ? firma.gotowka + ' PLN' : '-') + '</td></tr>';
-      html += '<tr><th>Industry</th><td>' + escHtml(firma.branza || '-') + '</td></tr>';
-      if (firma.poziom_magazynu !== undefined) {
-        html += '<tr><th>Warehouse Lvl</th><td>' + escHtml(firma.poziom_magazynu) + '</td></tr>';
-      }
-      if (firma.poziom_linii !== undefined) {
-        html += '<tr><th>Prod. Line Lvl</th><td>' + escHtml(firma.poziom_linii) + '</td></tr>';
-      }
-      if (firma.poziom_ochrony !== undefined) {
-        html += '<tr><th>Security Lvl</th><td>' + escHtml(firma.poziom_ochrony) + '</td></tr>';
-      }
-      html += '</tbody></table>';
-      document.getElementById('companySummary').innerHTML = html;
-    }
-
-    var magazyn = data.magazyn || (data.data && data.data.magazyn) || [];
-    document.getElementById('warehouseTable').innerHTML =
-      buildDynamicTable(magazyn, 'Warehouse is empty.');
-
-    var kolejka = data.kolejka || (data.data && data.data.kolejka) || [];
-    document.getElementById('queueTable').innerHTML =
-      buildDynamicTable(kolejka, 'No active production orders.');
-
-    var gielda = data.gielda || (data.data && data.data.gielda) || [];
-    document.getElementById('marketTable').innerHTML =
-      buildDynamicTable(gielda, 'No market offers available.');
-  }
-
-  function xhrPost(url, payload, useBearer, cb) {
-    var xhr = new XMLHttpRequest();
-    xhr.open('POST', url, true);
-    xhr.setRequestHeader('Content-Type', 'application/json');
-    if (useBearer && token) {
-      xhr.setRequestHeader('Authorization', 'Bearer ' + token);
-    }
-    xhr.onreadystatechange = function () {
-      if (xhr.readyState === 4) {
-        if (xhr.status === 401) {
-          token = '';
-          try { localStorage.removeItem('biznes_token'); } catch (e) {}
-          updateUI();
-          setStatus('Error 401: Token missing or expired.');
-          return;
-        }
-        if (xhr.status === 403) {
-          setStatus('Error 403: Invalid X-API-Key.');
-          return;
-        }
-        if (xhr.status === 405) {
-          setStatus('Error 405: Method not allowed.');
-          return;
-        }
-        if (xhr.status === 429) {
-          setStatus('Error 429: Rate limit exceeded.');
-          return;
-        }
-        var data = null;
-        try {
-          data = JSON.parse(xhr.responseText);
-        } catch (e) {
-          setStatus('Response error (HTTP ' + xhr.status + '): invalid JSON.');
-          return;
-        }
-        cb(data);
-      }
-    };
-    xhr.onerror = function () {
-      setStatus('Network error. Check connection or CORS.');
-    };
-    xhr.send(JSON.stringify(payload));
-  }
-
-  function login() {
-    setStatus('Signing in...');
-    xhrPost(AUTH_URL, {
-      action: 'token_login',
-      login: val('loginUser'),
-      haslo: val('loginPass'),
-      urzadzenie: val('loginDevice') || 'Kindle / un-reader',
-      device_id: val('loginDeviceId') || deviceId
-    }, false, function (data) {
-      if (data.status === 'success' && data.token) {
-        token = data.token;
-        try { localStorage.setItem('biznes_token', token); } catch (e) {}
-        updateUI();
-        setStatus('Logged in. Token expires: ' + (data.expires_at || '30 days'));
-        loadState();
-      } else {
-        setStatus('Login failed: ' + (data.message || 'Check credentials.'));
-      }
-    });
-  }
-
-  function register() {
-    setStatus('Registering company...');
-    xhrPost(AUTH_URL, {
-      action: 'register',
-      login: val('regLogin'),
-      email: val('regEmail'),
-      haslo: val('regPass'),
-      nazwa_firmy: val('regFirma'),
-      branza: val('regBranza')
-    }, false, function (data) {
-      if (data.status === 'success') {
-        setStatus('Company created. You can log in now.');
-      } else {
-        setStatus('Register failed: ' + (data.message || 'Error'));
-      }
-    });
-  }
-
-  function logout() {
-    xhrPost(AUTH_URL, { action: 'token_logout' }, true, function () {
-      token = '';
-      try { localStorage.removeItem('biznes_token'); } catch (e) {}
-      updateUI();
-      setStatus('Logged out.');
-    });
-    token = '';
-    try { localStorage.removeItem('biznes_token'); } catch (e) {}
-    updateUI();
-  }
-
-  function callGame(action, params) {
-    var payload = { action: action };
-    var k;
-    for (k in params) {
-      if (params.hasOwnProperty(k)) {
-        payload[k] = params[k];
-      }
-    }
-    setStatus('Sending: ' + action + '...');
-    xhrPost(GAME_URL, payload, true, function (data) {
-      document.getElementById('rawOutput').innerHTML = escHtml(JSON.stringify(data, null, 2));
-      if (data.status === 'success') {
-        setStatus('OK: ' + action);
-        if (action === 'state') {
-          renderDashboard(data);
-        }
-      } else {
-        setStatus('Error (' + action + '): ' + (data.message || 'Request rejected'));
-      }
-    });
-  }
-
-  function loadState() { callGame('state', {}); }
-  function doProduce() { callGame('produce', { id_towaru: Number(val('prodId')), ilosc: Number(val('prodQty')) }); }
-  function doUnlockTech() { callGame('unlock_tech', { id_towaru: Number(val('unlockId')) }); }
-  function doUpgradeTech() { callGame('upgrade_tech', { id_towaru: Number(val('upgTechId')), typ: val('upgTechType') }); }
-  function doUpgradeFacility() { callGame('upgrade_facility', { typ: val('upgFacType') }); }
-  function doMarketSell() { callGame('market_sell', { id_towaru: Number(val('msId')), poziom_jakosci: Number(val('msQ')), ilosc: Number(val('msQty')), cena: Number(val('msPrice')) }); }
-  function doMarketBuy() { callGame('market_buy', { id_oferty: Number(val('mbId')), ilosc: Number(val('mbQty')) }); }
-  function doMarketCancel() { callGame('market_cancel', { id_oferty: Number(val('mcId')) }); }
-  function doNpcImport() { callGame('npc_import', { id_towaru: Number(val('npcId')), ilosc: Number(val('npcQty')) }); }
-  function doNpcSell() { callGame('npc_sell', { id_towaru: Number(val('npcId')), poziom_jakosci: Number(val('npcQ')), ilosc: Number(val('npcQty')) }); }
-  function doHire() { callGame('hire_staff', { kod: val('staffCode') }); }
-  function doFire() { callGame('fire_staff', { kod: val('staffCode') }); }
-  function doWage() { callGame('set_wage_multiplier', { mnoznik: Number(val('wageMult')) }); }
-  function doLoan() { callGame('bank_loan', { kwota: Number(val('loanAmt')), raty: Number(val('loanInstallments')) }); }
-  function doRepay() { callGame('bank_repay', { id_kredytu: Number(val('repayId')) }); }
-  function doSpy() { callGame('spy_action', { id_celu: Number(val('spyTarget')), typ: val('spyType') }); }
-  function doReport() { callGame('report_competitor', { id_celu: Number(val('repTarget')), instytucja: val('repInst') }); }
-
-  function contractData() {
-    return {
-      rola: val('cRola'),
-      id_kontrahenta: Number(val('cKontrahent')),
-      id_towaru: Number(val('cTowar')),
-      min_jakosc: Number(val('cJakosc')),
-      ilosc_na_dostawe: Number(val('cIlosc')),
-      cena_jednostkowa: Number(val('cCena')),
-      interwal_godz: Number(val('cInterwal')),
-      liczba_dostaw: Number(val('cLiczba')),
-      kara_brak_dostawy: Number(val('cKaraBrak')),
-      kara_zerwanie: Number(val('cKaraZerw'))
-    };
-  }
-  function doContractPropose() { callGame('contract_propose', contractData()); }
-  function doContractCounter() {
-    var d = contractData();
-    d.id_kontraktu = Number(val('cId'));
-    callGame('contract_counter', d);
-  }
-  function doContractAction(act) {
-    callGame(act, { id_kontraktu: Number(val('cActId')) });
-  }
-
-  function callExternal(endpoint) {
-    var xhr = new XMLHttpRequest();
-    xhr.open('GET', EXT_URL + '?endpoint=' + endpoint, true);
-    xhr.setRequestHeader('X-API-Key', val('extApiKey'));
-    setStatus('Loading public API: ' + endpoint + '...');
-    xhr.onreadystatechange = function () {
-      if (xhr.readyState === 4) {
-        if (xhr.status !== 200) {
-          setStatus('Public API HTTP ' + xhr.status);
-          return;
-        }
-        try {
-          var data = JSON.parse(xhr.responseText);
-          document.getElementById('extOutput').innerHTML = escHtml(JSON.stringify(data, null, 2));
-          setStatus('Loaded: ' + endpoint);
-        } catch (e) {
-          setStatus('Invalid JSON from public API.');
-        }
-      }
-    };
-    xhr.send();
-  }
-
-  updateUI();
-  if (token) {
-    loadState();
-  }
-</script>
 </body>
 </html>
