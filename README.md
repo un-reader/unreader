@@ -1,5 +1,6 @@
 # Un-Reader BBS
 ![logo](static/apple-touch-icon.png)
+
 A retro, brutalist, e-ink style Bulletin Board System (BBS) designed for ultra-low latency, crisp legibility, and high modularity. Built to run smoothly on everything from standard desktop browsers to low-refresh-rate e-readers like Kindles.
 
 
