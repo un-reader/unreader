@@ -72,7 +72,7 @@ function setStorageItem(key, value) {
     ];
 
     const GAMES_DATABASE = [
-      { name: 'AutoTycoon', desc: 'A fun tycoon based game.', url: '/autotycoon/main.html' },   
+      { name: 'AUTO TYCOON', desc: 'A fun tycoon based game.', url: '/autotycoon/main.html' },   
       { name: 'CASINO', desc: 'XP Casino: Blackjack, Slots, Roulette, Half-or-Nothing, Texas Hold\'em. Play free or bet XP.', url: '/casino/casino.html' },
       { name: 'OREGON TRAIL', desc: "Play the original 1970 teletext version!", url: '/oregon/oregon_trail.html' },
       { name: 'REVERSI', desc: 'A remake of Reversi.', url: '/reversi/reversi.html' },
