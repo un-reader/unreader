@@ -66,7 +66,7 @@ OASIS_TEST_DB_URL="postgres://user:pass@host:port/test_db" npm run test:oasis-db
 ### Core Developers
 * **[tock-dev](https://github.com/tock-dev)** — Core developer & project maintainer.
 * **[KodiGamingYT](https://github.com/KodiGamingYT)** — Redesigned the homepage dashboard (`index.html`) with unified styling, preferences, and modular portal cards. Also added a Windows 10 VM streaming system (self-hosted), built a GitHub client, and contributed to Dark Mode.
-* **[SuprUsr124](https://github.com/SuprUsr123)** — Beta tester and maintainer. Fixed Dark Mode, rewrote the Pokédex, ported *Oregon Trail*, *Reversi*, and *Portal: The Kindle Version* to the web, and kept the site alive with bug fixes and QOL updates.
+* **[SuprUsr124](https://github.com/SuprUsr123)** — Beta tester and maintainer. Fixed Dark Mode, rewrote the Pokédex, ported *Oregon Trail*, *Reversi* to the web for Kindles, and made a Portal fangame called *Portal: The Kindle Version*, added to the economy system with a game called Oasis Steward (this name is so god awful) and kept the site alive with bug fixes and QoL updates.
 * **[Blockwobble](https://github.com/Blockwobble)** — Games, miscellaneous features, and emotional support.
 * **[yumyum96](https://github.com/codeiscool72)** — Built the screensaver prototype and the XP/karma system (complete with an economy).
 
