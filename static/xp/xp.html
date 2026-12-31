@@ -90,6 +90,11 @@
     .wallet-values { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .wallet-value { min-width: 0; padding: 6px; border: 1px solid currentColor; }
     .wallet-value .big { font-size: 25px; }
+    .leaderboard-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed currentColor; }
+    .leaderboard-row:last-child { border-bottom: 0; }
+    .leaderboard-rank { flex: 0 0 32px; font-weight: bold; }
+    .leaderboard-name { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+    .leaderboard-xp { flex: 0 0 auto; font-weight: bold; }
 
     .big {
       font-size: 32px;
@@ -239,6 +244,7 @@
     <a class="paper-btn" href="#daily-claim-panel">DAILY</a>
     <a class="paper-btn" href="#send-panel">SEND</a>
     <a class="paper-btn" href="#shop-panel">SHOP</a>
+    <a class="paper-btn" href="#leaderboard-panel">LEADERBOARD</a>
     <a class="paper-btn" href="#activity-panel">ACTIVITY</a>
   </nav>
 
@@ -300,6 +306,12 @@
     <h2>SHOP</h2>
     <div class="hint">Three message backgrounds are free. The rest, and the badges, cost XP. Bought badges show on your profile; you can choose which one to display from your profile.</div>
     <div id="xp-shop">Loading...</div>
+  </section>
+
+  <section class="panel" id="leaderboard-panel">
+    <h2>XP LEADERBOARD</h2>
+    <div class="hint">Top 50 accounts by current XP balance.</div>
+    <div id="xp-leaderboard" aria-live="polite"><div class="empty">Loading...</div></div>
   </section>
 
   <section class="panel" id="activity-panel">
@@ -457,6 +469,39 @@
         });
       }
 
+      function loadLeaderboard() {
+        request('GET', '/api/xp/leaderboard', null, function (status, data) {
+          var box = $('xp-leaderboard');
+          while (box.firstChild) box.removeChild(box.firstChild);
+          if (status !== 200 || !data || !data.entries) {
+            box.textContent = 'Could not load the leaderboard.';
+            return;
+          }
+          if (!data.entries.length) {
+            box.textContent = 'No XP balances yet.';
+            return;
+          }
+          for (var i = 0; i < data.entries.length; i++) {
+            var entry = data.entries[i];
+            var row = document.createElement('div');
+            row.className = 'leaderboard-row';
+            var rank = document.createElement('span');
+            rank.className = 'leaderboard-rank';
+            rank.textContent = '#' + (i + 1);
+            var name = document.createElement('span');
+            name.className = 'leaderboard-name';
+            name.textContent = '@' + entry.username;
+            var xp = document.createElement('span');
+            xp.className = 'leaderboard-xp';
+            xp.textContent = entry.xp + ' XP';
+            row.appendChild(rank);
+            row.appendChild(name);
+            row.appendChild(xp);
+            box.appendChild(row);
+          }
+        });
+      }
+
       $('xp-claim').onclick = function () {
         if (pending) return;
         pending = true;
@@ -606,6 +651,7 @@
       loadSummary();
       loadLedger();
       loadShop();
+      loadLeaderboard();
     })();
   </script>
 </body>

@@ -4790,6 +4790,23 @@ app.get('/api/xp/me', authenticateToken, async (req, res) => {
   }
 });
 
+app.get('/api/xp/leaderboard', authenticateToken, async (req, res) => {
+  try {
+    const result = await db.query(
+      `SELECT w.username, w.balance::int AS xp
+         FROM xp_wallets w
+         JOIN users u ON u.username = w.username
+        WHERE w.balance > 0 AND NOT ${adminUserSql('u')}
+        ORDER BY w.balance DESC, LOWER(w.username) ASC
+        LIMIT 50;`,
+    );
+    res.json({ entries: result.rows });
+  } catch (err) {
+    log('XP leaderboard load failed:', err.message);
+    res.status(500).json({ error: 'Could not load the XP leaderboard.' });
+  }
+});
+
 app.post('/api/xp/daily-claim', authenticateToken, async (req, res) => {
   try {
     const granted = await claimDailyXp(req.user.username);

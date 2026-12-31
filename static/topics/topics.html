@@ -105,15 +105,15 @@
       }
       .message-reactions-toggle,
       .message-reaction {
+        box-sizing: border-box;
         min-height: 28px;
+        height: 28px;
         margin: 2px 3px 2px 0;
         padding: 3px 6px;
         border: 2px solid black;
         background: white;
-        box-shadow: 1px 1px 0 black;
-        font:
-          bold 10px Arial,
-          sans-serif;
+        box-shadow: 2px 2px 0 black;
+        font: bold 10px monospace;
         cursor: pointer;
       }
       .message-reaction.selected {
@@ -124,15 +124,17 @@
         margin-left: 4px;
       }
       .message-reaction-count {
+        box-sizing: border-box;
+        min-height: 28px;
+        height: 28px;
         display: inline-block;
         margin: 2px;
         padding: 3px 5px;
-        border: 1px solid black;
+        border: 2px solid black;
         background: white;
         color: black;
-        font:
-          bold 11px Arial,
-          sans-serif;
+        box-shadow: 2px 2px 0 black;
+        font: bold 10px monospace;
         cursor: pointer;
       }
       .message-reactions-menu {
