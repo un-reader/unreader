@@ -26,8 +26,8 @@ const AID_UNIT_LIMIT = 10;
 const AID_DAILY_UNIT_LIMIT = 20;
 const WONDER_DAILY_POINT_LIMIT = 30;
 const LEADERBOARD_LIMIT = 20;
-// Version 2 games keep their own coins. Older games had coins mirrored from the XP wallet.
-const STATE_VERSION = 2;
+// Version 3 games use the owner's site-wide XP wallet; legacy purses are migrated once.
+const STATE_VERSION = 3;
 const WONDER_MIN_SHARE = WONDERS.great_cistern.minShare;
 const STATIC_CATALOG = engine.catalog();
 const ONLINE_STATUS = {
@@ -106,8 +106,6 @@ async function loadState(q, id, owner, lockRow, includeListing) {
     height: row.height,
     food: row.food,
     water: row.water,
-    // Older oases had no coins of their own. Give them a starting purse once.
-    coins: legacy ? Math.max(Number(row.coins) || 0, 40) : row.coins,
     materials: legacy && !row.materials ? 8 : row.materials,
     goods: row.goods,
     morale: row.morale,
@@ -232,11 +230,11 @@ function extraOf(a) {
 async function saveResult(client, result) {
   const a = result.state;
   await client.query(
-    `UPDATE oasis_games SET season = $2, width = $3, height = $4, food = $5, water = $6, coins = $7,
-       materials = $8, goods = $9, morale = $10, population = $11, skill_points = $12, forecast = $13,
-       last_disaster = $14, status = $15, score = $16, extra = $17, updated_at = $18
+    `UPDATE oasis_games SET season = $2, width = $3, height = $4, food = $5, water = $6,
+       materials = $7, goods = $8, morale = $9, population = $10, skill_points = $11, forecast = $12,
+       last_disaster = $13, status = $14, score = $15, extra = $16, updated_at = $17
      WHERE id = $1;`,
-    [a.id, a.season, a.width, a.height, a.food, a.water, a.coins, a.materials, a.goods, a.morale,
+    [a.id, a.season, a.width, a.height, a.food, a.water, a.materials, a.goods, a.morale,
       a.population, a.skillPoints, a.forecast ? JSON.stringify(a.forecast) : null, a.lastDisaster,
       a.status, engine.scoreOf(a), JSON.stringify(extraOf(a)), Date.now()]
   );
@@ -245,8 +243,8 @@ async function saveResult(client, result) {
     result.newSkills.map(skillId => [a.id, skillId]));
   await insertRows(client, 'oasis_events', ['game_id', 'season', 'kind', 'message'],
     result.events.map(event => [a.id, event.season, event.kind, event.message]));
-  await insertRows(client, 'oasis_trades', ['game_id', 'season', 'action', 'resource', 'amount', 'coins'],
-    result.tradeLog.map(trade => [a.id, trade.season, trade.action, trade.resource, trade.amount, trade.coins]));
+  await insertRows(client, 'oasis_trades', ['game_id', 'season', 'action', 'resource', 'amount', 'xp'],
+    result.tradeLog.map(trade => [a.id, trade.season, trade.action, trade.resource, trade.amount, trade.xp]));
 }
 
 // Today's window for daily limits, matching the XP transfer limit (UTC midnight).
@@ -258,15 +256,7 @@ function utcDayStart() {
 
 async function walletInfo(q, owner) {
   const w = await q.query('SELECT balance FROM xp_wallets WHERE username = $1;', [owner]);
-  const used = await q.query(
-    `SELECT COALESCE(SUM(delta), 0)::int AS used FROM xp_ledger
-     WHERE username = $1 AND kind = 'oasis_exchange' AND created_at >= $2;`,
-    [owner, utcDayStart()]
-  );
-  return {
-    xp: w.rows[0] ? Number(w.rows[0].balance) : 0,
-    exchangeLeft: Math.max(0, engine.EXCHANGE_DAILY_XP_CAP - Number(used.rows[0].used))
-  };
+  return { xp: w.rows[0] ? Number(w.rows[0].balance) : 0 };
 }
 
 function applyAction(state, body) {
@@ -331,10 +321,7 @@ function gameSummaryOf(state, info) {
     water: state.water,
     materials: state.materials,
     goods: state.goods,
-    coins: state.coins,
-    // XP is only known on full loads and after an exchange. Omitted otherwise.
-    xp: info && info.xp !== undefined ? info.xp : undefined,
-    exchangeLeft: info && info.exchangeLeft !== undefined ? info.exchangeLeft : undefined,
+    xp: info && info.xp !== undefined ? info.xp : (Number(state.xp) || 0),
     morale: state.morale,
     population: state.population,
     capacity: engine.housingCapacity(state),
