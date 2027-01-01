@@ -1278,7 +1278,15 @@ var BUILDING_EMOJI = {
   palm: '🌴',
   windbreak: '🛡️',
   roost: '🐦',
-  granary: '🌾'
+  granary: '🌾',
+  house: '🏠',
+  quarry: '⛏️',
+  workshop: '🛠️',
+  press: '🏺',
+  clinic: '🏥',
+  plaza: '🏛️',
+  watchtower: '🗼',
+  caravanserai: '🏕️'
 };
 
 function $(id) { return document.getElementById(id); }
@@ -2080,7 +2088,7 @@ function renderMap(data) {
         (isThreat ? ', at risk' : '');
       b.setAttribute('data-base-label', ariaLabel);
       b.setAttribute('aria-label', ariaLabel);
-      var icon = t.building ? BUILDING_EMOJI[t.building] : TERRAIN_EMOJI[t.terrain];
+      var icon = t.building ? (BUILDING_EMOJI[t.building] || '🧰') : TERRAIN_EMOJI[t.terrain];
       var label = t.building ? defs[t.building].name : TERRAIN_SHORT[t.terrain];
       var iconNode = el('span', 'tile-icon', icon || '');
       iconNode.setAttribute('aria-hidden', 'true');
@@ -2273,7 +2281,7 @@ function addTool(box, id, label, disabled, locked, displayName, displayCost) {
   b.title = label;
   b.setAttribute('aria-pressed', tool === id ? 'true' : 'false');
   var icons = { inspect: '🔎', demolish: '🪓' };
-  var icon = icons[id] || BUILDING_EMOJI[id] || '□';
+  var icon = icons[id] || BUILDING_EMOJI[id] || '🧰';
   b.appendChild(el('span', 'tool-icon', icon));
   b.appendChild(el('span', 'tool-name', displayName || label));
   if (typeof displayCost === 'number') b.appendChild(el('span', 'tool-cost', displayCost + ' XP'));
@@ -2751,7 +2759,7 @@ function openPublicOasis(id, fallbackName) {
         var name = building ? building.name : (TERRAIN_SHORT[tile.terrain] || tile.terrain);
         var item = el('div', 'public-oasis-tile t-' + tile.terrain);
         item.style.height = tileSize + 'px';
-        item.appendChild(el('span', 'public-oasis-tile-icon', building ? (BUILDING_EMOJI[tile.building] || 'B') : (TERRAIN_EMOJI[tile.terrain] || '?')));
+        item.appendChild(el('span', 'public-oasis-tile-icon', building ? (BUILDING_EMOJI[tile.building] || '🧰') : (TERRAIN_EMOJI[tile.terrain] || '❔')));
         item.appendChild(el('span', 'public-oasis-tile-label', name));
         item.setAttribute('aria-label', 'Column ' + (x + 1) + ', row ' + (y + 1) + ': ' + name);
         item.title = name;
