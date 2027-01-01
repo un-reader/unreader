@@ -11,6 +11,7 @@
 import express from 'express';
 import { randomUUID, randomInt } from 'node:crypto';
 import * as engine from './oasis-engine.js';
+import { WONDERS, WONDER_POINTS } from './oasis-content.js';
 
 const MAX_GAMES_PER_USER = 10;
 const ID_RE = /^[0-9a-f-]{36}$/;
@@ -21,6 +22,13 @@ const OFFER_AMOUNT_LIMIT = 20;
 const OFFER_XP_LIMIT = 20;
 const XP_BALANCE_LIMIT = 2147483647;
 const XP_DAILY_TRANSFER_LIMIT = 20;
+const AID_UNIT_LIMIT = 10;
+const AID_DAILY_UNIT_LIMIT = 20;
+const WONDER_DAILY_POINT_LIMIT = 30;
+const LEADERBOARD_LIMIT = 20;
+// Version 2 games keep their own coins. Older games had coins mirrored from the XP wallet.
+const STATE_VERSION = 2;
+const WONDER_MIN_SHARE = WONDERS.great_cistern.minShare;
 const STATIC_CATALOG = engine.catalog();
 const ONLINE_STATUS = {
   available: true,
@@ -47,34 +55,49 @@ async function withTransaction(db, fn) {
   }
 }
 
-// Loads a game, its tiles, and its skills in a single SQL round trip.
-// Optionally returns whether the game is listed for online trade.
-// Works with either the shared db object or a transaction client.
+// Loads a game, its tiles, its skills, and any community-wonder perks in a single SQL round trip.
+// Pass owner = null to load someone else's game (used for aid). Optionally returns whether
+// the game is listed for online trade. Works with the shared db object or a transaction client.
 async function loadState(q, id, owner, lockRow, includeListing) {
   const listingCol = includeListing
     ? `, EXISTS (SELECT 1 FROM oasis_trade_listings l WHERE l.game_id = g.id) AS is_listed`
     : '';
   const lockClause = lockRow ? ' FOR UPDATE OF g' : '';
+  const ownerClause = owner === null ? '' : ' AND g.owner = $2';
+  const params = owner === null ? [id] : [id, owner];
   const g = await q.query(
     `SELECT g.*,
        COALESCE(
          (SELECT json_agg(json_build_object(
-           'x', t.x, 'y', t.y, 'terrain', t.terrain, 'building', t.building, 'soil', t.soil
+           'x', t.x, 'y', t.y, 'terrain', t.terrain, 'building', t.building, 'soil', t.soil, 'feature', t.feature
          ) ORDER BY t.y, t.x) FROM oasis_tiles t WHERE t.game_id = g.id),
          '[]'::json
        ) AS tiles_json,
        COALESCE(
          (SELECT json_agg(s.skill_id) FROM oasis_skills s WHERE s.game_id = g.id),
          '[]'::json
-       ) AS skills_json${listingCol}
+       ) AS skills_json,
+       COALESCE(
+         (SELECT json_agg(w.id) FROM oasis_wonders w
+          WHERE w.completed_at IS NOT NULL
+            AND COALESCE((SELECT SUM(c.points) FROM oasis_wonder_contrib c
+                          WHERE c.wonder_id = w.id AND c.owner = g.owner), 0) >= ${WONDER_MIN_SHARE}),
+         '[]'::json
+       ) AS wonders_json${listingCol}
      FROM oasis_games g
-     WHERE g.id = $1 AND g.owner = $2${lockClause};`,
-    [id, owner]
+     WHERE g.id = $1${ownerClause}${lockClause};`,
+    params
   );
   if (!g.rows[0]) return null;
   const row = g.rows[0];
-  const status = engine.statusForSeason(row.status, row.season);
-  const state = {
+  const statsForStatus = (row.extra && row.extra.stats) || {};
+  const status = engine.statusForSeason(row.status, row.season, !!statsForStatus.endless);
+  const extra = row.extra && typeof row.extra === 'object' ? row.extra : {};
+  const legacy = !(Number(extra.v) >= STATE_VERSION);
+  const perks = (Array.isArray(row.wonders_json) ? row.wonders_json : [])
+    .map(wonderId => WONDERS[wonderId] && WONDERS[wonderId].perk)
+    .filter(Boolean);
+  const state = engine.normalizeState({
     id: row.id,
     name: row.name,
     seed: row.seed,
@@ -83,7 +106,10 @@ async function loadState(q, id, owner, lockRow, includeListing) {
     height: row.height,
     food: row.food,
     water: row.water,
-    coins: row.coins,
+    // Older oases had no coins of their own. Give them a starting purse once.
+    coins: legacy ? Math.max(Number(row.coins) || 0, 40) : row.coins,
+    materials: legacy && !row.materials ? 8 : row.materials,
+    goods: row.goods,
     morale: row.morale,
     population: row.population,
     skillPoints: row.skill_points,
@@ -91,9 +117,24 @@ async function loadState(q, id, owner, lockRow, includeListing) {
     lastDisaster: row.last_disaster,
     status,
     firstBoard: !!row.first_board,
+    wasPrimary: !!row.was_primary,
+    archivedAt: row.archived_at,
     skills: Array.isArray(row.skills_json) ? row.skills_json : [],
-    tiles: Array.isArray(row.tiles_json) ? row.tiles_json : []
-  };
+    tiles: Array.isArray(row.tiles_json) ? row.tiles_json : [],
+    region: extra.region,
+    salinity: extra.salinity,
+    modifiers: extra.modifiers,
+    milestones: extra.milestones,
+    pendingEvent: extra.pendingEvent,
+    caravans: extra.caravans,
+    prepared: extra.prepared,
+    stats: extra.stats,
+    marketSold: extra.marketSold,
+    marketBought: extra.marketBought,
+    tents: extra.tents,
+    perks
+  });
+  state.owner = row.owner;
   if (includeListing) {
     state._listed = !!row.is_listed;
   }
@@ -104,15 +145,16 @@ async function saveTiles(client, gameId, tiles) {
   if (!tiles.length) return;
   const values = [gameId];
   const rows = tiles.map((tile, index) => {
-    const offset = 2 + index * 5;
-    values.push(tile.x, tile.y, tile.terrain, tile.building, tile.soil);
-    return `($1, $${offset}, $${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4})`;
+    const offset = 2 + index * 6;
+    values.push(tile.x, tile.y, tile.terrain, tile.building, tile.soil, tile.feature || null);
+    return `($1, $${offset}, $${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5})`;
   });
   await client.query(
-    `INSERT INTO oasis_tiles (game_id, x, y, terrain, building, soil)
+    `INSERT INTO oasis_tiles (game_id, x, y, terrain, building, soil, feature)
      VALUES ${rows.join(', ')}
      ON CONFLICT (game_id, x, y) DO UPDATE
-       SET terrain = EXCLUDED.terrain, building = EXCLUDED.building, soil = EXCLUDED.soil;`,
+       SET terrain = EXCLUDED.terrain, building = EXCLUDED.building, soil = EXCLUDED.soil,
+           feature = EXCLUDED.feature;`,
     values
   );
 }
@@ -168,16 +210,35 @@ async function changeXp(client, username, wallet, delta, kind, note, timestamp) 
   return { balance, starterLocked: wallet.starterLocked - starterSpent };
 }
 
+// Everything the engine tracks that does not have its own column.
+function extraOf(a) {
+  return {
+    v: STATE_VERSION,
+    region: a.region,
+    salinity: a.salinity,
+    modifiers: a.modifiers,
+    milestones: a.milestones,
+    pendingEvent: a.pendingEvent,
+    caravans: a.caravans,
+    prepared: a.prepared,
+    stats: a.stats,
+    marketSold: a.marketSold,
+    marketBought: a.marketBought,
+    tents: a.tents
+  };
+}
+
 // Writes one engine result. Runs inside the caller's transaction.
 async function saveResult(client, result) {
   const a = result.state;
   await client.query(
-    `UPDATE oasis_games SET season = $2, width = $3, height = $4, food = $5, water = $6, coins = 0,
-       morale = $7, population = $8, skill_points = $9, forecast = $10, last_disaster = $11,
-       status = $12, updated_at = $13
+    `UPDATE oasis_games SET season = $2, width = $3, height = $4, food = $5, water = $6, coins = $7,
+       materials = $8, goods = $9, morale = $10, population = $11, skill_points = $12, forecast = $13,
+       last_disaster = $14, status = $15, score = $16, extra = $17, updated_at = $18
      WHERE id = $1;`,
-    [a.id, a.season, a.width, a.height, a.food, a.water, a.morale, a.population,
-      a.skillPoints, a.forecast ? JSON.stringify(a.forecast) : null, a.lastDisaster, a.status, Date.now()]
+    [a.id, a.season, a.width, a.height, a.food, a.water, a.coins, a.materials, a.goods, a.morale,
+      a.population, a.skillPoints, a.forecast ? JSON.stringify(a.forecast) : null, a.lastDisaster,
+      a.status, engine.scoreOf(a), JSON.stringify(extraOf(a)), Date.now()]
   );
   await saveTiles(client, a.id, result.changedTiles);
   await insertRows(client, 'oasis_skills', ['game_id', 'skill_id'],
@@ -186,6 +247,26 @@ async function saveResult(client, result) {
     result.events.map(event => [a.id, event.season, event.kind, event.message]));
   await insertRows(client, 'oasis_trades', ['game_id', 'season', 'action', 'resource', 'amount', 'coins'],
     result.tradeLog.map(trade => [a.id, trade.season, trade.action, trade.resource, trade.amount, trade.coins]));
+}
+
+// Today's window for daily limits, matching the XP transfer limit (UTC midnight).
+function utcDayStart() {
+  const dayStart = new Date();
+  dayStart.setUTCHours(0, 0, 0, 0);
+  return dayStart.getTime();
+}
+
+async function walletInfo(q, owner) {
+  const w = await q.query('SELECT balance FROM xp_wallets WHERE username = $1;', [owner]);
+  const used = await q.query(
+    `SELECT COALESCE(SUM(delta), 0)::int AS used FROM xp_ledger
+     WHERE username = $1 AND kind = 'oasis_exchange' AND created_at >= $2;`,
+    [owner, utcDayStart()]
+  );
+  return {
+    xp: w.rows[0] ? Number(w.rows[0].balance) : 0,
+    exchangeLeft: Math.max(0, engine.EXCHANGE_DAILY_XP_CAP - Number(used.rows[0].used))
+  };
 }
 
 function applyAction(state, body) {
@@ -202,6 +283,24 @@ function applyAction(state, body) {
       return engine.expand(state, String(body.direction));
     case 'trade':
       return engine.trade(state, String(body.action), String(body.resource), body.amount);
+    case 'prepare':
+      return engine.prepare(state, body.kind === undefined ? undefined : String(body.kind));
+    case 'choose':
+      return engine.choose(state, Number(body.option));
+    case 'flush':
+      return engine.flush(state);
+    case 'canal':
+      return engine.canal(state, Number(body.x), Number(body.y));
+    case 'excavate':
+      return engine.excavate(state, Number(body.x), Number(body.y));
+    case 'festival':
+      return engine.festival(state);
+    case 'send_caravan':
+      return engine.sendCaravan(state, String(body.resource), body.amount);
+    case 'endless':
+      return engine.goEndless(state);
+    case 'archive':
+      return engine.archive(state);
     case 'end_season':
       return engine.endSeason(state);
     default:
@@ -209,43 +308,86 @@ function applyAction(state, body) {
   }
 }
 
-function gameSummaryOf(state) {
-  const status = engine.statusForSeason(state.status, state.season);
+function gameSummaryOf(state, info) {
+  const status = engine.statusForSeason(state.status, state.season, !!state.stats.endless);
   const buildingCosts = {};
-  Object.keys(engine.catalog().buildings).forEach(id => {
+  const buildingMaterials = {};
+  Object.keys(STATIC_CATALOG.buildings).forEach(id => {
     buildingCosts[id] = engine.buildingCost(state, id);
+    buildingMaterials[id] = engine.buildingMaterials(id);
   });
+  const forecast = engine.publicForecast(state);
+  const when = engine.seasonInfo(state.season);
+  const stats = state.stats || {};
   return {
     id: state.id,
     name: state.name,
     season: state.season,
+    seasonName: when.name,
+    year: when.year,
     width: state.width,
     height: state.height,
     food: state.food,
     water: state.water,
-    xp: state.coins,
+    materials: state.materials,
+    goods: state.goods,
+    coins: state.coins,
+    // XP is only known on full loads and after an exchange. Omitted otherwise.
+    xp: info && info.xp !== undefined ? info.xp : undefined,
+    exchangeLeft: info && info.exchangeLeft !== undefined ? info.exchangeLeft : undefined,
     morale: state.morale,
     population: state.population,
+    capacity: engine.housingCapacity(state),
     skillPoints: state.skillPoints,
     skills: state.skills,
     buildingCosts,
-    forecast: state.forecast,
-    forecastText: engine.describeForecast(state.forecast),
+    buildingMaterials,
+    forecast,
+    forecastText: engine.describeForecast(forecast),
+    prepared: state.prepared,
+    prepareCost: engine.prepareCost(state),
     lastDisaster: state.lastDisaster,
     status: status,
     firstBoard: !!state.firstBoard,
+    wasPrimary: !!state.wasPrimary,
+    archived: status === 'archived',
+    archivedAt: state.archivedAt || null,
+    // These only ever make sense for the one board holding the primary slot; a practice board
+    // simply has nothing to archive or carry on, since it was never the primary to begin with.
+    canGoEndless: !!state.firstBoard && status === 'won',
+    canArchive: !!state.firstBoard && (status === 'won' || status === 'lost'),
     seasonsSurvived: Math.min(engine.VICTORY_SEASON, Math.max(0, state.season - 1)),
     seasonGoal: engine.VICTORY_SEASON,
+    winPopulation: engine.WIN_POPULATION,
+    peakPopulation: stats.peakPopulation || state.population,
     threatStage: engine.threatStep(state.season) + 1,
     routeLevel: engine.routeUpgradeLevel(state),
     routeUpgradeCost: engine.routeUpgradeCost(state),
-    expandCost: engine.expansionCost(state)
+    expandCost: engine.expansionCost(state),
+    region: state.region,
+    salinity: state.salinity,
+    caps: engine.storageCaps(state),
+    harvest: engine.production(state),
+    upkeep: { food: state.population, water: engine.thirst(state) },
+    shade: engine.shadeCover(state),
+    event: engine.eventView(state),
+    milestones: engine.milestoneProgress(state),
+    modifiers: state.modifiers.filter(m => m.until >= state.season),
+    caravans: state.caravans,
+    caravanCapacity: engine.caravanCapacity(state),
+    caravanSlots: engine.caravanSlots(state),
+    marketRemaining: engine.marketRemaining(state),
+    flush: engine.flushInfo(state),
+    score: engine.scoreOf(state),
+    perks: state.perks,
+    festivalReady: engine.festivalReady(state),
+    legacyReady: status === 'won' && !stats.legacyClaimed
   };
 }
 
-function buildViewPayload(state, events, listed) {
+function buildViewPayload(state, events, listed, info) {
   const visibleEvents = events.slice();
-  if (engine.statusForSeason(state.status, state.season) === 'won' &&
+  if (engine.statusForSeason(state.status, state.season, !!state.stats.endless) === 'won' &&
       !visibleEvents.some(event => event.kind === 'victory')) {
     visibleEvents.push({
       season: engine.VICTORY_SEASON,
@@ -254,7 +396,7 @@ function buildViewPayload(state, events, listed) {
     });
   }
   return {
-    game: gameSummaryOf(state),
+    game: gameSummaryOf(state, info),
     tiles: state.tiles,
     events: visibleEvents.slice(-30),
     market: engine.marketPrices(state),
@@ -263,11 +405,11 @@ function buildViewPayload(state, events, listed) {
   };
 }
 
-function buildCompactActionPayload(result, listed) {
+function buildCompactActionPayload(result, listed, info) {
   const state = result.state;
   return {
     compact: true,
-    game: gameSummaryOf(state),
+    game: gameSummaryOf(state, info),
     changedTiles: result.changedTiles,
     newEvents: result.events,
     market: engine.marketPrices(state),
@@ -276,13 +418,13 @@ function buildCompactActionPayload(result, listed) {
 }
 
 // What the client receives: the game, its map, the event log, and the catalog.
-async function viewOf(db, state, knownListed) {
+async function viewOf(db, state, knownListed, info) {
   if (knownListed !== undefined) {
     const events = await db.query(
       'SELECT season, kind, message FROM oasis_events WHERE game_id = $1 ORDER BY id DESC LIMIT 30;',
       [state.id]
     );
-    return buildViewPayload(state, events.rows.reverse(), knownListed);
+    return buildViewPayload(state, events.rows.reverse(), knownListed, info);
   }
   const r = await db.query(
     `SELECT
@@ -299,7 +441,7 @@ async function viewOf(db, state, knownListed) {
   const row = r.rows[0];
   const events = (row && Array.isArray(row.events_json) ? row.events_json : [])
     .map(ev => ({ season: ev.season, kind: ev.kind, message: ev.message }));
-  return buildViewPayload(state, events, row ? row.is_listed : false);
+  return buildViewPayload(state, events, row ? row.is_listed : false, info);
 }
 
 async function fetchOffersForGame(db, gameId, username) {
@@ -346,52 +488,84 @@ function handleError(res, err, log) {
 // The transaction and all game rules stay identical whichever transport is used.
 export async function performOasisAction({ db, ensureXpAccount, owner, gameId, body, compact = true }) {
   if (!ID_RE.test(gameId)) throw notFound();
-  await ensureXpAccount(owner);
+  const action = body || {};
+  const exchanging = action.type === 'exchange';
+  const archiving = action.type === 'archive';
+  if (exchanging) await ensureXpAccount(owner);
   const outcome = await withTransaction(db, async (client) => {
     const before = await loadState(client, gameId, owner, true, true);
     if (!before) throw notFound();
     const listed = before._listed;
-    const wallet = await lockXpWallet(client, owner);
-    before.coins = wallet.balance;
-    const result = applyAction(before, body || {});
-    const xpDelta = result.state.coins - before.coins;
-    const timestamp = Date.now();
-    let updatedWallet = wallet;
-    if (xpDelta !== 0) {
-      const kind = xpDelta < 0 ? 'oasis_spend' :
-        body && body.type === 'trade' && body.action === 'sell' ? 'oasis_sale' : 'oasis_refund';
-      updatedWallet = await changeXp(
-        client,
-        owner,
-        wallet,
-        xpDelta,
-        kind,
-        result.events.map(event => event.message).join(' '),
-        timestamp
-      );
+    let result;
+    let info;
+    if (archiving && !before.firstBoard) {
+      // Archiving only means something for the board currently holding the primary slot: that
+      // is the one action that releases it so a later-created game can take it over. A practice
+      // board has nothing to release, so there is nothing for this action to do to it.
+      throw new engine.GameError('NOT_PRIMARY', 'Only your primary oasis can be archived.');
     }
-    result.state.coins = 0;
+    if (exchanging) {
+      // Coins become XP here and only here, and only up to a daily limit.
+      result = engine.exchange(before, action.xp);
+      const wallet = await lockXpWallet(client, owner);
+      const used = await client.query(
+        `SELECT COALESCE(SUM(delta), 0)::int AS used FROM xp_ledger
+         WHERE username = $1 AND kind = 'oasis_exchange' AND created_at >= $2;`,
+        [owner, utcDayStart()]
+      );
+      const left = engine.EXCHANGE_DAILY_XP_CAP - Number(used.rows[0].used);
+      if (result.xpGain > left) {
+        throw new engine.GameError('EXCHANGE_LIMIT', left > 0
+          ? 'The caravan master will only carry ' + left + ' more XP today.'
+          : 'The caravan master has carried all the XP allowed today.');
+      }
+      const updated = await changeXp(client, owner, wallet, result.xpGain, 'oasis_exchange',
+        result.events.map(event => event.message).join(' '), Date.now());
+      info = { xp: updated.balance, exchangeLeft: left - result.xpGain };
+    } else {
+      result = applyAction(before, action);
+    }
     await saveResult(client, result);
-    result.state.coins = updatedWallet.balance;
-    if (compact) return { compact: true, result, listed };
+    if (archiving) {
+      // Release the primary slot and the forced public listing that comes with it. The board
+      // keeps was_primary = true forever, which is the historical record that it once held the
+      // slot; first_board flips to false, which is what actually frees the slot for a new game.
+      const archivedAt = Date.now();
+      await client.query(
+        'UPDATE oasis_games SET first_board = false, archived_at = $2 WHERE id = $1;',
+        [result.state.id, archivedAt]
+      );
+      await client.query('DELETE FROM oasis_trade_listings WHERE game_id = $1;', [result.state.id]);
+      // Keep the in-memory state (used to build the response below) in step with the two
+      // columns we just updated directly, so the reply reflects the released slot right away.
+      result.state.firstBoard = false;
+      result.state.archivedAt = archivedAt;
+    }
+    if (compact) return { compact: true, result, listed, info };
     const events = await client.query(
       'SELECT season, kind, message FROM oasis_events WHERE game_id = $1 ORDER BY id DESC LIMIT 30;',
       [result.state.id]
     );
-    return { compact: false, state: result.state, events: events.rows.reverse(), listed };
+    return { compact: false, state: result.state, events: events.rows.reverse(), listed, info };
   });
   return outcome.compact
-    ? buildCompactActionPayload(outcome.result, outcome.listed)
-    : buildViewPayload(outcome.state, outcome.events, outcome.listed);
+    ? buildCompactActionPayload(outcome.result, outcome.listed, outcome.info)
+    : buildViewPayload(outcome.state, outcome.events, outcome.listed, outcome.info);
 }
 
 export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpAccount }) {
   app.get(BASE + '/games', authenticateToken, async (req, res) => {
     try {
       const r = await db.query(
-        `SELECT id, name, season,
-                CASE WHEN status = 'active' AND season > $2 THEN 'won' ELSE status END AS status
-         FROM oasis_games WHERE owner = $1 ORDER BY updated_at DESC LIMIT 50;`,
+        `SELECT id, name, season, first_board AS "isPrimary", was_primary AS "wasPrimary",
+                archived_at IS NOT NULL AS archived,
+                CASE
+                  WHEN status = 'active' AND season > $2
+                    AND COALESCE((extra->'stats'->>'endless')::boolean, false) = false
+                  THEN 'won'
+                  ELSE status
+                END AS status
+         FROM oasis_games WHERE owner = $1 ORDER BY first_board DESC, updated_at DESC LIMIT 50;`,
         [req.user.username, engine.VICTORY_SEASON]
       );
       res.json({ games: r.rows });
@@ -406,44 +580,97 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
       const body = req.body || {};
       const name = String(body.name || '').replace(/[<>]/g, '').trim().slice(0, 40) || 'Unnamed oasis';
       await ensureXpAccount(owner);
-      const state = engine.createGame(name, randomInt(1, 2147483647));
-      state.id = randomUUID();
-      const startEvent = {
-        season: 1,
-        kind: 'start',
-        message: 'The spring still runs. Season 1 is calm. Survive 50 seasons; disasters grow stronger every 10 seasons.'
-      };
+      const regionId = Object.prototype.hasOwnProperty.call(STATIC_CATALOG.regions, body.region) ? body.region : 'springs';
+      let state;
+      let startEvent;
       await withTransaction(db, async (client) => {
-        const wallet = await lockXpWallet(client, owner);
-        // The wallet row serializes concurrent creations from this owner.
+        await lockXpWallet(client, owner);
+        // The wallet row serializes concurrent creations from this owner, so this check and the
+        // insert below are effectively atomic: two simultaneous creations cannot both claim primary.
         const count = await client.query('SELECT COUNT(*)::int AS n FROM oasis_games WHERE owner = $1;', [owner]);
         if (count.rows[0].n >= MAX_GAMES_PER_USER) {
           throw new engine.GameError('GAME_LIMIT', 'You can keep up to ' + MAX_GAMES_PER_USER + ' oases. Delete one first.');
         }
-        const firstBoard = Number(count.rows[0].n) === 0;
-        state.firstBoard = firstBoard;
-        state.coins = wallet.balance;
+        // The primary slot is open only when no current board holds it. The very first oasis an
+        // owner ever makes claims it; after that, a slot opens again only once its holder is
+        // archived (see the /archive action). A board that starts as practice never becomes
+        // primary later by any other path (not by winning, not by the primary's being deleted).
+        const primaryHeld = await client.query('SELECT 1 FROM oasis_games WHERE owner = $1 AND first_board LIMIT 1;', [owner]);
+        const claimsPrimary = !primaryHeld.rows[0];
+        // New regions open once a board that was (or is) your primary has won once, even if it
+        // was later archived or carried on as endless.
+        if (STATIC_CATALOG.regions[regionId].unlock) {
+          const won = await client.query(
+            `SELECT 1 FROM oasis_games WHERE owner = $1 AND was_primary AND (extra->'stats'->>'wonOnce') = 'true' LIMIT 1;`,
+            [owner]
+          );
+          if (!won.rows[0]) {
+            throw new engine.GameError('REGION_LOCKED', 'Win a game to open this region.');
+          }
+        }
+        // A board that was (or is) your primary and has won can send one skill ahead to a
+        // daughter oasis, once. Practice boards never qualify, even if they happened to win.
+        let legacySkill = null;
+        if (body.legacyFrom) {
+          if (!ID_RE.test(String(body.legacyFrom))) throw new engine.GameError('BAD_LEGACY', 'Choose one of your primary oases that has won.');
+          const source = await loadState(client, String(body.legacyFrom), owner, true, false);
+          const eligible = source && source.wasPrimary && source.stats.wonOnce;
+          if (!eligible) throw new engine.GameError('BAD_LEGACY', 'Only a primary oasis that has won can pass on a legacy.');
+          if (source.stats.legacyClaimed) throw new engine.GameError('BAD_LEGACY', 'That oasis has already passed on its legacy.');
+          const skill = String(body.legacySkill || '');
+          if (source.skills.indexOf(skill) === -1 || !Object.prototype.hasOwnProperty.call(STATIC_CATALOG.skills, skill)) {
+            throw new engine.GameError('BAD_LEGACY', 'Choose a skill that oasis had learned.');
+          }
+          legacySkill = skill;
+          await client.query(
+            `UPDATE oasis_games
+             SET extra = extra || jsonb_build_object('stats', COALESCE(extra->'stats', '{}'::jsonb) || jsonb_build_object('legacyClaimed', true))
+             WHERE id = $1;`,
+            [source.id]
+          );
+        }
+        state = engine.createGame(name, randomInt(1, 2147483647), { region: regionId, legacySkill });
+        state.id = randomUUID();
+        state.firstBoard = claimsPrimary;
+        state.wasPrimary = claimsPrimary;
+        startEvent = {
+          season: 1,
+          kind: 'start',
+          message: (claimsPrimary
+            ? 'The spring still runs in the '
+            : 'This is a practice oasis, offline and just for you, in the ') +
+            STATIC_CATALOG.regions[regionId].name.toLowerCase() +
+            '. Season 1 is calm. Survive ' + engine.VICTORY_SEASON + ' seasons and grow to at least ' +
+            engine.WIN_POPULATION + ' people.' + (legacySkill ? ' Your ancestors\u2019 skill, ' +
+            STATIC_CATALOG.skills[legacySkill].name + ', comes with you.' : '') +
+            (claimsPrimary ? '' : ' A practice oasis never becomes your primary board and stays off the community directory, aid, the leaderboard, and the wonder.')
+        };
         await client.query(
-          `INSERT INTO oasis_games (id, owner, name, seed, season, width, height, food, water, coins, morale,
-             population, skill_points, forecast, last_disaster, status, first_board, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18);`,
+          `INSERT INTO oasis_games (id, owner, name, seed, season, width, height, food, water, coins, materials,
+             goods, morale, population, skill_points, forecast, last_disaster, status, first_board, was_primary,
+             score, extra, updated_at)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23);`,
           [state.id, owner, state.name, state.seed, state.season, state.width, state.height, state.food,
-            state.water, 0, state.morale, state.population, state.skillPoints, null, null,
-            state.status, firstBoard, Date.now()]
+            state.water, state.coins, state.materials, state.goods, state.morale, state.population,
+            state.skillPoints, null, null, state.status, claimsPrimary, claimsPrimary,
+            engine.scoreOf(state), JSON.stringify(extraOf(state)), Date.now()]
         );
         await saveTiles(client, state.id, state.tiles);
+        if (legacySkill) {
+          await client.query('INSERT INTO oasis_skills (game_id, skill_id) VALUES ($1, $2);', [state.id, legacySkill]);
+        }
         await client.query(
           'INSERT INTO oasis_events (game_id, season, kind, message) VALUES ($1, $2, $3, $4);',
           [state.id, startEvent.season, startEvent.kind, startEvent.message]
         );
-        if (firstBoard) {
+        if (claimsPrimary) {
           await client.query(
             'INSERT INTO oasis_trade_listings (game_id, created_at) VALUES ($1, $2) ON CONFLICT (game_id) DO NOTHING;',
             [state.id, Date.now()]
           );
         }
       });
-      res.status(201).json(buildViewPayload(state, [startEvent], !!state.firstBoard));
+      res.status(201).json(buildViewPayload(state, [startEvent], !!state.firstBoard, await walletInfo(db, owner)));
     } catch (err) {
       handleError(res, err, log);
     }
@@ -455,9 +682,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
       await ensureXpAccount(req.user.username);
       const state = await loadState(db, req.params.id, req.user.username, false, true);
       if (!state) throw notFound();
-      const wallet = await db.query('SELECT balance FROM xp_wallets WHERE username = $1;', [req.user.username]);
-      state.coins = Number(wallet.rows[0].balance);
-      res.json(await viewOf(db, state, state._listed));
+      res.json(await viewOf(db, state, state._listed, await walletInfo(db, req.user.username)));
     } catch (err) {
       handleError(res, err, log);
     }
@@ -487,36 +712,21 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
       await withTransaction(db, async (client) => {
         await lockXpWallet(client, owner);
         const current = await client.query(
-          'SELECT first_board FROM oasis_games WHERE id = $1 AND owner = $2 FOR UPDATE;',
+          `SELECT first_board, status, season, COALESCE((extra->'stats'->>'endless')::boolean, false) AS endless
+           FROM oasis_games WHERE id = $1 AND owner = $2 FOR UPDATE;`,
           [req.params.id, owner]
         );
         if (!current.rows[0]) throw notFound();
-        const wasFirstBoard = !!current.rows[0].first_board;
-        await client.query('DELETE FROM oasis_games WHERE id = $1 AND owner = $2;', [req.params.id, owner]);
-        if (wasFirstBoard) {
-          const replacement = await client.query(
-            `SELECT g.id
-             FROM oasis_games g
-             LEFT JOIN LATERAL (
-               SELECT MIN(e.id) AS started_at
-               FROM oasis_events e
-               WHERE e.game_id = g.id AND e.kind = 'start'
-             ) started ON true
-             WHERE g.owner = $1
-             ORDER BY started.started_at NULLS LAST, g.updated_at, g.id
-             LIMIT 1 FOR UPDATE OF g;`,
-            [owner]
-          );
-          if (replacement.rows[0]) {
-            const promotedId = replacement.rows[0].id;
-            const timestamp = Date.now();
-            await client.query('UPDATE oasis_games SET first_board = true WHERE id = $1;', [promotedId]);
-            await client.query(
-              'INSERT INTO oasis_trade_listings (game_id, created_at) VALUES ($1, $2) ON CONFLICT (game_id) DO NOTHING;',
-              [promotedId, timestamp]
-            );
-          }
+        // The primary slot is released only by finishing the board (then archiving it), never by
+        // dropping it mid-run. Deleting a running primary would silently discard its legacy.
+        const row = current.rows[0];
+        if (row.first_board && engine.statusForSeason(row.status, row.season, row.endless) === 'active') {
+          throw new engine.GameError('PRIMARY_IN_PLAY', 'Your primary oasis is still in play. Finish it, then archive it, before deleting.');
         }
+        // Deleting a board never promotes another one to primary: only a game created after
+        // the primary is explicitly archived can claim that slot (see POST /games and /archive).
+        // If the deleted board held the slot, the slot is simply empty until that happens.
+        await client.query('DELETE FROM oasis_games WHERE id = $1 AND owner = $2;', [req.params.id, owner]);
       });
       res.json({ ok: true });
     } catch (err) {
@@ -566,6 +776,206 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         games: Array.isArray(r.rows[0].games_json) ? r.rows[0].games_json : [],
         offers: Array.isArray(r.rows[0].offers_json) ? r.rows[0].offers_json : []
       });
+    } catch (err) {
+      handleError(res, err, log);
+    }
+  });
+
+  // Best scores across the site. Resilience counts, not wealth.
+  app.get(BASE + '/leaderboard', authenticateToken, async (req, res) => {
+    try {
+      const r = await db.query(
+        `SELECT g.name, g.owner, g.score, g.season,
+                CASE
+                  WHEN g.status = 'active' AND g.season > $1
+                    AND COALESCE((g.extra->'stats'->>'endless')::boolean, false) = false
+                  THEN 'won'
+                  ELSE g.status
+                END AS status,
+                g.extra->>'region' AS region
+         FROM oasis_games g
+         -- Practice oases are offline: they never appear on the public leaderboard, even if
+         -- they happened to win or score well. Only a board that was (or is) a primary counts.
+         WHERE g.score > 0 AND g.was_primary
+         ORDER BY g.score DESC, g.id
+         LIMIT ${LEADERBOARD_LIMIT};`,
+        [engine.VICTORY_SEASON]
+      );
+      res.json({ me: req.user.username, entries: r.rows });
+    } catch (err) {
+      handleError(res, err, log);
+    }
+  });
+
+  // Neighbors can send food, water, or materials to another player's open oasis.
+  app.post(BASE + '/games/:id/aid', authenticateToken, jsonBody, async (req, res) => {
+    try {
+      if (!ID_RE.test(req.params.id)) throw notFound();
+      const owner = req.user.username;
+      const body = req.body || {};
+      const toId = String(body.toGameId || '');
+      if (!ID_RE.test(toId)) throw new engine.GameError('BAD_TARGET', 'Choose an oasis to help.');
+      if (toId === req.params.id) throw new engine.GameError('BAD_TARGET', 'Choose a neighbor, not your own oasis.');
+      const resource = String(body.resource);
+      if (['food', 'water', 'materials'].indexOf(resource) === -1) {
+        throw new engine.GameError('BAD_RESOURCE', 'You can send food, water, or materials.');
+      }
+      const amount = Math.floor(Number(body.amount));
+      if (!(amount >= 1 && amount <= AID_UNIT_LIMIT)) {
+        throw new engine.GameError('BAD_AMOUNT', 'Send between 1 and ' + AID_UNIT_LIMIT + ' units at a time.');
+      }
+      const sender = await withTransaction(db, async (client) => {
+        // Lock both oases in a fixed order so two neighbors helping each other cannot deadlock.
+        const locked = await client.query(
+          'SELECT id FROM oasis_games WHERE id = ANY($1::text[]) ORDER BY id FOR UPDATE;',
+          [[req.params.id, toId]]
+        );
+        if (locked.rows.length !== 2) throw notFound();
+        const from = await loadState(client, req.params.id, owner, false, false);
+        if (!from) throw notFound();
+        if (!from.firstBoard) {
+          throw new engine.GameError('NOT_PRIMARY', 'Practice oases are offline and cannot send aid. Use your primary oasis.');
+        }
+        const to = await loadState(client, toId, null, false, true);
+        if (!to || !to._listed || !to.firstBoard) throw new engine.GameError('NOT_OPEN', 'That oasis is not open for trade.');
+        if (to.owner === owner) throw new engine.GameError('BAD_TARGET', 'Choose another player\u2019s oasis.');
+        if (from.status !== 'active' || to.status !== 'active') {
+          throw new engine.GameError('GAME_OVER', 'Aid can only travel between oases that are still standing.');
+        }
+        const sentToday = await client.query(
+          'SELECT COALESCE(SUM(amount), 0)::int AS sent FROM oasis_aid WHERE from_owner = $1 AND created_at >= $2;',
+          [owner, utcDayStart()]
+        );
+        if (Number(sentToday.rows[0].sent) + amount > AID_DAILY_UNIT_LIMIT) {
+          throw new engine.GameError('AID_LIMIT', 'You can send up to ' + AID_DAILY_UNIT_LIMIT + ' units of aid a day.');
+        }
+        if (from[resource] < amount) {
+          throw new engine.GameError('INSUFFICIENT_STOCK', 'You only have ' + from[resource] + ' ' + resource + '.');
+        }
+        const room = engine.storageCaps(to)[resource] - to[resource];
+        const given = Math.min(amount, room);
+        if (given < 1) throw new engine.GameError('RECIPIENT_FULL', 'That oasis has no room for more ' + resource + '.');
+        from[resource] -= given;
+        to[resource] += given;
+        from.stats.aids = (from.stats.aids || 0) + 1;
+        from.morale = Math.min(100, from.morale + 2);
+        to.morale = Math.min(100, to.morale + 2);
+        await saveResult(client, {
+          state: from, changedTiles: [], newSkills: [], tradeLog: [],
+          events: [{ season: from.season, kind: 'aid', message: 'Sent ' + given + ' ' + resource + ' to ' + to.name + '. Goodwill lifted morale.' }]
+        });
+        await saveResult(client, {
+          state: to, changedTiles: [], newSkills: [], tradeLog: [],
+          events: [{ season: to.season, kind: 'aid', message: 'A neighbor, ' + from.name + ', sent ' + given + ' ' + resource + '. Morale lifted.' }]
+        });
+        await client.query(
+          'INSERT INTO oasis_aid (from_game_id, to_game_id, from_owner, resource, amount, created_at) VALUES ($1, $2, $3, $4, $5, $6);',
+          [from.id, to.id, owner, resource, given, Date.now()]
+        );
+        return from;
+      });
+      res.json(await viewOf(db, sender, undefined, await walletInfo(db, owner)));
+    } catch (err) {
+      handleError(res, err, log);
+    }
+  });
+
+  // The community wonder: everyone's materials and goods build it together.
+  app.get(BASE + '/wonder', authenticateToken, async (req, res) => {
+    try {
+      const owner = req.user.username;
+      const rows = await db.query(
+        `SELECT w.id, w.name, w.goal, w.progress, w.completed_at,
+                COALESCE((SELECT SUM(c.points) FROM oasis_wonder_contrib c WHERE c.wonder_id = w.id AND c.owner = $1), 0)::int AS mine,
+                (SELECT COUNT(DISTINCT c.owner) FROM oasis_wonder_contrib c WHERE c.wonder_id = w.id)::int AS builders
+         FROM oasis_wonders w ORDER BY w.id;`,
+        [owner]
+      );
+      const today = await db.query(
+        'SELECT COALESCE(SUM(points), 0)::int AS p FROM oasis_wonder_contrib WHERE owner = $1 AND created_at >= $2;',
+        [owner, utcDayStart()]
+      );
+      res.json({
+        wonders: rows.rows.filter(row => WONDERS[row.id]).map(row => ({
+          id: row.id,
+          name: row.name,
+          desc: WONDERS[row.id].desc,
+          perkDesc: WONDERS[row.id].perkDesc,
+          minShare: WONDERS[row.id].minShare,
+          goal: row.goal,
+          progress: row.progress,
+          completed: row.completed_at !== null,
+          mine: row.mine,
+          builders: row.builders
+        })),
+        todayPoints: Number(today.rows[0].p),
+        dailyLimit: WONDER_DAILY_POINT_LIMIT,
+        pointValues: WONDER_POINTS
+      });
+    } catch (err) {
+      handleError(res, err, log);
+    }
+  });
+
+  app.post(BASE + '/games/:id/wonder', authenticateToken, jsonBody, async (req, res) => {
+    try {
+      if (!ID_RE.test(req.params.id)) throw notFound();
+      const owner = req.user.username;
+      const body = req.body || {};
+      const wonderId = String(body.wonder || 'great_cistern');
+      const resource = String(body.resource);
+      const unitPoints = Object.prototype.hasOwnProperty.call(WONDER_POINTS, resource) ? WONDER_POINTS[resource] : 0;
+      if (!Object.prototype.hasOwnProperty.call(WONDERS, wonderId)) throw new engine.GameError('BAD_WONDER', 'That wonder does not exist.');
+      if (!unitPoints) throw new engine.GameError('BAD_RESOURCE', 'The wonder is built from materials and goods.');
+      const amount = Math.floor(Number(body.amount));
+      if (!(amount >= 1 && amount <= 20)) throw new engine.GameError('BAD_AMOUNT', 'Contribute between 1 and 20 units at a time.');
+      const state = await withTransaction(db, async (client) => {
+        const game = await loadState(client, req.params.id, owner, true, false);
+        if (!game) throw notFound();
+        if (!game.firstBoard) {
+          throw new engine.GameError('NOT_PRIMARY', 'Practice oases are offline and cannot give to the community wonder. Use your primary oasis.');
+        }
+        if (game.status !== 'active') throw new engine.GameError('GAME_OVER', 'Only a standing oasis can contribute.');
+        const wonder = await client.query('SELECT id, goal, progress, completed_at FROM oasis_wonders WHERE id = $1 FOR UPDATE;', [wonderId]);
+        const row = wonder.rows[0];
+        if (!row) throw new engine.GameError('BAD_WONDER', 'That wonder does not exist.');
+        if (row.completed_at !== null) throw new engine.GameError('WONDER_DONE', 'This wonder is already complete.');
+        const today = await client.query(
+          'SELECT COALESCE(SUM(points), 0)::int AS p FROM oasis_wonder_contrib WHERE owner = $1 AND created_at >= $2;',
+          [owner, utcDayStart()]
+        );
+        const remaining = WONDER_DAILY_POINT_LIMIT - Number(today.rows[0].p);
+        const byLimit = Math.floor(remaining / unitPoints);
+        const byGoal = Math.ceil((row.goal - row.progress) / unitPoints);
+        const units = Math.min(amount, byLimit, byGoal, game[resource]);
+        if (units < 1) {
+          throw new engine.GameError(byLimit < 1 ? 'WONDER_LIMIT' : 'INSUFFICIENT_STOCK',
+            byLimit < 1 ? 'You have given all you can to the wonder today.' : 'You only have ' + game[resource] + ' ' + resource + '.');
+        }
+        const points = units * unitPoints;
+        const finished = row.progress + points >= row.goal;
+        const now = Date.now();
+        game[resource] -= units;
+        game.stats.wonderPoints = (game.stats.wonderPoints || 0) + points;
+        await client.query(
+          'UPDATE oasis_wonders SET progress = LEAST(goal, progress + $2), completed_at = CASE WHEN progress + $2 >= goal THEN $3 ELSE completed_at END WHERE id = $1;',
+          [wonderId, points, now]
+        );
+        await client.query(
+          'INSERT INTO oasis_wonder_contrib (wonder_id, owner, points, created_at) VALUES ($1, $2, $3, $4);',
+          [wonderId, owner, points, now]
+        );
+        await saveResult(client, {
+          state: game, changedTiles: [], newSkills: [], tradeLog: [],
+          events: [{
+            season: game.season, kind: 'wonder',
+            message: 'Gave ' + units + ' ' + resource + ' (' + points + ' points) to ' + WONDERS[wonderId].name + '.' +
+              (finished ? ' The wonder is complete!' : '')
+          }]
+        });
+        return game;
+      });
+      res.json(await viewOf(db, state, undefined, await walletInfo(db, owner)));
     } catch (err) {
       handleError(res, err, log);
     }
@@ -635,14 +1045,18 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
       }
       const listed = await withTransaction(db, async (client) => {
         const result = await client.query(
-          'SELECT status, season, first_board FROM oasis_games WHERE id = $1 AND owner = $2 FOR UPDATE;',
+          `SELECT status, season, first_board, COALESCE((extra->'stats'->>'endless')::boolean, false) AS endless
+           FROM oasis_games WHERE id = $1 AND owner = $2 FOR UPDATE;`,
           [gameId, req.user.username]
         );
         if (!result.rows[0]) throw notFound();
         if (result.rows[0].first_board && !body.open) {
-          throw new engine.GameError('FIRST_BOARD_PUBLIC', 'Your first Oasis board is always public.');
+          throw new engine.GameError('FIRST_BOARD_PUBLIC', 'Your primary oasis is always public.');
         }
-        if (body.open && engine.statusForSeason(result.rows[0].status, result.rows[0].season) !== 'active') {
+        if (body.open && !result.rows[0].first_board) {
+          throw new engine.GameError('NOT_PRIMARY', 'Practice oases are offline and cannot be listed for trade. Only your primary oasis can be.');
+        }
+        if (body.open && engine.statusForSeason(result.rows[0].status, result.rows[0].season, result.rows[0].endless) !== 'active') {
           throw new engine.GameError('GAME_OVER', 'Only active oases can be opened for trade.');
         }
         if (body.open) {
@@ -679,6 +1093,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         const ids = [senderGameId, recipientGameId].sort();
         const games = await client.query(
           `SELECT g.id, g.owner, g.name, g.status, g.season, g.food, g.water, g.coins,
+                  COALESCE((g.extra->'stats'->>'endless')::boolean, false) AS endless,
                   EXISTS (SELECT 1 FROM oasis_trade_listings l WHERE l.game_id = g.id) AS is_listed
            FROM oasis_games g
            WHERE g.id = ANY($1::text[])
@@ -689,8 +1104,8 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         const sender = games.rows.find(g => g.id === senderGameId);
         const recipient = games.rows.find(g => g.id === recipientGameId);
         if (!sender || sender.owner !== req.user.username || !recipient) throw notFound();
-        if (engine.statusForSeason(sender.status, sender.season) !== 'active' ||
-            engine.statusForSeason(recipient.status, recipient.season) !== 'active') {
+        if (engine.statusForSeason(sender.status, sender.season, sender.endless) !== 'active' ||
+            engine.statusForSeason(recipient.status, recipient.season, recipient.endless) !== 'active') {
           throw new engine.GameError('GAME_OVER', 'Both oases must be active to trade.');
         }
         if (!recipient.is_listed) throw new engine.GameError('NOT_LISTED', 'That oasis is not currently open for trade.');
@@ -784,7 +1199,9 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         if (initialOffer.status !== 'pending') throw new engine.GameError('OFFER_CLOSED', 'This offer is no longer pending.');
         const ids = [initialOffer.sender_game_id, initialOffer.recipient_game_id].sort();
         const games = await client.query(
-          'SELECT id, owner, name, season, status, food, water, coins FROM oasis_games WHERE id = ANY($1::text[]) ORDER BY id FOR UPDATE;',
+          `SELECT id, owner, name, season, status, food, water, coins,
+                  COALESCE((extra->'stats'->>'endless')::boolean, false) AS endless
+           FROM oasis_games WHERE id = ANY($1::text[]) ORDER BY id FOR UPDATE;`,
           [ids]
         );
         const lockedOffer = await client.query('SELECT * FROM oasis_trade_offers WHERE id = $1 FOR UPDATE;', [offerId]);
@@ -794,8 +1211,8 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         const sender = games.rows.find(g => g.id === offer.sender_game_id);
         const recipient = games.rows.find(g => g.id === offer.recipient_game_id);
         if (!sender || !recipient || recipient.owner !== req.user.username) throw notFound();
-        if (engine.statusForSeason(sender.status, sender.season) !== 'active' ||
-            engine.statusForSeason(recipient.status, recipient.season) !== 'active') {
+        if (engine.statusForSeason(sender.status, sender.season, sender.endless) !== 'active' ||
+            engine.statusForSeason(recipient.status, recipient.season, recipient.endless) !== 'active') {
           throw new engine.GameError('GAME_OVER', 'Both oases must still be active to complete this trade.');
         }
         if (recipient[offer.resource] < offer.amount) {
@@ -839,8 +1256,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         const recipientEvent = 'Sold ' + offer.amount + ' ' + resourceColumn + ' to ' + sender.name + ' for ' + offerXp + ' XP.';
         await client.query(
           `UPDATE oasis_games
-           SET coins = 0,
-               ${resourceColumn} = CASE WHEN id = $1 THEN ${resourceColumn} + $3::int ELSE ${resourceColumn} - $3::int END,
+           SET ${resourceColumn} = CASE WHEN id = $1 THEN ${resourceColumn} + $3::int ELSE ${resourceColumn} - $3::int END,
                updated_at = $4
            WHERE id IN ($1, $2);`,
           [sender.id, recipient.id, offer.amount, timestamp]

@@ -844,6 +844,19 @@ a { color: #000; }
       <button id="end-season" class="btn" type="button">End season</button>
     </div>
     <div id="game-status" class="game-status-box game-top-status" aria-live="polite"></div>
+    <div id="board-lifecycle" class="box hidden" aria-live="polite">
+      <p id="board-lifecycle-text" class="small"></p>
+      <button id="board-endless-btn" class="btn" type="button">Carry on without end</button>
+      <button id="board-archive-btn" class="btn" type="button">Archive this oasis</button>
+    </div>
+    <div id="actions-panel" class="box hidden" aria-live="polite"></div>
+    <div id="exchange-box" class="box hidden">
+      <p class="small">Carry coins out to your site XP as a caravan master's wage. Up to <span id="exchange-cap-text"></span> XP a day, at <span id="exchange-rate-text"></span> coins per XP.</p>
+      <label for="exchange-amount" class="label">XP to carry out</label>
+      <input id="exchange-amount" class="input short" type="number" min="1" value="1" inputmode="numeric">
+      <button id="exchange-btn" class="btn" type="button">Exchange</button>
+      <p id="exchange-status" class="small" aria-live="polite"></p>
+    </div>
 
     <div class="game-columns">
       <section class="game-map-column" aria-label="Oasis map">
@@ -1215,7 +1228,7 @@ function openStructureHelp() {
   }).join(' or ');
   var effectiveCost = view.game.buildingCosts && view.game.buildingCosts[id] !== undefined
     ? view.game.buildingCosts[id] : definition.cost;
-  var details = 'Cost: ' + effectiveCost + ' XP. Build on: ' + terrain + '.';
+  var details = 'Cost: ' + effectiveCost + ' coins. Build on: ' + terrain + '.';
   if (definition.skill) {
     var skill = view.catalog.skills[definition.skill];
     details += ' Requires: ' + (skill ? skill.name : definition.skill) + ' skill.';
@@ -1230,7 +1243,7 @@ function openStructureHelp() {
 function openMarketHelp() {
   helpReturnFocus = $('market-help-button');
   $('structure-help-title').textContent = 'Dunehold market';
-  $('structure-help-description').textContent = 'Buy food and water with site XP, or sell your stored food and water for XP. A trade can move up to 20 units. Base prices are 3 XP to buy food, 4 XP to buy water, and 2 XP to sell either resource. A locust disaster raises food prices, and a drought raises water prices. Caravan routes and a Market charter improve sale prices; a Trade ledger reduces purchase prices. The price cards show current rates. Your stock and XP must cover the trade.';
+  $('structure-help-description').textContent = 'Buy food and water with your oasis\u2019s own coins, or sell your stored food and water for coins. A trade can move up to 20 units. Base prices are 3 coins to buy food, 4 coins to buy water, and 2 coins to sell either resource. A locust disaster raises food prices, and a drought raises water prices. Caravan routes and a Market charter improve sale prices; a Trade ledger reduces purchase prices. The price cards show current rates. Your stock and coins must cover the trade.';
   $('structure-help-meta').textContent = 'Community offers are separate: visit an open oasis, choose food or water, then offer 1–20 units for 1–20 XP. The oasis owner must accept; balances are checked when the offer is accepted.';
   $('structure-help-overlay').hidden = false;
   $('structure-help-close').focus();
@@ -1461,8 +1474,9 @@ function renderGamesList(games) {
     return;
   }
   games.forEach(function (g) {
-    var label = g.name + ', season ' + g.season +
-      (g.status === 'lost' ? ' (fallen)' : (g.status === 'won' ? ' (milestone complete)' : ''));
+    var badge = g.archived ? ' [Archived]' : (g.isPrimary ? ' [Primary]' : ' [Practice]');
+    var label = g.name + badge + ', season ' + g.season +
+      (g.status === 'lost' ? ' (fallen)' : (g.status === 'won' ? ' (victory, awaiting your choice)' : ''));
     var row = el('div', '');
     var open = el('button', 'btn wide', label);
     open.type = 'button';
@@ -1746,11 +1760,14 @@ function render(data, hints) {
   var m = data.market;
   var listed = data.online && data.online.listed;
   var tradeKey = m.food.buy + ',' + m.food.sell + ',' + m.water.buy + ',' + m.water.sell +
-    '|' + g.food + ',' + g.water + ',' + g.xp + '|' + (listed ? '1' : '0') + '|' + g.status;
+    '|' + g.food + ',' + g.water + ',' + g.coins + '|' + (listed ? '1' : '0') + '|' + g.status;
   if (lastRenderKeys.trade !== tradeKey) {
     lastRenderKeys.trade = tradeKey;
     renderTrade(data);
   }
+  renderBoardLifecycle(data);
+  renderActions(data);
+  renderExchange(data);
 
   if (!hints || hints.eventsAdded !== false || !lastRenderKeys.log) {
     lastRenderKeys.log = true;
@@ -2014,7 +2031,7 @@ function addTool(box, id, label, disabled, locked, displayName, displayCost) {
   var icon = icons[id] || BUILDING_EMOJI[id] || '□';
   b.appendChild(el('span', 'tool-icon', icon));
   b.appendChild(el('span', 'tool-name', displayName || label));
-  if (typeof displayCost === 'number') b.appendChild(el('span', 'tool-cost', displayCost + ' XP'));
+  if (typeof displayCost === 'number') b.appendChild(el('span', 'tool-cost', displayCost + ' coins'));
   b.onclick = function () {
     tool = id;
     selectedHelpTarget = null;
@@ -2040,7 +2057,7 @@ function renderTools(data) {
     var def = data.catalog.buildings[id];
     var cost = data.game.buildingCosts && data.game.buildingCosts[id] !== undefined ? data.game.buildingCosts[id] : def.cost;
     var locked = !!def.skill && known.indexOf(def.skill) === -1;
-    var label = def.name + ' (' + cost + ' XP)' + (locked ? ' - locked' : '');
+    var label = def.name + ' (' + cost + ' coins)' + (locked ? ' - locked' : '');
     addTool(box, id, label, locked || gameOver, locked, def.name, cost);
   });
   renderTwemoji(box);
@@ -2074,8 +2091,8 @@ function renderGrow(data) {
   var terminalText = terminalGameMessage(g);
   var statusText = !knowsRoutes ? 'Learn Caravan routes in Skill tree and unlocks to open new land.' :
     (g.status !== 'active' ? terminalText + ' It cannot expand.' :
-      (g.xp < expandCost ? 'You need ' + expandCost + ' XP to open an edge. You have ' + g.xp + ' XP.' :
-        'Each expansion adds one row or column and costs ' + expandCost + ' XP.'));
+      (g.coins < expandCost ? 'You need ' + expandCost + ' coins to open an edge. You have ' + g.coins + ' coins.' :
+        'Each expansion adds one row or column and costs ' + expandCost + ' coins.'));
   box.appendChild(el('p', 'grow-status', statusText));
 
   var row = el('div', 'grow-directions');
@@ -2100,8 +2117,8 @@ function renderGrow(data) {
     var reason = !knowsRoutes ? 'Requires Caravan routes skill.' :
       (full ? 'This map edge is at the ' + cat.maxSize + ' tile limit.' :
         (g.status !== 'active' ? terminalText :
-          (g.xp < expandCost ? 'Requires ' + expandCost + ' XP.' : 'Expand ' + dir + ' for ' + expandCost + ' XP.')));
-    b.disabled = !knowsRoutes || full || g.status !== 'active' || g.xp < expandCost;
+          (g.coins < expandCost ? 'Requires ' + expandCost + ' coins.' : 'Expand ' + dir + ' for ' + expandCost + ' coins.')));
+    b.disabled = !knowsRoutes || full || g.status !== 'active' || g.coins < expandCost;
     b.title = reason;
     b.setAttribute('aria-label', direction.id + ': ' + direction.action + '. ' + reason);
     b.onclick = function () { act({ type: 'expand', direction: dir }); };
@@ -2199,7 +2216,7 @@ function renderSkills(data) {
       var routeNode = el('div', 'skill-tree-node');
       routeNode.appendChild(el('div', 'skill-tree-node-title', 'Caravan mastery · Level ' + routeLevel));
       routeNode.appendChild(el('p', 'skill-tree-node-desc', 'Sale rates improve by 5% per level. Expansion costs are reduced by ' +
-        routeDiscount + ' XP' + (routeDiscount >= maxDiscount ? ' (maximum).' : '.')));
+        routeDiscount + ' coins' + (routeDiscount >= maxDiscount ? ' (maximum).' : '.')));
       routeNode.appendChild(el('p', 'skill-tree-node-links', 'LINKED FROM: Caravan routes · repeatable upgrade'));
       routeNode.appendChild(el('p', 'skill-tree-node-state', 'Next upgrade costs ' + routeCost + ' skill points.'));
       var routeButton = el('button', 'btn wide', 'Upgrade Caravan routes');
@@ -2225,6 +2242,145 @@ function renderSkills(data) {
   renderTwemoji(quick);
 }
 
+// Season choices: a waiting event card, preparing for the forecast, salt flushing, festivals,
+// and caravans. Each is an explicit tap; nothing here happens on its own.
+function renderActions(data) {
+  var g = data.game;
+  var box = $('actions-panel');
+  if (!box) return;
+  box.innerHTML = '';
+  if (g.status !== 'active') {
+    box.className = 'box hidden';
+    return;
+  }
+  box.className = 'box';
+  var lockedNow = actionPending;
+
+  function actionButton(label, disabled, onTap) {
+    var b = el('button', 'btn', label);
+    b.type = 'button';
+    b.disabled = lockedNow || !!disabled;
+    b.onclick = onTap;
+    return b;
+  }
+
+  if (g.event) {
+    var ev = g.event;
+    box.appendChild(el('h2', '', ev.title));
+    box.appendChild(el('p', '', ev.text));
+    ev.options.forEach(function (opt) {
+      var label = opt.label + (opt.cost ? ' (costs ' + opt.cost + ')' : '');
+      var b = actionButton(label, !opt.affordable, function () { act({ type: 'choose', option: opt.index }); });
+      box.appendChild(b);
+      if (opt.note) box.appendChild(el('p', 'small', opt.note));
+    });
+  }
+
+  if (g.forecast) {
+    var kind = g.forecast.kind;
+    var already = (g.prepared || []).indexOf(kind) !== -1;
+    box.appendChild(el('h2', '', 'Preparation'));
+    box.appendChild(el('p', 'small', 'Preparing before a danger softens its blow. It costs ' + g.prepareCost + ' coins and works for this season only.'));
+    box.appendChild(actionButton(
+      already ? 'Already prepared' : 'Prepare for this danger (' + g.prepareCost + ' coins)',
+      already || g.coins < g.prepareCost,
+      function () { act({ type: 'prepare' }); }
+    ));
+  }
+
+  if (g.salinity >= 10) {
+    box.appendChild(el('h2', '', 'Salt in the wells'));
+    box.appendChild(el('p', 'small', 'Salt stands at ' + g.salinity + '. Salty wells yield less water.'));
+    box.appendChild(actionButton(
+      'Flush the wells (' + g.flush.coins + ' coins, ' + g.flush.water + ' water)',
+      g.coins < g.flush.coins || g.water < g.flush.water,
+      function () { act({ type: 'flush' }); }
+    ));
+  }
+
+  if (g.skills.indexOf('civ_plaza') !== -1) {
+    box.appendChild(el('h2', '', 'Festival'));
+    box.appendChild(actionButton(
+      'Hold a festival (8 food, 4 water)',
+      !g.festivalReady || g.food < 8 || g.water < 4,
+      function () { act({ type: 'festival' }); }
+    ));
+  }
+
+  if (g.skills.indexOf('com_caravan') !== -1) {
+    box.appendChild(el('h2', '', 'Caravans'));
+    box.appendChild(el('p', 'small', 'Caravans on the road: ' + g.caravans.length + ' of ' + g.caravanSlots + '. Each carries up to ' + g.caravanCapacity + ' units and pays on return.'));
+    var select = el('select', 'input short');
+    ['goods', 'food', 'water', 'materials'].forEach(function (r) {
+      var o = el('option', '', r);
+      o.value = r;
+      select.appendChild(o);
+    });
+    var amount = el('input', 'input short');
+    amount.type = 'number';
+    amount.min = '1';
+    amount.max = String(g.caravanCapacity);
+    amount.value = '1';
+    amount.setAttribute('inputmode', 'numeric');
+    box.appendChild(select);
+    box.appendChild(amount);
+    box.appendChild(actionButton('Send caravan', g.caravans.length >= g.caravanSlots, function () {
+      act({ type: 'send_caravan', resource: select.value, amount: Number(amount.value) });
+    }));
+  }
+}
+
+// A board's completed-game choice: carry on forever (endless) or archive it, so a later
+// board can claim the primary slot. Neither ever happens on its own; the player picks.
+function renderBoardLifecycle(data) {
+  var g = data.game;
+  var box = $('board-lifecycle');
+  var endlessBtn = $('board-endless-btn');
+  var archiveBtn = $('board-archive-btn');
+  if (!box || !endlessBtn || !archiveBtn) return;
+  var showIt = !!g.firstBoard && (g.canGoEndless || g.canArchive);
+  box.className = 'box' + (showIt ? '' : ' hidden');
+  if (!showIt) return;
+  var text = g.status === 'won'
+    ? 'Your primary oasis has reached its victory. Carry it on without end, or archive it so a new oasis you make next can become your primary.'
+    : 'Your primary oasis has fallen. Archive it so a new oasis you make next can become your primary.';
+  $('board-lifecycle-text').textContent = text;
+  endlessBtn.hidden = !g.canGoEndless;
+  archiveBtn.hidden = !g.canArchive;
+  endlessBtn.disabled = actionPending || !g.canGoEndless;
+  archiveBtn.disabled = actionPending || !g.canArchive;
+}
+
+// The only bridge from an oasis's own coins to the site-wide XP wallet, capped per day.
+function renderExchange(data) {
+  var g = data.game;
+  var cat = data.catalog;
+  var box = $('exchange-box');
+  if (!box) return;
+  var showIt = g.status === 'active';
+  box.className = 'box' + (showIt ? '' : ' hidden');
+  if (!showIt) return;
+  var cap = cat.exchangeDailyXpCap || 5;
+  var rate = cat.exchangeCoinsPerXp || 25;
+  $('exchange-cap-text').textContent = String(cap);
+  $('exchange-rate-text').textContent = String(rate);
+  var input = $('exchange-amount');
+  input.max = String(cap);
+  var amount = Number(input.value);
+  var validAmount = Number.isSafeInteger(amount) && amount >= 1 && amount <= cap;
+  var cost = validAmount ? amount * rate : 0;
+  var left = typeof g.exchangeLeft === 'number' ? g.exchangeLeft : cap;
+  var enough = validAmount && g.coins >= cost && amount <= left;
+  var btn = $('exchange-btn');
+  btn.textContent = validAmount ? 'Exchange for ' + cost + ' coins \u2192 ' + amount + ' XP' : 'Exchange';
+  btn.disabled = actionPending || !enough;
+  var status = $('exchange-status');
+  if (!validAmount) status.textContent = 'Enter a whole number from 1 to ' + cap + '.';
+  else if (amount > left) status.textContent = 'Only ' + left + ' more XP can be carried out today.';
+  else if (g.coins < cost) status.textContent = 'Need ' + cost + ' coins; you have ' + g.coins + '.';
+  else status.textContent = left + ' XP left to carry out today.';
+}
+
 function renderTrade(data) {
   var g = data.game;
   var m = data.market;
@@ -2236,8 +2392,8 @@ function renderTrade(data) {
     var card = el('div', 'trade-price-card');
     card.appendChild(el('strong', '', resource.charAt(0).toUpperCase() + resource.slice(1)));
     card.appendChild(el('span', '', 'In store: ' + g[resource]));
-    card.appendChild(el('span', '', 'Buy: ' + m[resource].buy + ' XP / unit'));
-    card.appendChild(el('span', '', 'Sell: ' + m[resource].sell + ' XP / unit'));
+    card.appendChild(el('span', '', 'Buy: ' + m[resource].buy + ' coins / unit'));
+    card.appendChild(el('span', '', 'Sell: ' + m[resource].sell + ' coins / unit'));
     prices.appendChild(card);
   });
 
@@ -2285,13 +2441,13 @@ function updateTradeControls() {
     var resource = button.getAttribute('data-trade-resource');
     var price = view.market[resource];
     var total = validAmount ? price[action] * amount : 0;
-    var enough = action === 'buy' ? view.game.xp >= total : view.game[resource] >= amount;
-    button.textContent = (action === 'buy' ? 'Buy ' : 'Sell ') + resource + (validAmount ? ' · ' + (action === 'buy' ? '' : '+') + total + ' XP' : '');
+    var enough = action === 'buy' ? view.game.coins >= total : view.game[resource] >= amount;
+    button.textContent = (action === 'buy' ? 'Buy ' : 'Sell ') + resource + (validAmount ? ' · ' + (action === 'buy' ? '' : '+') + total + ' coins' : '');
     var reason = !validAmount ? 'Enter a whole number from 1 to ' + limit + '.' :
       (view.game.status !== 'active' ? terminalGameMessage(view.game) :
-        (!enough ? (action === 'buy' ? 'Need ' + total + ' XP; you have ' + view.game.xp + '.' : 'You have ' + view.game[resource] + ' ' + resource + '.') : ''));
+        (!enough ? (action === 'buy' ? 'Need ' + total + ' coins; you have ' + view.game.coins + '.' : 'You have ' + view.game[resource] + ' ' + resource + '.') : ''));
     button.disabled = actionPending || !validAmount || view.game.status !== 'active' || !enough;
-    button.title = reason || (action === 'buy' ? 'Buy ' + amount + ' ' + resource + ' for ' + total + ' XP.' : 'Sell ' + amount + ' ' + resource + ' for ' + total + ' XP.');
+    button.title = reason || (action === 'buy' ? 'Buy ' + amount + ' ' + resource + ' for ' + total + ' coins.' : 'Sell ' + amount + ' ' + resource + ' for ' + total + ' coins.');
   });
 }
 
@@ -2593,6 +2749,18 @@ function renderLog(data) {
 
 /* ---------- init ---------- */
 
+var boardChoiceArmed = null;
+function confirmBoardChoice(message) {
+  var key = message;
+  if (boardChoiceArmed === key) {
+    boardChoiceArmed = null;
+    return true;
+  }
+  boardChoiceArmed = key;
+  showMessage(message + ' Tap the same button again to confirm.');
+  return false;
+}
+
 function init() {
   iconToolMode = loadToolDisplayPreference();
   renderTwemoji(document.body);
@@ -2607,6 +2775,18 @@ function init() {
   };
   $('end-season').onclick = function () {
     act({ type: 'end_season' });
+  };
+  $('board-endless-btn').onclick = function () {
+    if (!confirmBoardChoice('Carry this oasis on without end? It stays your primary board and keeps getting harder.')) return;
+    act({ type: 'endless' });
+  };
+  $('board-archive-btn').onclick = function () {
+    if (!confirmBoardChoice('Archive this oasis? It will become read-only, and the next oasis you create will become your primary board.')) return;
+    act({ type: 'archive' });
+  };
+  $('exchange-amount').oninput = function () { if (view) renderExchange(view); };
+  $('exchange-btn').onclick = function () {
+    act({ type: 'exchange', xp: Number($('exchange-amount').value) });
   };
   $('tool-display-toggle').onclick = function () {
     iconToolMode = !iconToolMode;

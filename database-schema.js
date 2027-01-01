@@ -459,6 +459,15 @@ INSERT INTO oasis_trade_listings (game_id, created_at)
 SELECT id, updated_at FROM oasis_games WHERE first_board
 ON CONFLICT (game_id) DO NOTHING;
 
+-- Primary-board lifecycle: exactly one board per owner can hold the primary slot
+-- (first_board = true) at a time. was_primary is an immutable, one-way marker: it is set
+-- true only at the moment a board claims an empty primary slot and is NEVER unset or set
+-- true again later, so a board started as practice stays practice forever, and a retired
+-- primary keeps its history after being archived. archived_at marks a frozen, read-only board.
+ALTER TABLE oasis_games ADD COLUMN IF NOT EXISTS was_primary BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE oasis_games ADD COLUMN IF NOT EXISTS archived_at BIGINT;
+UPDATE oasis_games SET was_primary = true WHERE first_board AND NOT was_primary;
+
 CREATE TABLE IF NOT EXISTS oasis_trade_offers (
   id TEXT PRIMARY KEY,
   sender_game_id TEXT NOT NULL REFERENCES oasis_games(id) ON DELETE CASCADE,
@@ -478,6 +487,48 @@ CREATE INDEX IF NOT EXISTS oasis_trade_offers_sender_idx
   ON oasis_trade_offers (sender_game_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS oasis_trade_offers_recipient_idx
   ON oasis_trade_offers (recipient_game_id, created_at DESC);
+
+-- Oasis Steward depth update: materials, goods, richer per-game state, features, aid, and a community wonder.
+ALTER TABLE oasis_games ADD COLUMN IF NOT EXISTS materials INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE oasis_games ADD COLUMN IF NOT EXISTS goods INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE oasis_games ADD COLUMN IF NOT EXISTS score INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE oasis_games ADD COLUMN IF NOT EXISTS extra JSONB NOT NULL DEFAULT '{}'::jsonb;
+ALTER TABLE oasis_tiles ADD COLUMN IF NOT EXISTS feature TEXT;
+CREATE INDEX IF NOT EXISTS oasis_games_score_idx
+  ON oasis_games (score DESC);
+
+CREATE TABLE IF NOT EXISTS oasis_aid (
+  id SERIAL PRIMARY KEY,
+  from_game_id TEXT NOT NULL,
+  to_game_id TEXT NOT NULL,
+  from_owner TEXT NOT NULL,
+  resource TEXT NOT NULL CHECK (resource IN ('food', 'water', 'materials')),
+  amount INTEGER NOT NULL CHECK (amount > 0),
+  created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS oasis_aid_owner_time_idx
+  ON oasis_aid (from_owner, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS oasis_wonders (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  goal INTEGER NOT NULL,
+  progress INTEGER NOT NULL DEFAULT 0,
+  completed_at BIGINT
+);
+INSERT INTO oasis_wonders (id, name, goal)
+VALUES ('great_cistern', 'The Great Cistern', 1500)
+ON CONFLICT (id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS oasis_wonder_contrib (
+  id SERIAL PRIMARY KEY,
+  wonder_id TEXT NOT NULL REFERENCES oasis_wonders(id) ON DELETE CASCADE,
+  owner TEXT NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+  points INTEGER NOT NULL CHECK (points > 0),
+  created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS oasis_wonder_contrib_owner_idx
+  ON oasis_wonder_contrib (wonder_id, owner);
 
 CREATE TABLE IF NOT EXISTS suggestions (
   id SERIAL PRIMARY KEY,
