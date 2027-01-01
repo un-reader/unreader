@@ -470,6 +470,7 @@ export async function performOasisAction({ db, ensureXpAccount, owner, gameId, b
   if (!ID_RE.test(gameId)) throw notFound();
   const action = body || {};
   const archiving = action.type === 'archive';
+  await ensureOasisCurrencyMigrated(db, ensureXpAccount);
   await ensureXpAccount(owner);
   const outcome = await withTransaction(db, async (client) => {
     const wallet = await lockXpWallet(client, owner);
@@ -535,6 +536,7 @@ export async function performOasisAction({ db, ensureXpAccount, owner, gameId, b
 
 
 const OASIS_CURRENCY_MIGRATION = 'oasis_coins_to_xp_v1';
+let oasisCurrencyMigrationPromise = null;
 
 async function migrateLegacyOasisCurrency(db, ensureXpAccount, log) {
   const legacyOwners = await db.query(
@@ -579,17 +581,20 @@ async function migrateLegacyOasisCurrency(db, ensureXpAccount, log) {
   });
 }
 
+async function ensureOasisCurrencyMigrated(db, ensureXpAccount, log) {
+  if (!oasisCurrencyMigrationPromise) {
+    oasisCurrencyMigrationPromise = migrateLegacyOasisCurrency(db, ensureXpAccount, log).catch(error => {
+      oasisCurrencyMigrationPromise = null;
+      throw error;
+    });
+  }
+  await oasisCurrencyMigrationPromise;
+}
+
 export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpAccount }) {
-  let currencyMigrationPromise = null;
   app.use(BASE, async (req, res, next) => {
     try {
-      if (!currencyMigrationPromise) {
-        currencyMigrationPromise = migrateLegacyOasisCurrency(db, ensureXpAccount, log).catch(error => {
-          currencyMigrationPromise = null;
-          throw error;
-        });
-      }
-      await currencyMigrationPromise;
+      await ensureOasisCurrencyMigrated(db, ensureXpAccount, log);
       next();
     } catch (error) {
       log('Oasis XP migration failed:', error.message);
