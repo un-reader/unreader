@@ -136,7 +136,7 @@ test('building enforces terrain, skills, XP, materials, and features', () => {
   const sand = s.tiles.find(t => t.terrain === 'sand' && !t.building && !t.feature);
   assert.throws(() => engine.build(s, sand.x, sand.y, 'garden'), e => e.code === 'WRONG_TERRAIN');
   assert.throws(() => engine.build(s, sand.x, sand.y, 'windbreak'), e => e.code === 'LOCKED');
-  const poor = Object.assign(fresh(42), { materials: 0, XP: 500 });
+  const poor = Object.assign(fresh(42), { materials: 0, xp: 500 });
   const rock = poor.tiles.find(t => t.terrain === 'rock' && !t.building && !t.feature);
   assert.throws(() => engine.build(poor, rock.x, rock.y, 'house'), e => e.code === 'INSUFFICIENT_MATERIALS');
   assert.throws(() => engine.build(s, 0, 0, 'constructor'), e => e.code === 'UNKNOWN_BUILDING');
