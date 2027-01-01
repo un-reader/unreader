@@ -76,7 +76,7 @@ test('oasis routes: economy, trading, and ownership', { skip: !DB_URL, timeout: 
       assert.equal(created.data.tiles.length, 49);
       assert.equal(created.data.events[0].kind, 'start');
       assert.equal(created.data.game.xp, 100, 'Oasis uses the shared site XP wallet from the start.');
-      assert.equal(Object.prototype.hasOwnProperty.call(created.data.game, 'XP'), false, 'the game exposes no second currency.');
+      assert.equal(Object.prototype.hasOwnProperty.call(created.data.game, 'coins'), false, 'the game exposes no second currency.');
       assert.equal(created.data.game.firstBoard, true, 'the first oasis ever made claims the primary slot');
       assert.equal(created.data.game.wasPrimary, true);
 
