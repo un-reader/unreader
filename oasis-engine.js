@@ -871,7 +871,7 @@ function build(state, x, y, id) {
     throw new GameError('LOCKED', def.name + ' needs the ' + SKILLS[def.skill].name + ' skill.');
   }
   const cost = buildingCost(s, id);
-  if (s.xp < cost) throw new GameError('INSUFFICIENT_COINS', def.name + ' costs ' + cost + ' xp.');
+  if (s.xp < cost) throw new GameError('INSUFFICIENT_XP', def.name + ' costs ' + cost + ' XP.');
   if (s.materials < def.materials) {
     throw new GameError('INSUFFICIENT_MATERIALS', def.name + ' needs ' + def.materials + ' materials. You have ' + s.materials + '.');
   }
@@ -943,7 +943,7 @@ function expand(state, direction) {
   const full = horizontal ? state.width >= MAX_SIZE : state.height >= MAX_SIZE;
   if (full) throw new GameError('MAX_SIZE', 'The map cannot grow past ' + MAX_SIZE + ' by ' + MAX_SIZE + '.');
   const cost = expansionCost(state);
-  if (state.xp < cost) throw new GameError('INSUFFICIENT_COINS', 'Expanding costs ' + cost + ' xp.');
+  if (state.xp < cost) throw new GameError('INSUFFICIENT_XP', 'Expanding costs ' + cost + ' XP.');
 
   const s = clone(state);
   s.xp -= cost;
@@ -1003,20 +1003,20 @@ function trade(state, action, resource, amount) {
   let message;
   if (action === 'buy') {
     xp = price.buy * n;
-    if (s.xp < xp) throw new GameError('INSUFFICIENT_COINS', 'That costs ' + xp + ' xp. You have ' + s.xp + '.');
+    if (s.xp < xp) throw new GameError('INSUFFICIENT_XP', 'That costs ' + xp + ' XP. You have ' + s.xp + '.');
     const room = storageCaps(s)[resource] - s[resource];
     if (n > room) throw new GameError('STORAGE_FULL', 'You only have room for ' + Math.max(0, room) + ' more ' + resource + '.');
     s.xp -= xp;
     s[resource] += n;
     s.marketBought[resource] = (s.marketBought[resource] || 0) + n;
-    message = 'Bought ' + n + ' ' + resource + ' from Dunehold for ' + xp + ' xp.';
+    message = 'Bought ' + n + ' ' + resource + ' from Dunehold for ' + xp + ' XP.';
   } else {
     if (s[resource] < n) throw new GameError('INSUFFICIENT_STOCK', 'You only have ' + s[resource] + ' ' + resource + '.');
     xp = price.sell * n;
     s[resource] -= n;
     s.xp += xp;
     s.marketSold[resource] = (s.marketSold[resource] || 0) + n;
-    message = 'Sold ' + n + ' ' + resource + ' to Dunehold for ' + xp + ' xp.';
+    message = 'Sold ' + n + ' ' + resource + ' to Dunehold for ' + xp + ' XP.';
   }
   return finish(state, s, [ev('trade', message)], {
     tradeLog: [{ season: state.season, action: action, resource: resource, amount: n, xp: xp }]
@@ -1034,7 +1034,7 @@ function prepare(state, kind) {
   if (targets.indexOf(which) === -1) throw new GameError('NOTHING_TO_PREPARE', 'That danger is not forecast.');
   if (state.prepared.indexOf(which) !== -1) throw new GameError('ALREADY_PREPARED', 'You have already prepared for that.');
   const cost = prepareCost(state);
-  if (state.xp < cost) throw new GameError('INSUFFICIENT_COINS', 'Preparing costs ' + cost + ' xp.');
+  if (state.xp < cost) throw new GameError('INSUFFICIENT_XP', 'Preparing costs ' + cost + ' XP.');
   const s = clone(state);
   s.xp -= cost;
   s.prepared.push(which);
@@ -1079,7 +1079,7 @@ function flush(state) {
   if (state.salinity < 10) throw new GameError('NOT_SALTY', 'The wells are running clear.');
   const info = flushInfo(state);
   if (state.xp < info.xp || state.water < info.water) {
-    throw new GameError('CANNOT_AFFORD', 'Flushing costs ' + info.water + ' water and ' + info.xp + ' xp.');
+    throw new GameError('CANNOT_AFFORD', 'Flushing costs ' + info.water + ' water and ' + info.xp + ' XP.');
   }
   const s = clone(state);
   s.xp -= info.xp;
@@ -1392,9 +1392,9 @@ function endSeason(state) {
     const risk = 0.12 + c.hazards * 0.2;
     if (rand() < risk) {
       payout = Math.floor(payout / 2);
-      events.push(ev('caravan', 'The caravan was caught in bad weather and came home with only ' + payout + ' xp.'));
+      events.push(ev('caravan', 'The caravan was caught in bad weather and came home with only ' + payout + ' XP.'));
     } else {
-      events.push(ev('caravan', 'The caravan returned safely with ' + payout + ' xp.'));
+      events.push(ev('caravan', 'The caravan returned safely with ' + payout + ' XP.'));
     }
     s.xp += payout;
     s.stats.caravansHome = (s.stats.caravansHome || 0) + 1;
