@@ -1126,7 +1126,7 @@ function excavate(state, x, y) {
   else if (roll < 0.65) { s.materials += 12; text = 'Cut stone: +12 materials.'; }
   else if (roll < 0.85) { s.xp += 30; text = 'Old XP: +30 XP.'; }
   else if (roll < 0.95) { s.morale = Math.min(100, s.morale + 12); text = 'A mural lifts the spirits: +12 morale.'; }
-  else { s.skillPoints += 1; s.xp += 20; text = 'A scholar\u2019s cache: +1 skill point and +20 xp.'; }
+  else { s.skillPoints += 1; s.xp += 20; text = 'A scholar\u2019s cache: +1 skill point and +20 XP.'; }
   t.feature = null;
   s.stats.excavated = (s.stats.excavated || 0) + 1;
   return finish(state, s, [ev('excavate', 'Excavated a ruin at column ' + (x + 1) + ', row ' + (y + 1) + '. ' + text)]);
