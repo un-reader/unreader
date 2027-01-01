@@ -575,7 +575,7 @@ async function migrateLegacyOasisCurrency(db, ensureXpAccount, log) {
       }
       if (credited < amount && log) log('Oasis XP migration reached the wallet balance cap for', row.owner, 'unconverted amount:', amount - credited);
     }
-    await client.query("UPDATE oasis_games SET legacy_coins = 0, extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('v', $1);", [STATE_VERSION]);
+    await client.query("UPDATE oasis_games SET legacy_coins = 0, extra = COALESCE(extra, '{}'::jsonb) || jsonb_build_object('v', $1::int);", [STATE_VERSION]);
     await client.query("UPDATE oasis_trade_offers SET currency = 'xp' WHERE currency <> 'xp';");
     await client.query('INSERT INTO app_migrations (name) VALUES ($1) ON CONFLICT DO NOTHING;', [OASIS_CURRENCY_MIGRATION]);
   });
@@ -1206,8 +1206,9 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
       if (!ID_RE.test(offerId) || !ID_RE.test(gameId) || !['accept', 'decline'].includes(body.action)) {
         throw new engine.GameError('INVALID_RESPONSE', 'Choose a valid offer response.');
       }
+      let parties = null;
       if (body.action === 'accept') {
-        const parties = await db.query(
+        parties = await db.query(
           `SELECT sg.owner AS sender_owner, rg.owner AS recipient_owner
            FROM oasis_trade_offers o
            JOIN oasis_games sg ON sg.id = o.sender_game_id
