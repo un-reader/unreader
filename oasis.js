@@ -476,12 +476,13 @@ function handleError(res, err, log) {
 export async function performOasisAction({ db, ensureXpAccount, owner, gameId, body, compact = true }) {
   if (!ID_RE.test(gameId)) throw notFound();
   const action = body || {};
-  const exchanging = action.type === 'exchange';
   const archiving = action.type === 'archive';
-  if (exchanging) await ensureXpAccount(owner);
+  await ensureXpAccount(owner);
   const outcome = await withTransaction(db, async (client) => {
+    const wallet = await lockXpWallet(client, owner);
     const before = await loadState(client, gameId, owner, true, true);
     if (!before) throw notFound();
+    before.xp = wallet.balance;
     const listed = before._listed;
     let result;
     let info;
@@ -491,26 +492,25 @@ export async function performOasisAction({ db, ensureXpAccount, owner, gameId, b
       // board has nothing to release, so there is nothing for this action to do to it.
       throw new engine.GameError('NOT_PRIMARY', 'Only your primary oasis can be archived.');
     }
-    if (exchanging) {
-      // Coins become XP here and only here, and only up to a daily limit.
-      result = engine.exchange(before, action.xp);
-      const wallet = await lockXpWallet(client, owner);
-      const used = await client.query(
-        `SELECT COALESCE(SUM(delta), 0)::int AS used FROM xp_ledger
-         WHERE username = $1 AND kind = 'oasis_exchange' AND created_at >= $2;`,
-        [owner, utcDayStart()]
+    result = applyAction(before, action);
+    const xpDelta = Number(result.state.xp) - wallet.balance;
+    if (xpDelta !== 0) {
+      const kind = action.type === 'trade'
+        ? 'oasis_market'
+        : (xpDelta > 0 ? 'oasis_reward' : 'oasis_spend');
+      const updated = await changeXp(
+        client,
+        owner,
+        wallet,
+        xpDelta,
+        kind,
+        result.events.map(event => event.message).join(' '),
+        Date.now()
       );
-      const left = engine.EXCHANGE_DAILY_XP_CAP - Number(used.rows[0].used);
-      if (result.xpGain > left) {
-        throw new engine.GameError('EXCHANGE_LIMIT', left > 0
-          ? 'The caravan master will only carry ' + left + ' more XP today.'
-          : 'The caravan master has carried all the XP allowed today.');
-      }
-      const updated = await changeXp(client, owner, wallet, result.xpGain, 'oasis_exchange',
-        result.events.map(event => event.message).join(' '), Date.now());
-      info = { xp: updated.balance, exchangeLeft: left - result.xpGain };
+      result.state.xp = updated.balance;
+      info = { xp: updated.balance };
     } else {
-      result = applyAction(before, action);
+      info = { xp: wallet.balance };
     }
     await saveResult(client, result);
     if (archiving) {
