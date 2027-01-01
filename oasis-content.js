@@ -146,9 +146,9 @@ export const SKILLS = {
   com_market: { name: 'Market charter', branch: 'Commerce', cost: 5, requires: ['com_storehouse'], desc: 'Improves sale rates by another 10%.' },
   com_merchant: { name: 'Merchant guild', branch: 'Commerce', cost: 5, requires: ['com_market'], excludes: ['com_hospitality'], desc: 'Sell prices rise 15% and Dunehold takes more goods. Excludes Hospitality.' },
   com_hospitality: { name: 'Hospitality', branch: 'Commerce', cost: 5, requires: ['com_market'], excludes: ['com_merchant'], desc: 'Unlocks caravanserai. Friendly visitors bring more good news. Excludes Merchant guild.' },
-  com_ledger: { name: 'Trade ledger', branch: 'Commerce', cost: 5, requires: ['com_market', 'eng_tools'], desc: 'Careful purchasing reduces each unit price by 1 coin (minimum 1).' },
+  com_ledger: { name: 'Trade ledger', branch: 'Commerce', cost: 5, requires: ['com_market', 'eng_tools'], desc: 'Careful purchasing reduces each unit price by 1 XP (minimum 1).' },
 
-  eng_masonry: { name: 'Stone masonry', branch: 'Engineering', cost: 3, requires: ['hyd_cistern', 'com_caravan'], desc: 'Skilled builders reduce the cost of cisterns, aqueducts, and granaries by 2 coins.' },
+  eng_masonry: { name: 'Stone masonry', branch: 'Engineering', cost: 3, requires: ['hyd_cistern', 'com_caravan'], desc: 'Skilled builders reduce the cost of cisterns, aqueducts, and granaries by 2 XP.' },
   eng_workshop: { name: 'Workshop craft', branch: 'Engineering', cost: 4, requires: ['eng_masonry'], desc: 'Unlocks workshops, which turn materials into goods.' },
   eng_tools: { name: 'Workshop tools', branch: 'Engineering', cost: 4, requires: ['eng_masonry', 'eco_cover'], desc: 'Better tools make gardens and date palms produce 1 extra food, and quarries yield 1 more.' },
   eng_floodworks: { name: 'Floodworks', branch: 'Engineering', cost: 5, requires: ['eng_masonry', 'hyd_reservoir'], desc: 'Drainage cuts flash-flood building damage by 20 percentage points.' },
@@ -178,7 +178,7 @@ export const REGIONS = {
     unlock: false,
     weights: { fertile: 0.45, sand: 0.35, rock: 0.2 },
     features: { spring: 1, grove: 2, ruin: 1 },
-    start: { food: 20, water: 20, coins: 60, materials: 8, salinity: 0 },
+    start: { food: 20, water: 20, materials: 8, salinity: 0 },
     disaster: {}
   },
   saltflat: {
@@ -187,7 +187,7 @@ export const REGIONS = {
     unlock: true,
     weights: { fertile: 0.25, sand: 0.25, rock: 0.5 },
     features: { spring: 1, grove: 1, ruin: 1 },
-    start: { food: 18, water: 20, coins: 60, materials: 14, salinity: 28 },
+    start: { food: 18, water: 20, materials: 14, salinity: 28 },
     disaster: { drought: 1.5, heat: 1.2 }
   },
   dunes: {
@@ -196,7 +196,7 @@ export const REGIONS = {
     unlock: true,
     weights: { fertile: 0.25, sand: 0.6, rock: 0.15 },
     features: { spring: 1, grove: 1, ruin: 3 },
-    start: { food: 18, water: 18, coins: 70, materials: 8, salinity: 0 },
+    start: { food: 18, water: 18, materials: 8, salinity: 0 },
     disaster: { sandstorm: 2, locust: 0.7, heat: 2.5, drought: 2.2 }
   },
   canyon: {
@@ -205,7 +205,7 @@ export const REGIONS = {
     unlock: true,
     weights: { fertile: 0.3, sand: 0.2, rock: 0.5 },
     features: { spring: 2, grove: 1, ruin: 1 },
-    start: { food: 18, water: 26, coins: 60, materials: 10, salinity: 0 },
+    start: { food: 18, water: 26, materials: 10, salinity: 0 },
     disaster: { flash_flood: 1.8, sandstorm: 0.4 }
   }
 };
@@ -222,7 +222,7 @@ export const FAMILY_NAMES = [
  * with a chance rolls win or lose effects. Ignoring the card applies its
  * "ignore" effects.
  *
- * Effect keys: food, water, coins, materials, goods, morale, population,
+ * Effect keys: food, water, xp, materials, goods, morale, population,
  * skillPoints, salinity, modifier { id, seasons }, clearModifier, spawn.
  */
 export const CARDS = [
@@ -240,7 +240,7 @@ export const CARDS = [
     id: 'seed_trader', title: 'A seed trader', weight: 2, minSeason: 3,
     text: '{name}, a trader, carries drought-hardy seeds and wants to sell.',
     options: [
-      { label: 'Buy the seeds', cost: { coins: 12 }, effects: { modifier: { id: 'rich_seeds', seasons: 6 } }, note: 'Gardens yield 1 more food for 6 seasons.' },
+      { label: 'Buy the seeds', cost: { xp: 12 }, effects: { modifier: { id: 'rich_seeds', seasons: 6 } }, note: 'Gardens yield 1 more food for 6 seasons.' },
       { label: 'Barter food for a handful', cost: { food: 6 }, effects: { modifier: { id: 'rich_seeds', seasons: 3 } }, note: 'Gardens yield 1 more food for 3 seasons.' }
     ],
     ignore: {}
@@ -251,7 +251,7 @@ export const CARDS = [
     need: s => s.tiles.some(t => t.building === 'well'),
     options: [
       { label: 'Flush the wells', cost: { water: 6 }, effects: { salinity: -15, morale: 1 } },
-      { label: 'Pay a diviner', cost: { coins: 10 }, chance: 0.7, win: { salinity: -25, morale: 2 }, lose: { morale: -1 }, note: 'The diviner may or may not find the clean vein.' },
+      { label: 'Pay a diviner', cost: { xp: 10 }, chance: 0.7, win: { salinity: -25, morale: 2 }, lose: { morale: -1 }, note: 'The diviner may or may not find the clean vein.' },
       { label: 'Drink it anyway', effects: { salinity: 8, morale: -2 } }
     ],
     ignore: { salinity: 10, morale: -1 }
@@ -271,7 +271,7 @@ export const CARDS = [
     need: s => !s.tiles.some(t => t.building === 'clinic'),
     options: [
       { label: 'Quarantine the sick', cost: { food: 4, water: 2 }, effects: { morale: -2 } },
-      { label: 'Buy medicine', cost: { coins: 15 }, effects: { morale: 3 } },
+      { label: 'Buy medicine', cost: { xp: 15 }, effects: { morale: 3 } },
       { label: 'Tend them openly', effects: { morale: 2, modifier: { id: 'fever', seasons: 4 } }, note: 'Risky. Fever drains morale for 4 seasons.' }
     ],
     ignore: { modifier: { id: 'fever', seasons: 4 } }
@@ -280,7 +280,7 @@ export const CARDS = [
     id: 'caravan_passes', title: 'A caravan camps nearby', weight: 3, minSeason: 2,
     text: 'A caravan led by {name} camps beside the oasis.',
     options: [
-      { label: 'Trade goods with them', cost: { goods: 3 }, effects: { coins: 40 }, note: 'A fair price for three goods.' },
+      { label: 'Trade goods with them', cost: { goods: 3 }, effects: { xp: 40 }, note: 'A fair price for three goods.' },
       { label: 'Offer hospitality', cost: { food: 4 }, effects: { morale: 4, skillPoints: 1 }, note: 'Their stories are worth a skill point.' },
       { label: 'Let them pass', effects: {} }
     ],
@@ -290,7 +290,7 @@ export const CARDS = [
     id: 'stranded', title: 'Travelers stranded by a storm', weight: 2, minSeason: 3,
     text: '{name} and companions arrive weary and ask for shelter.',
     options: [
-      { label: 'Shelter them', cost: { food: 3, water: 3 }, effects: { morale: 5, coins: 10 }, note: 'They pay what they can when they leave.' },
+      { label: 'Shelter them', cost: { food: 3, water: 3 }, effects: { morale: 5, xp: 10 }, note: 'They pay what they can when they leave.' },
       { label: 'Send them to the next oasis', effects: { morale: -2 } }
     ],
     ignore: { morale: -2 }
@@ -299,7 +299,7 @@ export const CARDS = [
     id: 'old_well', title: 'An old well beneath the sand', weight: 1.5, minSeason: 5,
     text: 'Herders swear an old well lies buried near the dunes.',
     options: [
-      { label: 'Dig for it', cost: { coins: 10, materials: 3 }, effects: { spawn: 'spring' }, note: 'A hidden spring appears on an empty tile.' },
+      { label: 'Dig for it', cost: { xp: 10, materials: 3 }, effects: { spawn: 'spring' }, note: 'A hidden spring appears on an empty tile.' },
       { label: 'Ignore the rumor', effects: {} }
     ],
     ignore: {}
@@ -309,7 +309,7 @@ export const CARDS = [
     text: 'Two families argue about whose turn it is at the well.',
     options: [
       { label: 'Ration fairly', cost: { water: 4 }, effects: { morale: 4 } },
-      { label: 'Side with the elders', effects: { morale: -3, coins: 8 } },
+      { label: 'Side with the elders', effects: { morale: -3, xp: 8 } },
       { label: 'Let them settle it', chance: 0.5, win: { morale: 2 }, lose: { morale: -5 } }
     ],
     ignore: { morale: -3 }
@@ -318,7 +318,7 @@ export const CARDS = [
     id: 'stonemason', title: 'A stonemason offers lessons', weight: 1.5, minSeason: 4,
     text: '{name}, a mason, offers to teach the craft.',
     options: [
-      { label: 'Pay for lessons', cost: { coins: 12 }, effects: { skillPoints: 2 } },
+      { label: 'Pay for lessons', cost: { xp: 12 }, effects: { skillPoints: 2 } },
       { label: 'Share a meal for a lesson', cost: { food: 5 }, effects: { skillPoints: 1 } }
     ],
     ignore: {}
@@ -327,7 +327,7 @@ export const CARDS = [
     id: 'good_rains', title: 'Rain in the far hills', weight: 1.5, minSeason: 3, when: ['Spring', 'Autumn'],
     text: 'Distant rain fills the dry riverbeds.',
     options: [
-      { label: 'Dig channels', cost: { coins: 4 }, effects: { modifier: { id: 'good_rains', seasons: 3 } }, note: 'Extra water and crops for 3 seasons.' },
+      { label: 'Dig channels', cost: { xp: 4 }, effects: { modifier: { id: 'good_rains', seasons: 3 } }, note: 'Extra water and crops for 3 seasons.' },
       { label: 'Let it run', effects: { modifier: { id: 'good_rains', seasons: 1 } } }
     ],
     ignore: { modifier: { id: 'good_rains', seasons: 1 } }
@@ -365,7 +365,7 @@ export const CARDS = [
     id: 'shepherd', title: 'A shepherd with goats', weight: 1.5, minSeason: 5,
     text: '{name} offers a small herd of goats.',
     options: [
-      { label: 'Buy the goats', cost: { coins: 14 }, effects: { modifier: { id: 'goat_milk', seasons: 8 } }, note: 'Milk adds 2 food each season for 8 seasons.' },
+      { label: 'Buy the goats', cost: { xp: 14 }, effects: { modifier: { id: 'goat_milk', seasons: 8 } }, note: 'Milk adds 2 food each season for 8 seasons.' },
       { label: 'Trade water for two goats', cost: { water: 6 }, effects: { modifier: { id: 'goat_milk', seasons: 4 } } }
     ],
     ignore: {}
@@ -374,7 +374,7 @@ export const CARDS = [
     id: 'salt_merchant', title: 'A salt merchant', weight: 1.5, minSeason: 4,
     text: '{name} has salt blocks to trade for finished goods.',
     options: [
-      { label: 'Trade two goods for stone and coin', cost: { goods: 2 }, effects: { materials: 6, coins: 10 } },
+      { label: 'Trade two goods for stone and XP', cost: { goods: 2 }, effects: { materials: 6, xp: 10 } },
       { label: 'Decline', effects: {} }
     ],
     ignore: {}
@@ -403,7 +403,7 @@ export const CARDS = [
     text: 'The wind uncovers a carved stone older than anyone\u2019s memory.',
     options: [
       { label: 'Study the carvings', effects: { skillPoints: 1, morale: 2 } },
-      { label: 'Sell it to a collector', effects: { coins: 20 } }
+      { label: 'Sell it to a collector', effects: { xp: 20 } }
     ],
     ignore: {}
   },
@@ -411,7 +411,7 @@ export const CARDS = [
     id: 'neighbors_plea', title: 'A neighbor in need', weight: 1.5, minSeason: 4,
     text: 'Riders from a struggling oasis ask for a little water.',
     options: [
-      { label: 'Share some water', cost: { water: 6 }, effects: { morale: 5, coins: 6 }, note: 'Goodwill returns in time.' },
+      { label: 'Share some water', cost: { water: 6 }, effects: { morale: 5, xp: 6 }, note: 'Goodwill returns in time.' },
       { label: 'Turn them away', effects: { morale: -2 } }
     ],
     ignore: { morale: -2 }
@@ -429,7 +429,7 @@ export const CARDS = [
     id: 'trade_boom', title: 'Dunehold is bustling', weight: 1.5, minSeason: 4,
     text: 'Word comes that Dunehold\u2019s markets are paying well.',
     options: [
-      { label: 'Rush goods to market', cost: { goods: 2 }, effects: { coins: 30 } },
+      { label: 'Rush goods to market', cost: { goods: 2 }, effects: { xp: 30 } },
       { label: 'Wait for better prices', effects: { modifier: { id: 'trade_boom', seasons: 2 } }, note: 'Sale prices rise for 2 seasons.' }
     ],
     ignore: {}
@@ -438,7 +438,7 @@ export const CARDS = [
     id: 'pilgrims', title: 'Pilgrims at the spring', weight: 1.5, minSeason: 6,
     text: 'Pilgrims have come to see the oasis.',
     options: [
-      { label: 'Welcome and feed them', cost: { food: 5, water: 3 }, effects: { morale: 6, coins: 14 } },
+      { label: 'Welcome and feed them', cost: { food: 5, water: 3 }, effects: { morale: 6, xp: 14 } },
       { label: 'Let them rest and leave', effects: { morale: 1 } }
     ],
     ignore: {}
@@ -456,9 +456,9 @@ export const MILESTONES = [
     check: s => count(s, 'house') >= 1 },
   { id: 'pop_10', title: 'A growing village', desc: 'Reach 10 people.', reward: { skillPoints: 2 },
     check: s => s.population >= 10 },
-  { id: 'pop_20', title: 'A thriving town', desc: 'Reach 20 people.', reward: { skillPoints: 3, coins: 30 },
+  { id: 'pop_20', title: 'A thriving town', desc: 'Reach 20 people.', reward: { skillPoints: 3, xp: 30 },
     check: s => s.population >= 20 },
-  { id: 'pop_30', title: 'A great oasis', desc: 'Reach 30 people.', reward: { skillPoints: 4, coins: 60 },
+  { id: 'pop_30', title: 'A great oasis', desc: 'Reach 30 people.', reward: { skillPoints: 4, xp: 60 },
     check: s => s.population >= 30 },
   { id: 'wetland_restored', title: 'The wetland restored', desc: 'Keep 3 wetland tiles built up with soil of 50 or more.', reward: { skillPoints: 3 },
     check: s => s.tiles.filter(t => t.terrain === 'wetland' && t.building && t.soil >= 50).length >= 3 },
@@ -472,7 +472,7 @@ export const MILESTONES = [
     check: (s, c) => c.disaster === 'sandstorm' && c.lost === 0 },
   { id: 'locust_turned', title: 'The birds came', desc: 'Have roosts turn back 3 or more crops in one swarm.', reward: { skillPoints: 2 },
     check: (s, c) => c.disaster === 'locust' && c.savedCrops >= 3 },
-  { id: 'caravans_home', title: 'Roads well traveled', desc: 'Bring 3 caravans home safely.', reward: { skillPoints: 2, coins: 20 },
+  { id: 'caravans_home', title: 'Roads well traveled', desc: 'Bring 3 caravans home safely.', reward: { skillPoints: 2, xp: 20 },
     check: s => (s.stats.caravansHome || 0) >= 3 },
   { id: 'archaeologist', title: 'Keeper of old things', desc: 'Excavate 2 ruins.', reward: { skillPoints: 2, goods: 3 },
     check: s => (s.stats.excavated || 0) >= 2 },

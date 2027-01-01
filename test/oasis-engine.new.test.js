@@ -5,12 +5,12 @@ import {
   BUILDINGS, SKILLS, CARDS, MILESTONES, REGIONS, RESOURCES, YEAR_SEASONS, SEASON_WEIGHTS
 } from '../oasis-content.js';
 
-const fresh = (seed = 42, options) => engine.createGame('T', seed, options);
+const fresh = (seed = 42, options) => Object.assign(engine.createGame('T', seed, options), { xp: 500 });
 
 // Builds as many of a plan as possible on a state, ignoring what cannot be built.
 function buildPlan(state, plan) {
   let s = state;
-  s.coins = Math.max(s.coins, 500);
+  s.xp = Math.max(s.xp, 500);
   s.materials = Math.max(s.materials, 100);
   plan.forEach(([terrain, id]) => {
     const tile = s.tiles.find(t => t.terrain === terrain && !t.building && !t.feature);
@@ -50,7 +50,7 @@ test('content: every building skill exists and every building has a real cost an
 
 test('content: event cards are well formed', () => {
   const ids = {};
-  const known = ['food', 'water', 'coins', 'materials', 'goods'];
+  const known = ['food', 'water', 'xp', 'materials', 'goods'];
   CARDS.forEach(card => {
     assert.ok(!ids[card.id], 'duplicate card ' + card.id);
     ids[card.id] = true;
@@ -78,7 +78,7 @@ test('content: milestones and regions are well formed', () => {
 /* ---------- map and start ---------- */
 
 test('a new oasis starts small, calm, and housed', () => {
-  const s = fresh();
+  const s = engine.createGame('T', 42);
   assert.equal(s.width, 7);
   assert.equal(s.tiles.length, 49);
   assert.equal(s.tiles.filter(t => t.building === 'well').length, 1);
@@ -86,7 +86,8 @@ test('a new oasis starts small, calm, and housed', () => {
   assert.equal(engine.housingCapacity(s), 6);
   assert.equal(s.forecast, null);
   assert.equal(s.status, 'active');
-  assert.ok(s.coins > 0 && s.materials > 0);
+  assert.equal(s.xp, 0, 'Oasis starts with no separate purse; its XP comes from the site wallet.');
+  assert.ok(s.materials > 0);
 });
 
 test('every region and seed gets a playable mix of land and some map features', () => {
@@ -116,7 +117,7 @@ test('a legacy skill comes along to a daughter oasis', () => {
 });
 
 test('older saved games gain defaults for every new field', () => {
-  const old = { id: 'x', name: 'Old', seed: 1, season: 9, width: 7, height: 7, food: 10, water: 10, coins: 0,
+  const old = { id: 'x', name: 'Old', seed: 1, season: 9, width: 7, height: 7, food: 10, water: 10, xp: 0,
     morale: 60, population: 9, skillPoints: 0, skills: [], forecast: null, lastDisaster: null, status: 'active',
     tiles: [{ x: 0, y: 0, terrain: 'sand', building: null, soil: 40 }] };
   engine.normalizeState(old);
@@ -129,13 +130,13 @@ test('older saved games gain defaults for every new field', () => {
 
 /* ---------- building ---------- */
 
-test('building enforces terrain, skills, coins, materials, and features', () => {
+test('building enforces terrain, skills, XP, materials, and features', () => {
   const s = fresh(42);
-  s.coins = 500;
+  s.xp = 500;
   const sand = s.tiles.find(t => t.terrain === 'sand' && !t.building && !t.feature);
   assert.throws(() => engine.build(s, sand.x, sand.y, 'garden'), e => e.code === 'WRONG_TERRAIN');
   assert.throws(() => engine.build(s, sand.x, sand.y, 'windbreak'), e => e.code === 'LOCKED');
-  const poor = Object.assign(fresh(42), { materials: 0, coins: 500 });
+  const poor = Object.assign(fresh(42), { materials: 0, xp: 500 });
   const rock = poor.tiles.find(t => t.terrain === 'rock' && !t.building && !t.feature);
   assert.throws(() => engine.build(poor, rock.x, rock.y, 'house'), e => e.code === 'INSUFFICIENT_MATERIALS');
   assert.throws(() => engine.build(s, 0, 0, 'constructor'), e => e.code === 'UNKNOWN_BUILDING');
@@ -143,7 +144,7 @@ test('building enforces terrain, skills, coins, materials, and features', () => 
 
 test('ruins and groves block building, but a hidden spring takes a well on any ground', () => {
   const s = fresh(3);
-  s.coins = 500; s.materials = 50;
+  s.xp = 500; s.materials = 50;
   const ruin = s.tiles.find(t => t.feature === 'ruin');
   const grove = s.tiles.find(t => t.feature === 'grove');
   const spring = s.tiles.find(t => t.feature === 'spring');
@@ -284,25 +285,29 @@ test('selling never beats buying, so the market cannot be farmed', () => {
   });
 });
 
-test('trade validates resource, action, amount, stock, and coins', () => {
+test('trade validates resource, action, amount, stock, and XP', () => {
   const s = fresh();
   assert.throws(() => engine.trade(s, 'buy', 'gold', 1), e => e.code === 'BAD_RESOURCE');
   assert.throws(() => engine.trade(s, 'swap', 'food', 1), e => e.code === 'BAD_ACTION');
   assert.throws(() => engine.trade(s, 'sell', 'food', 999), e => e.code === 'BAD_AMOUNT');
   assert.throws(() => engine.trade(s, 'sell', 'goods', 1), e => e.code === 'INSUFFICIENT_STOCK');
-  s.coins = 0;
-  assert.throws(() => engine.trade(s, 'buy', 'water', 1), e => e.code === 'INSUFFICIENT_COINS');
+  s.xp = 0;
+  assert.throws(() => engine.trade(s, 'buy', 'water', 1), e => e.code === 'INSUFFICIENT_XP');
 });
 
-test('coins exchange into XP only in small, paid-for amounts', () => {
-  const s = fresh();
-  s.coins = 100;
-  const r = engine.exchange(s, 2);
-  assert.equal(r.xpGain, 2);
-  assert.equal(r.state.coins, 100 - 2 * engine.EXCHANGE_COINS_PER_XP);
-  assert.throws(() => engine.exchange(s, engine.EXCHANGE_DAILY_XP_CAP + 1), e => e.code === 'BAD_AMOUNT');
-  s.coins = 5;
-  assert.throws(() => engine.exchange(s, 1), e => e.code === 'INSUFFICIENT_COINS');
+test('market purchases debit shared XP and sales credit shared XP directly', () => {
+  const broke = Object.assign(fresh(), { xp: 0 });
+  assert.throws(() => engine.trade(broke, 'buy', 'water', 1), e => e.code === 'INSUFFICIENT_XP');
+
+  const buyer = Object.assign(fresh(), { xp: 100 });
+  const buyPrice = engine.marketPrices(buyer).water.buy;
+  const bought = engine.trade(buyer, 'buy', 'water', 2);
+  assert.equal(bought.state.xp, buyer.xp - 2 * buyPrice);
+
+  const seller = Object.assign(fresh(), { xp: 0, food: 10 });
+  const salePrice = engine.marketPrices(seller).food.sell;
+  const sold = engine.trade(seller, 'sell', 'food', 2);
+  assert.equal(sold.state.xp, seller.xp + 2 * salePrice);
 });
 
 /* ---------- calendar ---------- */
@@ -313,7 +318,7 @@ test('the year runs through four seasons and changes harvests and thirst', () =>
   const autumn = fresh(); autumn.season = 3;
   const winter = fresh(); winter.season = 4;
   const t = autumn.tiles.find(x => x.terrain === 'fertile' && !x.feature);
-  [autumn, winter].forEach(s => { s.coins = 200; });
+  [autumn, winter].forEach(s => { s.xp = 200; });
   const a = engine.build(autumn, t.x, t.y, 'garden').state;
   const w = engine.build(winter, t.x, t.y, 'garden').state;
   assert.ok(engine.production(a).food > engine.production(w).food);
@@ -419,17 +424,17 @@ test('preparing for a danger reduces what it destroys', () => {
   assert.ok(braced.state.morale >= plain.state.morale);
 });
 
-test('preparing costs coins, needs a forecast, and cannot be repeated', () => {
+test('preparing costs XP, needs a forecast, and cannot be repeated', () => {
   const s = fresh();
   assert.throws(() => engine.prepare(s), e => e.code === 'NOTHING_TO_PREPARE');
   s.forecast = { kind: 'drought' };
   const r = engine.prepare(s);
-  assert.equal(r.state.coins, s.coins - engine.prepareCost(s));
+  assert.equal(r.state.xp, s.xp - engine.prepareCost(s));
   assert.deepEqual(r.state.prepared, ['drought']);
   assert.throws(() => engine.prepare(r.state), e => e.code === 'ALREADY_PREPARED');
   assert.throws(() => engine.prepare(s, 'locust'), e => e.code === 'NOTHING_TO_PREPARE');
-  const broke = Object.assign(fresh(), { coins: 0, forecast: { kind: 'drought' } });
-  assert.throws(() => engine.prepare(broke), e => e.code === 'INSUFFICIENT_COINS');
+  const broke = Object.assign(fresh(), { xp: 0, forecast: { kind: 'drought' } });
+  assert.throws(() => engine.prepare(broke), e => e.code === 'INSUFFICIENT_XP');
 });
 
 test('shade protects people from a heat wave', () => {
@@ -480,7 +485,7 @@ test('salty wells yield less water and flushing clears the salt', () => {
 test('a canal turns sand beside waterworks into fertile ground', () => {
   let s = fresh(42);
   s.skills = ['hyd_cistern', 'hyd_drip', 'hyd_canal'];
-  s.coins = 100; s.water = 30; s.materials = 20;
+  s.xp = 100; s.water = 30; s.materials = 20;
   assert.throws(() => engine.canal(fresh(), 0, 0), e => e.code === 'LOCKED');
   const well = s.tiles.find(t => t.building === 'well');
   const target = s.tiles.find(t => t.terrain === 'sand' && !t.feature && !t.building &&
@@ -497,7 +502,7 @@ test('a canal turns sand beside waterworks into fertile ground', () => {
 test('excavating a ruin pays out once and needs the archive skill', () => {
   const s = fresh(3);
   s.skills = ['com_caravan', 'civ_archive'];
-  s.coins = 50; s.materials = 10;
+  s.xp = 50; s.materials = 10;
   const ruin = s.tiles.find(t => t.feature === 'ruin');
   assert.throws(() => engine.excavate(fresh(3), ruin.x, ruin.y), e => e.code === 'LOCKED');
   const r = engine.excavate(s, ruin.x, ruin.y);
@@ -522,20 +527,20 @@ test('festivals need a plaza, cost supplies, and have a cooldown', () => {
 
 test('choosing an event option pays its cost and applies its effects', () => {
   const s = fresh();
-  s.coins = 40;
+  s.xp = 40;
   s.pendingEvent = { id: 'seed_trader', name: 'Amari', season: 3 };
   const view = engine.eventView(s);
   assert.equal(view.title, 'A seed trader');
   assert.ok(/Amari/.test(view.text));
   const r = engine.choose(s, 0);
-  assert.equal(r.state.coins, 28);
+  assert.equal(r.state.xp, 28);
   assert.equal(r.state.pendingEvent, null);
   assert.ok(r.state.modifiers.some(m => m.id === 'rich_seeds'));
 });
 
 test('an option you cannot afford is refused and the card stays', () => {
   const s = fresh();
-  s.coins = 1;
+  s.xp = 1;
   s.pendingEvent = { id: 'seed_trader', name: 'Amari', season: 3 };
   assert.throws(() => engine.choose(s, 0), e => e.code === 'CANNOT_AFFORD');
   assert.throws(() => engine.choose(s, 9), e => e.code === 'BAD_OPTION');
@@ -559,7 +564,7 @@ test('cards are drawn over time and every card can be played through', () => {
       s = engine.endSeason(s).state;
       if (s.pendingEvent) {
         seen.add(s.pendingEvent.id);
-        s.coins = 200; s.food = 60; s.water = 40; s.materials = 30; s.goods = 10;
+        s.xp = 200; s.food = 60; s.water = 40; s.materials = 30; s.goods = 10;
         for (let o = 0; o < 3; o++) {
           try { s = engine.choose(s, o).state; break; } catch (e) { assert.ok(e instanceof engine.GameError); }
         }
@@ -574,7 +579,7 @@ test('cards are drawn over time and every card can be played through', () => {
 test('modifiers expire after their seasons', () => {
   let s = fresh();
   s.pendingEvent = { id: 'good_rains', name: 'Esen', season: 3 };
-  s.coins = 20;
+  s.xp = 20;
   s = engine.choose(s, 0).state;
   assert.ok(s.modifiers.length === 1);
   for (let i = 0; i < 4; i++) s = engine.endSeason(s).state;
@@ -593,7 +598,7 @@ test('milestones pay out once', () => {
   assert.equal(engine.milestoneProgress(again.state).find(m => m.id === 'first_house').done, true);
 });
 
-test('caravans carry goods away and bring coins home on time', () => {
+test('caravans carry goods away and bring XP home on time', () => {
   let s = fresh();
   s.skills = ['com_caravan'];
   s.goods = 10; s.food = 40; s.water = 40;
@@ -601,13 +606,13 @@ test('caravans carry goods away and bring coins home on time', () => {
   s = engine.sendCaravan(s, 'goods', 8).state;
   assert.equal(s.goods, 2);
   assert.throws(() => engine.sendCaravan(s, 'goods', 1), e => e.code === 'NO_SLOT');
-  const coinsBefore = s.coins;
+  const xpBefore = s.xp;
   s = engine.endSeason(s).state;
   assert.equal(s.caravans.length, 1, 'still travelling');
   s.food = 40; s.water = 40; s.morale = 80;
   s = engine.endSeason(s).state;
   assert.equal(s.caravans.length, 0, 'home by season 3');
-  assert.ok(s.coins > coinsBefore);
+  assert.ok(s.xp > xpBefore);
   assert.equal(s.stats.caravansHome, 1);
 });
 
@@ -643,7 +648,7 @@ test('morale at zero loses the oasis and ends all actions', () => {
 test('expansion works in all four directions and keeps the map and forecast aligned', () => {
   ['north', 'east', 'south', 'west'].forEach(dir => {
     const s = fresh(42);
-    s.skills = ['com_caravan']; s.coins = 200;
+    s.skills = ['com_caravan']; s.xp = 200;
     s.forecast = { kind: 'sandstorm', row: 2 };
     const r = engine.expand(s, dir);
     const grown = r.state;
@@ -684,7 +689,7 @@ test('random play never breaks the rules of the world', () => {
       s = engine.endSeason(s).state;
       assert.equal(s.tiles.length, s.width * s.height);
       RESOURCES.forEach(r => { assert.ok(Number.isInteger(s[r]) && s[r] >= 0, r + ' = ' + s[r]); });
-      assert.ok(s.coins >= 0 && s.morale >= 0 && s.morale <= 100 && s.population >= 0);
+      assert.ok(s.xp >= 0 && s.morale >= 0 && s.morale <= 100 && s.population >= 0);
       assert.ok(s.salinity >= 0 && s.salinity <= 100);
       s.tiles.forEach(t => assert.ok(t.soil >= 0 && t.soil <= 100));
     }
@@ -733,7 +738,7 @@ test('archiving freezes the oasis: no further actions, but it can still be read'
   const won = fresh();
   won.status = 'won';
   won.stats.wonOnce = true;
-  won.coins = 200;
+  won.xp = 200;
   const archived = engine.archive(won).state;
   assert.equal(archived.status, 'archived');
   assert.equal(archived.stats.archivedAt, won.season);

@@ -75,8 +75,8 @@ test('oasis routes: economy, trading, and ownership', { skip: !DB_URL, timeout: 
       assert.equal(created.data.game.season, 1);
       assert.equal(created.data.tiles.length, 49);
       assert.equal(created.data.events[0].kind, 'start');
-      assert.equal(created.data.game.xp, 100, 'the site XP wallet starts separate from in-game coins');
-      assert.ok(created.data.game.coins > 0, 'in-game coins are their own currency');
+      assert.equal(created.data.game.xp, 100, 'Oasis uses the shared site XP wallet from the start.');
+      assert.equal(Object.prototype.hasOwnProperty.call(created.data.game, 'coins'), false, 'the game exposes no second currency.');
       assert.equal(created.data.game.firstBoard, true, 'the first oasis ever made claims the primary slot');
       assert.equal(created.data.game.wasPrimary, true);
 
@@ -89,7 +89,7 @@ test('oasis routes: economy, trading, and ownership', { skip: !DB_URL, timeout: 
       assert.equal(read.data.game.id, created.data.game.id);
     });
 
-    await t.test('building and trading spend in-game coins, never the XP wallet', async () => {
+    await t.test('building spends directly from the shared XP wallet', async () => {
       const id = (await call(app.base, alice, 'GET', '/games')).data.games[0].id;
       const before = await call(app.base, alice, 'GET', '/games/' + id);
       const fertile = before.data.tiles.find(x => x.terrain === 'fertile' && !x.building);
@@ -97,12 +97,10 @@ test('oasis routes: economy, trading, and ownership', { skip: !DB_URL, timeout: 
         { type: 'build', x: fertile.x, y: fertile.y, building: 'garden' });
       assert.equal(built.status, 200);
       assert.equal(built.data.tiles.find(x => x.x === fertile.x && x.y === fertile.y).building, 'garden');
-      assert.equal(built.data.game.coins, before.data.game.coins - before.data.game.buildingCosts.garden);
-      // The XP wallet balance is only returned on a full load or after an 'exchange' action
-      // (an extra wallet query on every ordinary action would be wasted work), so check it by
-      // re-reading the game rather than from the action response.
+      assert.equal(built.data.game.xp, before.data.game.xp - before.data.game.buildingCosts.garden,
+        'building directly spends site XP.');
       const afterBuildRead = await call(app.base, alice, 'GET', '/games/' + id);
-      assert.equal(afterBuildRead.data.game.xp, before.data.game.xp, 'building does not touch the XP wallet');
+      assert.equal(afterBuildRead.data.game.xp, built.data.game.xp, 'the wallet and Oasis view stay in sync.');
 
       const ended = await call(app.base, alice, 'POST', '/games/' + id + '/actions', { type: 'end_season' });
       assert.equal(ended.status, 200);
@@ -110,32 +108,30 @@ test('oasis routes: economy, trading, and ownership', { skip: !DB_URL, timeout: 
       assert.ok(ended.data.events.some(e => e.kind === 'harvest'));
     });
 
-    await t.test('selling resources earns in-game coins, and the exchange action is the only XP bridge', async () => {
+    await t.test('market sales and purchases directly credit and debit the shared XP wallet', async () => {
       const id = (await call(app.base, alice, 'GET', '/games')).data.games[0].id;
       const before = await call(app.base, alice, 'GET', '/games/' + id);
       const sold = await call(app.base, alice, 'POST', '/games/' + id + '/actions',
         { type: 'trade', action: 'sell', resource: 'food', amount: 2 });
       assert.equal(sold.status, 200);
-      assert.equal(sold.data.game.coins, before.data.game.coins + 2 * before.data.market.food.sell);
-      const afterSale = await call(app.base, alice, 'GET', '/games/' + id);
-      assert.equal(afterSale.data.game.xp, before.data.game.xp, 'selling in-game resources does not touch the XP wallet');
-      const exchanged = await call(app.base, alice, 'POST', '/games/' + id + '/actions', { type: 'exchange', xp: 2 });
-      assert.equal(exchanged.status, 200);
-      assert.equal(exchanged.data.game.xp, afterSale.data.game.xp + 2);
-      assert.equal(exchanged.data.game.coins, afterSale.data.game.coins - 2 * engine.EXCHANGE_COINS_PER_XP);
+      assert.equal(sold.data.game.xp, before.data.game.xp + 2 * before.data.market.food.sell);
+
+      const bought = await call(app.base, alice, 'POST', '/games/' + id + '/actions',
+        { type: 'trade', action: 'buy', resource: 'water', amount: 1 });
+      assert.equal(bought.status, 200);
+      assert.equal(bought.data.game.xp, sold.data.game.xp - sold.data.market.water.buy);
+
       const ledger = await db.query(
-        "SELECT delta FROM xp_ledger WHERE username = $1 AND kind = 'oasis_exchange' ORDER BY id DESC LIMIT 1;",
+        "SELECT delta FROM xp_ledger WHERE username = $1 AND kind = 'oasis_market' ORDER BY id DESC LIMIT 2;",
         [alice]
       );
-      assert.equal(ledger.rows[0].delta, 2);
+      assert.deepEqual(ledger.rows.map(row => Number(row.delta)), [
+        -sold.data.market.water.buy,
+        2 * before.data.market.food.sell
+      ]);
 
-      // 2 of the daily cap were already spent above; make sure coins are not the bottleneck so
-      // this specifically exercises the daily XP limit rather than an unrelated coin shortage.
-      await db.query('UPDATE oasis_games SET coins = 1000 WHERE id = $1;', [id]);
-      const over = await call(app.base, alice, 'POST', '/games/' + id + '/actions',
-        { type: 'exchange', xp: engine.EXCHANGE_DAILY_XP_CAP - 2 + 1 });
-      assert.equal(over.status, 400);
-      assert.equal(over.data.error, 'EXCHANGE_LIMIT', 'the daily exchange cap is enforced by the server, not just the engine');
+      const oldExchange = await call(app.base, alice, 'POST', '/games/' + id + '/actions', { type: 'exchange', xp: 2 });
+      assert.equal(oldExchange.status, 400, 'the obsolete coin-to-XP exchange action is no longer supported.');
     });
 
     await t.test('other users cannot see, act on, or delete the game', async () => {

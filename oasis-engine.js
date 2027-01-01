@@ -28,14 +28,11 @@ const ROUTE_UPGRADE_BASE_COST = 3;
 const ROUTE_UPGRADE_EXPANSION_DISCOUNT = 2;
 const ROUTE_UPGRADE_MAX_EXPANSION_DISCOUNT = 20;
 
-// Coins are the in-game currency. XP is the site-wide currency. A single capped
-// exchange is the only bridge between them.
-const EXCHANGE_COINS_PER_XP = 25;
-const EXCHANGE_DAILY_XP_CAP = 5;
+// XP is the single Oasis currency and is backed by the site-wide wallet.
 
 const MARKET_BASE = { food: 3, water: 4, materials: 5, goods: 10 };
 const CARAVAN_BASE_CAPACITY = 8;
-const FLUSH_BASE = { coins: 4, water: 8, relief: 15 };
+const FLUSH_BASE = { xp: 4, water: 8, relief: 15 };
 const FESTIVAL_COOLDOWN = 4;
 
 class GameError extends Error {
@@ -84,6 +81,8 @@ function seasonInfo(season) {
 
 // Fills in any field missing from older saved games, so new rules work on old oases.
 function normalizeState(s) {
+  if (s.xp === undefined) s.xp = 0;
+  delete s.coins;
   if (s.materials === undefined) s.materials = 0;
   if (s.goods === undefined) s.goods = 0;
   if (!s.region || !own(REGIONS, s.region)) s.region = 'springs';
@@ -364,7 +363,7 @@ function createGame(name, seed, options) {
   const state = {
     id: null, name: name, seed: seed, season: 1,
     width: START_SIZE, height: START_SIZE,
-    food: region.start.food, water: region.start.water, coins: region.start.coins,
+    food: region.start.food, water: region.start.water, xp: 0,
     materials: region.start.materials, goods: 0,
     morale: 70, population: 6, tents: 6,
     skillPoints: 0, skills: [], forecast: null, lastDisaster: null,
@@ -374,7 +373,7 @@ function createGame(name, seed, options) {
   };
   if (opts.legacySkill && own(SKILLS, opts.legacySkill)) {
     state.skills.push(opts.legacySkill);
-    state.coins += 20;
+    state.xp += 20;
     state.stats.legacy = opts.legacySkill;
   }
   // Season 1 is calm. The spring well is free.
@@ -724,7 +723,7 @@ function resolveDisaster(s, f, rand, season, prepared) {
 
 function effectText(fx) {
   const parts = [];
-  const names = { food: 'food', water: 'water', coins: 'coins', materials: 'materials', goods: 'goods',
+  const names = { food: 'food', water: 'water', xp: 'XP', materials: 'materials', goods: 'goods',
     morale: 'morale', population: 'people', skillPoints: 'skill points', salinity: 'salt' };
   Object.keys(names).forEach(k => {
     if (fx[k]) parts.push((fx[k] > 0 ? '+' : '') + fx[k] + ' ' + names[k]);
@@ -746,7 +745,7 @@ function applyEffects(s, fx, rand) {
   ['food', 'water', 'materials', 'goods'].forEach(k => {
     if (fx[k]) s[k] = Math.max(0, s[k] + fx[k]);
   });
-  if (fx.coins) s.coins = Math.max(0, s.coins + fx.coins);
+  if (fx.xp) s.xp = Math.max(0, s.xp + fx.xp);
   if (fx.morale) s.morale = Math.max(0, Math.min(100, s.morale + fx.morale));
   if (fx.skillPoints) s.skillPoints += fx.skillPoints;
   if (fx.salinity) s.salinity = Math.max(0, s.salinity + fx.salinity);
@@ -764,18 +763,18 @@ function applyEffects(s, fx, rand) {
 }
 
 function canAfford(s, cost) {
-  return Object.keys(cost || {}).every(k => (k === 'coins' ? s.coins : s[k]) >= cost[k]);
+  return Object.keys(cost || {}).every(k => (k === 'xp' ? s.xp : s[k]) >= cost[k]);
 }
 
 function payCost(s, cost) {
   Object.keys(cost || {}).forEach(k => {
-    if (k === 'coins') s.coins -= cost[k];
+    if (k === 'xp') s.xp -= cost[k];
     else s[k] -= cost[k];
   });
 }
 
 function costText(cost) {
-  return Object.keys(cost || {}).map(k => cost[k] + ' ' + k).join(', ');
+  return Object.keys(cost || {}).map(k => cost[k] + ' ' + (k === 'xp' ? 'XP' : k)).join(', ');
 }
 
 function cardById(id) {
@@ -809,7 +808,7 @@ function ignoreHurts(card) {
   const fx = card.ignore || {};
   if (fx.modifier && fx.modifier.id === 'fever') return true;
   if (fx.salinity > 0) return true;
-  return ['food', 'water', 'coins', 'materials', 'goods', 'morale'].some(k => fx[k] < 0);
+  return ['food', 'water', 'xp', 'materials', 'goods', 'morale'].some(k => fx[k] < 0);
 }
 
 // What the client shows for the waiting card.
@@ -871,11 +870,11 @@ function build(state, x, y, id) {
     throw new GameError('LOCKED', def.name + ' needs the ' + SKILLS[def.skill].name + ' skill.');
   }
   const cost = buildingCost(s, id);
-  if (s.coins < cost) throw new GameError('INSUFFICIENT_COINS', def.name + ' costs ' + cost + ' coins.');
+  if (s.xp < cost) throw new GameError('INSUFFICIENT_XP', def.name + ' costs ' + cost + ' XP.');
   if (s.materials < def.materials) {
     throw new GameError('INSUFFICIENT_MATERIALS', def.name + ' needs ' + def.materials + ' materials. You have ' + s.materials + '.');
   }
-  s.coins -= cost;
+  s.xp -= cost;
   s.materials -= def.materials;
   t.building = id;
   return finish(state, s, [ev('build', 'Built ' + def.name + ' at column ' + (x + 1) + ', row ' + (y + 1) + '.')]);
@@ -943,10 +942,10 @@ function expand(state, direction) {
   const full = horizontal ? state.width >= MAX_SIZE : state.height >= MAX_SIZE;
   if (full) throw new GameError('MAX_SIZE', 'The map cannot grow past ' + MAX_SIZE + ' by ' + MAX_SIZE + '.');
   const cost = expansionCost(state);
-  if (state.coins < cost) throw new GameError('INSUFFICIENT_COINS', 'Expanding costs ' + cost + ' coins.');
+  if (state.xp < cost) throw new GameError('INSUFFICIENT_XP', 'Expanding costs ' + cost + ' XP.');
 
   const s = clone(state);
-  s.coins -= cost;
+  s.xp -= cost;
   const directionSalt = { north: 1, east: 2, south: 3, west: 4 }[direction];
   const rand = rngFor(s, 3 + s.width * 31 + s.height * 127 + directionSalt);
   const weights = REGIONS[s.region].weights;
@@ -999,45 +998,28 @@ function trade(state, action, resource, amount) {
       ? 'Dunehold will only ' + (action === 'sell' ? 'take' : 'sell') + ' ' + remaining + ' more ' + resource + ' this season.'
       : 'Dunehold will not ' + (action === 'sell' ? 'take' : 'sell') + ' any more ' + resource + ' this season.');
   }
-  let coins;
+  let xp;
   let message;
   if (action === 'buy') {
-    coins = price.buy * n;
-    if (s.coins < coins) throw new GameError('INSUFFICIENT_COINS', 'That costs ' + coins + ' coins. You have ' + s.coins + '.');
+    xp = price.buy * n;
+    if (s.xp < xp) throw new GameError('INSUFFICIENT_XP', 'That costs ' + xp + ' XP. You have ' + s.xp + '.');
     const room = storageCaps(s)[resource] - s[resource];
     if (n > room) throw new GameError('STORAGE_FULL', 'You only have room for ' + Math.max(0, room) + ' more ' + resource + '.');
-    s.coins -= coins;
+    s.xp -= xp;
     s[resource] += n;
     s.marketBought[resource] = (s.marketBought[resource] || 0) + n;
-    message = 'Bought ' + n + ' ' + resource + ' from Dunehold for ' + coins + ' coins.';
+    message = 'Bought ' + n + ' ' + resource + ' from Dunehold for ' + xp + ' XP.';
   } else {
     if (s[resource] < n) throw new GameError('INSUFFICIENT_STOCK', 'You only have ' + s[resource] + ' ' + resource + '.');
-    coins = price.sell * n;
+    xp = price.sell * n;
     s[resource] -= n;
-    s.coins += coins;
+    s.xp += xp;
     s.marketSold[resource] = (s.marketSold[resource] || 0) + n;
-    message = 'Sold ' + n + ' ' + resource + ' to Dunehold for ' + coins + ' coins.';
+    message = 'Sold ' + n + ' ' + resource + ' to Dunehold for ' + xp + ' XP.';
   }
   return finish(state, s, [ev('trade', message)], {
-    tradeLog: [{ season: state.season, action: action, resource: resource, amount: n, coins: coins }]
+    tradeLog: [{ season: state.season, action: action, resource: resource, amount: n, xp: xp }]
   });
-}
-
-// The engine only spends the coins. The server credits the XP wallet and
-// enforces the daily limit.
-function exchange(state, xp) {
-  assertActive(state);
-  const n = Math.floor(Number(xp));
-  if (!(n >= 1 && n <= EXCHANGE_DAILY_XP_CAP)) {
-    throw new GameError('BAD_AMOUNT', 'Exchange between 1 and ' + EXCHANGE_DAILY_XP_CAP + ' XP at a time.');
-  }
-  const cost = n * EXCHANGE_COINS_PER_XP;
-  if (state.coins < cost) {
-    throw new GameError('INSUFFICIENT_COINS', n + ' XP costs ' + cost + ' coins. You have ' + state.coins + '.');
-  }
-  const s = clone(state);
-  s.coins -= cost;
-  return finish(state, s, [ev('exchange', 'A caravan master carried ' + cost + ' coins to the wider world and returned ' + n + ' XP.')], { xpGain: n });
 }
 
 function prepare(state, kind) {
@@ -1051,9 +1033,9 @@ function prepare(state, kind) {
   if (targets.indexOf(which) === -1) throw new GameError('NOTHING_TO_PREPARE', 'That danger is not forecast.');
   if (state.prepared.indexOf(which) !== -1) throw new GameError('ALREADY_PREPARED', 'You have already prepared for that.');
   const cost = prepareCost(state);
-  if (state.coins < cost) throw new GameError('INSUFFICIENT_COINS', 'Preparing costs ' + cost + ' coins.');
+  if (state.xp < cost) throw new GameError('INSUFFICIENT_XP', 'Preparing costs ' + cost + ' XP.');
   const s = clone(state);
-  s.coins -= cost;
+  s.xp -= cost;
   s.prepared.push(which);
   const verb = { sandstorm: 'Covered the crops and braced the row', drought: 'Began rationing water',
     heat: 'Hung shade and stored cool water', flash_flood: 'Dug trenches along the wetland',
@@ -1085,7 +1067,7 @@ function choose(state, index) {
 function flushInfo(s) {
   const skilled = known(s, 'hyd_flush');
   return {
-    coins: skilled ? 2 : FLUSH_BASE.coins,
+    xp: skilled ? 2 : FLUSH_BASE.xp,
     water: skilled ? 4 : FLUSH_BASE.water,
     relief: skilled ? 30 : FLUSH_BASE.relief
   };
@@ -1095,11 +1077,11 @@ function flush(state) {
   assertActive(state);
   if (state.salinity < 10) throw new GameError('NOT_SALTY', 'The wells are running clear.');
   const info = flushInfo(state);
-  if (state.coins < info.coins || state.water < info.water) {
-    throw new GameError('CANNOT_AFFORD', 'Flushing costs ' + info.water + ' water and ' + info.coins + ' coins.');
+  if (state.xp < info.xp || state.water < info.water) {
+    throw new GameError('CANNOT_AFFORD', 'Flushing costs ' + info.water + ' water and ' + info.xp + ' XP.');
   }
   const s = clone(state);
-  s.coins -= info.coins;
+  s.xp -= info.xp;
   s.water -= info.water;
   s.salinity = Math.max(0, s.salinity - info.relief);
   return finish(state, s, [ev('flush', 'Flushed the wells. The water tastes cleaner.')]);
@@ -1115,10 +1097,10 @@ function canal(state, x, y) {
     throw new GameError('WRONG_TERRAIN', 'A canal needs bare sand with nothing on it.');
   }
   if (!fed(s, t)) throw new GameError('NO_WATER', 'The canal must start beside a well, cistern, or connected aqueduct.');
-  if (s.coins < 10 || s.water < 4 || s.materials < 2) {
-    throw new GameError('CANNOT_AFFORD', 'A canal costs 10 coins, 4 water, and 2 materials.');
+  if (s.xp < 10 || s.water < 4 || s.materials < 2) {
+    throw new GameError('CANNOT_AFFORD', 'A canal costs 10 XP, 4 water, and 2 materials.');
   }
-  s.coins -= 10;
+  s.xp -= 10;
   s.water -= 4;
   s.materials -= 2;
   t.terrain = 'fertile';
@@ -1133,8 +1115,8 @@ function excavate(state, x, y) {
   const t = tileAt(s, x, y);
   if (!t) throw new GameError('OUT_OF_BOUNDS', 'That tile is off the map.');
   if (t.feature !== 'ruin') throw new GameError('NO_RUIN', 'There is no ruin to excavate there.');
-  if (s.coins < 6 || s.materials < 2) throw new GameError('CANNOT_AFFORD', 'Excavation costs 6 coins and 2 materials.');
-  s.coins -= 6;
+  if (s.xp < 6 || s.materials < 2) throw new GameError('CANNOT_AFFORD', 'Excavation costs 6 XP and 2 materials.');
+  s.xp -= 6;
   s.materials -= 2;
   const rand = mulberry32((s.seed ^ Math.imul(x + 1, 40503) ^ Math.imul(y + 1, 9973)) >>> 0);
   const roll = rand();
@@ -1142,9 +1124,9 @@ function excavate(state, x, y) {
   if (roll < 0.25) { s.skillPoints += 2; text = 'Scrolls of old craft: +2 skill points.'; }
   else if (roll < 0.45) { s.goods = Math.min(storageCaps(s).goods, s.goods + 6); text = 'Fine pottery: +6 goods.'; }
   else if (roll < 0.65) { s.materials += 12; text = 'Cut stone: +12 materials.'; }
-  else if (roll < 0.85) { s.coins += 30; text = 'Old coins: +30 coins.'; }
+  else if (roll < 0.85) { s.xp += 30; text = 'Old XP: +30 XP.'; }
   else if (roll < 0.95) { s.morale = Math.min(100, s.morale + 12); text = 'A mural lifts the spirits: +12 morale.'; }
-  else { s.skillPoints += 1; s.coins += 20; text = 'A scholar\u2019s cache: +1 skill point and +20 coins.'; }
+  else { s.skillPoints += 1; s.xp += 20; text = 'A scholar\u2019s cache: +1 skill point and +20 XP.'; }
   t.feature = null;
   s.stats.excavated = (s.stats.excavated || 0) + 1;
   return finish(state, s, [ev('excavate', 'Excavated a ruin at column ' + (x + 1) + ', row ' + (y + 1) + '. ' + text)]);
@@ -1235,7 +1217,7 @@ function applyMilestones(s, ctx, events) {
     s.milestones.push(m.id);
     const r = m.reward || {};
     if (r.skillPoints) s.skillPoints += r.skillPoints;
-    if (r.coins) s.coins += r.coins;
+    if (r.xp) s.xp += r.xp;
     if (r.goods) s.goods = Math.min(storageCaps(s).goods, s.goods + r.goods);
     if (r.morale) s.morale = Math.min(100, s.morale + r.morale);
     events.push(ev('milestone', 'Milestone: ' + m.title + '. ' + effectText(r) + '.'));
@@ -1409,11 +1391,11 @@ function endSeason(state) {
     const risk = 0.12 + c.hazards * 0.2;
     if (rand() < risk) {
       payout = Math.floor(payout / 2);
-      events.push(ev('caravan', 'The caravan was caught in bad weather and came home with only ' + payout + ' coins.'));
+      events.push(ev('caravan', 'The caravan was caught in bad weather and came home with only ' + payout + ' XP.'));
     } else {
-      events.push(ev('caravan', 'The caravan returned safely with ' + payout + ' coins.'));
+      events.push(ev('caravan', 'The caravan returned safely with ' + payout + ' XP.'));
     }
-    s.coins += payout;
+    s.xp += payout;
     s.stats.caravansHome = (s.stats.caravansHome || 0) + 1;
   });
   s.caravans = remaining;
@@ -1500,8 +1482,6 @@ function catalog() {
     tradeLimit: TRADE_LIMIT,
     victorySeason: VICTORY_SEASON,
     winPopulation: WIN_POPULATION,
-    exchangeCoinsPerXp: EXCHANGE_COINS_PER_XP,
-    exchangeDailyXpCap: EXCHANGE_DAILY_XP_CAP,
     festivalCooldown: FESTIVAL_COOLDOWN,
     marketBase: MARKET_BASE,
     wonders: WONDERS,
@@ -1518,8 +1498,6 @@ export {
   MAX_SIZE,
   VICTORY_SEASON,
   WIN_POPULATION,
-  EXCHANGE_COINS_PER_XP,
-  EXCHANGE_DAILY_XP_CAP,
   threatStep,
   statusForSeason,
   seasonInfo,
@@ -1548,7 +1526,6 @@ export {
   upgradeRoutes,
   expand,
   trade,
-  exchange,
   prepare,
   choose,
   flush,

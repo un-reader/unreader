@@ -382,7 +382,7 @@ CREATE TABLE IF NOT EXISTS oasis_games (
   height INTEGER NOT NULL,
   food INTEGER NOT NULL,
   water INTEGER NOT NULL,
-  coins INTEGER NOT NULL,
+  legacy_coins INTEGER NOT NULL DEFAULT 0,
   morale INTEGER NOT NULL,
   population INTEGER NOT NULL,
   skill_points INTEGER NOT NULL,
@@ -431,7 +431,7 @@ CREATE TABLE IF NOT EXISTS oasis_trades (
   action TEXT NOT NULL,
   resource TEXT NOT NULL,
   amount INTEGER NOT NULL,
-  coins INTEGER NOT NULL
+  xp INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS oasis_trade_listings (
@@ -474,15 +474,38 @@ CREATE TABLE IF NOT EXISTS oasis_trade_offers (
   recipient_game_id TEXT NOT NULL REFERENCES oasis_games(id) ON DELETE CASCADE,
   resource TEXT NOT NULL CHECK (resource IN ('food', 'water')),
   amount INTEGER NOT NULL CHECK (amount BETWEEN 1 AND 20),
-  coins INTEGER NOT NULL CHECK (coins > 0),
-  currency TEXT NOT NULL DEFAULT 'xp' CHECK (currency IN ('coins', 'xp')),
+  xp INTEGER NOT NULL CHECK (xp > 0),
+  currency TEXT NOT NULL DEFAULT 'xp' CHECK (currency = 'xp'),
   status TEXT NOT NULL CHECK (status IN ('pending', 'accepted', 'declined', 'cancelled')),
   created_at BIGINT NOT NULL,
   responded_at BIGINT,
   CHECK (sender_game_id <> recipient_game_id)
 );
 ALTER TABLE oasis_trade_offers
-  ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'coins';
+  ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'xp';
+
+-- Rename legacy currency fields without discarding existing values.
+DO $oasis_currency_migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'oasis_games' AND column_name = 'coins')
+     AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'oasis_games' AND column_name = 'legacy_coins') THEN
+    ALTER TABLE oasis_games RENAME COLUMN coins TO legacy_coins;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'oasis_trades' AND column_name = 'coins')
+     AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'oasis_trades' AND column_name = 'xp') THEN
+    ALTER TABLE oasis_trades RENAME COLUMN coins TO xp;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'oasis_trade_offers' AND column_name = 'coins')
+     AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'oasis_trade_offers' AND column_name = 'xp') THEN
+    ALTER TABLE oasis_trade_offers RENAME COLUMN coins TO xp;
+  END IF;
+END $oasis_currency_migration$;
+ALTER TABLE oasis_games ADD COLUMN IF NOT EXISTS legacy_coins INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE oasis_trades ADD COLUMN IF NOT EXISTS xp INTEGER NOT NULL DEFAULT 0;
+UPDATE oasis_trade_offers SET currency = 'xp' WHERE currency <> 'xp';
+ALTER TABLE oasis_trade_offers DROP CONSTRAINT IF EXISTS oasis_trade_offers_currency_check;
+ALTER TABLE oasis_trade_offers ADD CONSTRAINT oasis_trade_offers_currency_check CHECK (currency = 'xp');
+
 CREATE INDEX IF NOT EXISTS oasis_trade_offers_sender_idx
   ON oasis_trade_offers (sender_game_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS oasis_trade_offers_recipient_idx
