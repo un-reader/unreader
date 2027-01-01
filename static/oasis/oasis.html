@@ -782,6 +782,15 @@ a { color: #000; }
   .oasis-summary .stat-value { font-size: 13px; }
 }
 
+
+#build-panel #actions-panel, #build-panel #exchange-box, #build-panel #board-lifecycle {
+  margin: 8px 0;
+  padding: 8px 10px;
+}
+#build-panel #actions-panel h2 { font-size: 16px; margin: 10px 0 4px 0; }
+#build-panel #actions-panel .row { align-items: center; }
+#build-panel .exchange-row { align-items: center; }
+#build-panel #actions-panel .btn { margin-bottom: 6px; }
 </style>
   <script src="/shared/kobo-compat.js"></script>
 </head>
@@ -844,20 +853,6 @@ a { color: #000; }
       <button id="end-season" class="btn" type="button">End season</button>
     </div>
     <div id="game-status" class="game-status-box game-top-status" aria-live="polite"></div>
-    <div id="board-lifecycle" class="box hidden" aria-live="polite">
-      <p id="board-lifecycle-text" class="small"></p>
-      <button id="board-endless-btn" class="btn" type="button">Carry on without end</button>
-      <button id="board-archive-btn" class="btn" type="button">Archive this oasis</button>
-    </div>
-    <div id="actions-panel" class="box hidden" aria-live="polite"></div>
-    <div id="exchange-box" class="box hidden">
-      <p class="small">Carry coins out to your site XP as a caravan master's wage. Up to <span id="exchange-cap-text"></span> XP a day, at <span id="exchange-rate-text"></span> coins per XP.</p>
-      <label for="exchange-amount" class="label">XP to carry out</label>
-      <input id="exchange-amount" class="input short" type="number" min="1" value="1" inputmode="numeric">
-      <button id="exchange-btn" class="btn" type="button">Exchange</button>
-      <p id="exchange-status" class="small" aria-live="polite"></p>
-    </div>
-
     <div class="game-columns">
       <section class="game-map-column" aria-label="Oasis map">
         <h2 class="game-section-title">🏝️ Oasis and land</h2>
@@ -892,6 +887,21 @@ a { color: #000; }
         </div>
         <section id="build-panel" class="game-tab-panel" role="tabpanel" aria-labelledby="tab-build">
           <p id="action-status" class="menu-status" aria-live="polite"></p>
+          <div id="board-lifecycle" class="box hidden" aria-live="polite">
+            <p id="board-lifecycle-text" class="small"></p>
+            <button id="board-endless-btn" class="btn" type="button">Carry on without end</button>
+            <button id="board-archive-btn" class="btn" type="button">Archive this oasis</button>
+          </div>
+          <div id="actions-panel" class="box hidden" aria-live="polite"></div>
+          <div id="exchange-box" class="box hidden">
+            <p class="small">Coins to site XP: <span id="exchange-rate-text"></span> coins per XP, up to <span id="exchange-cap-text"></span> XP a day.</p>
+            <div class="row exchange-row">
+              <input id="exchange-amount" class="input short" type="number" min="1" value="1" inputmode="numeric" aria-label="XP to carry out">
+              <button id="exchange-btn" class="btn" type="button">Exchange</button>
+            </div>
+            <p id="exchange-status" class="small" aria-live="polite"></p>
+          </div>
+
           <p class="small">Choose a tool, then tap a tile.</p>
           <div class="tool-panel-toolbar">
             <button id="tool-display-toggle" class="btn tool-display-toggle" type="button" aria-pressed="false">Switch to tool icons</button>
@@ -1575,6 +1585,12 @@ async function openGame(id, panel) {
 
 function setPending(pending, message) {
   actionPending = pending;
+  if (view) {
+    renderBoardLifecycle(view);
+    renderActions(view);
+    renderExchange(view);
+    if (typeof updateTradeControls === 'function') updateTradeControls();
+  }
   var status = $('action-status');
   if (status) status.textContent = message || '';
   var gameStatus = $('game-status');
@@ -2322,11 +2338,13 @@ function renderActions(data) {
     amount.max = String(g.caravanCapacity);
     amount.value = '1';
     amount.setAttribute('inputmode', 'numeric');
-    box.appendChild(select);
-    box.appendChild(amount);
-    box.appendChild(actionButton('Send caravan', g.caravans.length >= g.caravanSlots, function () {
+    var carRow = el('div', 'row');
+    carRow.appendChild(select);
+    carRow.appendChild(amount);
+    carRow.appendChild(actionButton('Send caravan', g.caravans.length >= g.caravanSlots, function () {
       act({ type: 'send_caravan', resource: select.value, amount: Number(amount.value) });
     }));
+    box.appendChild(carRow);
   }
 }
 
