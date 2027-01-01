@@ -247,13 +247,6 @@ async function saveResult(client, result) {
     result.tradeLog.map(trade => [a.id, trade.season, trade.action, trade.resource, trade.amount, trade.xp]));
 }
 
-// Today's window for daily limits, matching the XP transfer limit (UTC midnight).
-function utcDayStart() {
-  const dayStart = new Date();
-  dayStart.setUTCHours(0, 0, 0, 0);
-  return dayStart.getTime();
-}
-
 async function walletInfo(q, owner) {
   const w = await q.query('SELECT balance FROM xp_wallets WHERE username = $1;', [owner]);
   return { xp: w.rows[0] ? Number(w.rows[0].balance) : 0 };
@@ -438,7 +431,7 @@ async function fetchOffersForGame(db, gameId, username) {
          (SELECT json_agg(row_to_json(o_row)) FROM (
            SELECT o.id, o.sender_game_id, sg.name AS sender_name,
                   o.recipient_game_id, rg.name AS recipient_name,
-                  o.resource, o.amount, o.coins AS xp, o.status, o.created_at
+                  o.resource, o.amount, o.xp, o.status, o.created_at
            FROM oasis_trade_offers o
            JOIN oasis_games sg ON sg.id = o.sender_game_id
            JOIN oasis_games rg ON rg.id = o.recipient_game_id
@@ -571,7 +564,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
       let state;
       let startEvent;
       await withTransaction(db, async (client) => {
-        await lockXpWallet(client, owner);
+        const wallet = await lockXpWallet(client, owner);
         // The wallet row serializes concurrent creations from this owner, so this check and the
         // insert below are effectively atomic: two simultaneous creations cannot both claim primary.
         const count = await client.query('SELECT COUNT(*)::int AS n FROM oasis_games WHERE owner = $1;', [owner]);
@@ -617,6 +610,12 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
           );
         }
         state = engine.createGame(name, randomInt(1, 2147483647), { region: regionId, legacySkill });
+        if (state.xp > 0) {
+          const bonus = Math.min(Number(state.xp), Math.max(0, XP_BALANCE_LIMIT - wallet.balance));
+          if (bonus > 0) {
+            await changeXp(client, owner, wallet, bonus, 'oasis_reward', 'Inherited Oasis skill bonus', Date.now());
+          }
+        }
         state.id = randomUUID();
         state.firstBoard = claimsPrimary;
         state.wasPrimary = claimsPrimary;
@@ -633,12 +632,12 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
             (claimsPrimary ? '' : ' A practice oasis never becomes your primary board and stays off the community directory, aid, the leaderboard, and the wonder.')
         };
         await client.query(
-          `INSERT INTO oasis_games (id, owner, name, seed, season, width, height, food, water, coins, materials,
+          `INSERT INTO oasis_games (id, owner, name, seed, season, width, height, food, water, materials,
              goods, morale, population, skill_points, forecast, last_disaster, status, first_board, was_primary,
              score, extra, updated_at)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23);`,
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22);`,
           [state.id, owner, state.name, state.seed, state.season, state.width, state.height, state.food,
-            state.water, state.coins, state.materials, state.goods, state.morale, state.population,
+            state.water, state.materials, state.goods, state.morale, state.population,
             state.skillPoints, null, null, state.status, claimsPrimary, claimsPrimary,
             engine.scoreOf(state), JSON.stringify(extraOf(state)), Date.now()]
         );
@@ -743,7 +742,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
              (SELECT json_agg(row_to_json(o_row)) FROM (
                SELECT o.id, o.sender_game_id, sg.name AS sender_name,
                       o.recipient_game_id, rg.name AS recipient_name,
-                      o.resource, o.amount, o.coins AS xp, o.status, o.created_at
+                      o.resource, o.amount, o.xp, o.status, o.created_at
                FROM oasis_trade_offers o
                JOIN oasis_games sg ON sg.id = o.sender_game_id
                JOIN oasis_games rg ON rg.id = o.recipient_game_id
@@ -1079,7 +1078,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
       const offer = await withTransaction(db, async (client) => {
         const ids = [senderGameId, recipientGameId].sort();
         const games = await client.query(
-          `SELECT g.id, g.owner, g.name, g.status, g.season, g.food, g.water, g.coins,
+          `SELECT g.id, g.owner, g.name, g.status, g.season, g.food, g.water,
                   COALESCE((g.extra->'stats'->>'endless')::boolean, false) AS endless,
                   EXISTS (SELECT 1 FROM oasis_trade_listings l WHERE l.game_id = g.id) AS is_listed
            FROM oasis_games g
@@ -1116,9 +1115,9 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         const createdAt = Date.now();
         const result = await client.query(
           `INSERT INTO oasis_trade_offers
-             (id, sender_game_id, recipient_game_id, resource, amount, coins, currency, status, created_at)
+             (id, sender_game_id, recipient_game_id, resource, amount, xp, currency, status, created_at)
            VALUES ($1, $2, $3, $4, $5, $6, 'xp', 'pending', $7)
-           RETURNING id, sender_game_id, recipient_game_id, resource, amount, coins AS xp, status, created_at;`,
+           RETURNING id, sender_game_id, recipient_game_id, resource, amount, xp, status, created_at;`,
           [randomUUID(), senderGameId, recipientGameId, body.resource, amount, xp, createdAt]
         );
         return Object.assign({}, result.rows[0], {
@@ -1186,7 +1185,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         if (initialOffer.status !== 'pending') throw new engine.GameError('OFFER_CLOSED', 'This offer is no longer pending.');
         const ids = [initialOffer.sender_game_id, initialOffer.recipient_game_id].sort();
         const games = await client.query(
-          `SELECT id, owner, name, season, status, food, water, coins,
+          `SELECT id, owner, name, season, status, food, water,
                   COALESCE((extra->'stats'->>'endless')::boolean, false) AS endless
            FROM oasis_games WHERE id = ANY($1::text[]) ORDER BY id FOR UPDATE;`,
           [ids]
@@ -1218,7 +1217,7 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
         const recipientWallet = wallets.get(recipient.owner);
         if (!senderWallet || !recipientWallet) throw new Error('XP wallet missing while accepting an Oasis offer.');
         const available = Math.max(0, senderWallet.balance - senderWallet.starterLocked);
-        if (available < Number(offer.coins)) {
+        if (available < Number(offer.xp)) {
           throw new engine.GameError('INSUFFICIENT_XP', 'The buyer no longer has enough unlocked XP for this offer.');
         }
         const dayStart = new Date();
@@ -1229,16 +1228,16 @@ export function registerOasisRoutes(app, { db, authenticateToken, log, ensureXpA
            WHERE username = $1 AND kind = 'oasis_trade_out' AND created_at >= $2;`,
           [sender.owner, dayStart.getTime()]
         );
-        if (Number(sentToday.rows[0].sent) + Number(offer.coins) > XP_DAILY_TRANSFER_LIMIT) {
+        if (Number(sentToday.rows[0].sent) + Number(offer.xp) > XP_DAILY_TRANSFER_LIMIT) {
           throw new engine.GameError('TRADE_XP_LIMIT', 'Accepting this trade would pass the daily limit of ' + XP_DAILY_TRANSFER_LIMIT + ' XP sent.');
         }
-        if (recipientWallet.balance + Number(offer.coins) > XP_BALANCE_LIMIT) {
+        if (recipientWallet.balance + Number(offer.xp) > XP_BALANCE_LIMIT) {
           throw new engine.GameError('XP_BALANCE_LIMIT', 'The seller’s XP wallet is full, so this offer cannot be accepted.');
         }
         // resourceColumn comes from a fixed allow-list, never from the database row.
         const resourceColumn = offer.resource === 'food' ? 'food' : 'water';
         const timestamp = Date.now();
-        const offerXp = Number(offer.coins);
+        const offerXp = Number(offer.xp);
         const senderEvent = 'Received ' + offer.amount + ' ' + resourceColumn + ' from ' + recipient.name + ' for ' + offerXp + ' XP.';
         const recipientEvent = 'Sold ' + offer.amount + ' ' + resourceColumn + ' to ' + sender.name + ' for ' + offerXp + ' XP.';
         await client.query(
