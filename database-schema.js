@@ -485,7 +485,7 @@ ALTER TABLE oasis_trade_offers
   ADD COLUMN IF NOT EXISTS currency TEXT NOT NULL DEFAULT 'xp';
 
 -- Rename legacy currency fields without discarding existing values.
-DO $
+DO $oasis_currency_migration$
 BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'oasis_games' AND column_name = 'coins')
      AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'oasis_games' AND column_name = 'legacy_coins') THEN
@@ -499,7 +499,7 @@ BEGIN
      AND NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'oasis_trade_offers' AND column_name = 'xp') THEN
     ALTER TABLE oasis_trade_offers RENAME COLUMN coins TO xp;
   END IF;
-END $;
+END $oasis_currency_migration$;
 ALTER TABLE oasis_games ADD COLUMN IF NOT EXISTS legacy_coins INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE oasis_trades ADD COLUMN IF NOT EXISTS xp INTEGER NOT NULL DEFAULT 0;
 UPDATE oasis_trade_offers SET currency = 'xp' WHERE currency <> 'xp';
