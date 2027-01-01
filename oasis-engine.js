@@ -28,7 +28,6 @@ const ROUTE_UPGRADE_BASE_COST = 3;
 const ROUTE_UPGRADE_EXPANSION_DISCOUNT = 2;
 const ROUTE_UPGRADE_MAX_EXPANSION_DISCOUNT = 20;
 
-// xp are the in-game currency. XP is the site-wide currency. A single capped
 // XP is the single Oasis currency and is backed by the site-wide wallet.
 
 const MARKET_BASE = { food: 3, water: 4, materials: 5, goods: 10 };
@@ -724,7 +723,7 @@ function resolveDisaster(s, f, rand, season, prepared) {
 
 function effectText(fx) {
   const parts = [];
-  const names = { food: 'food', water: 'water', xp: 'xp', materials: 'materials', goods: 'goods',
+  const names = { food: 'food', water: 'water', xp: 'XP', materials: 'materials', goods: 'goods',
     morale: 'morale', population: 'people', skillPoints: 'skill points', salinity: 'salt' };
   Object.keys(names).forEach(k => {
     if (fx[k]) parts.push((fx[k] > 0 ? '+' : '') + fx[k] + ' ' + names[k]);
@@ -1099,7 +1098,7 @@ function canal(state, x, y) {
   }
   if (!fed(s, t)) throw new GameError('NO_WATER', 'The canal must start beside a well, cistern, or connected aqueduct.');
   if (s.xp < 10 || s.water < 4 || s.materials < 2) {
-    throw new GameError('CANNOT_AFFORD', 'A canal costs 10 xp, 4 water, and 2 materials.');
+    throw new GameError('CANNOT_AFFORD', 'A canal costs 10 XP, 4 water, and 2 materials.');
   }
   s.xp -= 10;
   s.water -= 4;
@@ -1116,7 +1115,7 @@ function excavate(state, x, y) {
   const t = tileAt(s, x, y);
   if (!t) throw new GameError('OUT_OF_BOUNDS', 'That tile is off the map.');
   if (t.feature !== 'ruin') throw new GameError('NO_RUIN', 'There is no ruin to excavate there.');
-  if (s.xp < 6 || s.materials < 2) throw new GameError('CANNOT_AFFORD', 'Excavation costs 6 xp and 2 materials.');
+  if (s.xp < 6 || s.materials < 2) throw new GameError('CANNOT_AFFORD', 'Excavation costs 6 XP and 2 materials.');
   s.xp -= 6;
   s.materials -= 2;
   const rand = mulberry32((s.seed ^ Math.imul(x + 1, 40503) ^ Math.imul(y + 1, 9973)) >>> 0);
@@ -1125,7 +1124,7 @@ function excavate(state, x, y) {
   if (roll < 0.25) { s.skillPoints += 2; text = 'Scrolls of old craft: +2 skill points.'; }
   else if (roll < 0.45) { s.goods = Math.min(storageCaps(s).goods, s.goods + 6); text = 'Fine pottery: +6 goods.'; }
   else if (roll < 0.65) { s.materials += 12; text = 'Cut stone: +12 materials.'; }
-  else if (roll < 0.85) { s.xp += 30; text = 'Old xp: +30 xp.'; }
+  else if (roll < 0.85) { s.xp += 30; text = 'Old XP: +30 XP.'; }
   else if (roll < 0.95) { s.morale = Math.min(100, s.morale + 12); text = 'A mural lifts the spirits: +12 morale.'; }
   else { s.skillPoints += 1; s.xp += 20; text = 'A scholar\u2019s cache: +1 skill point and +20 xp.'; }
   t.feature = null;
@@ -1527,7 +1526,6 @@ export {
   upgradeRoutes,
   expand,
   trade,
-  exchange,
   prepare,
   choose,
   flush,
