@@ -851,6 +851,10 @@ html.oasis-game-active body {
 .map.tiny .tile-label {
   display: none;
 }
+.map.micro .tile-icon,
+.map.micro .tile-label {
+  display: none;
+}
 
 @media (max-width: 760px) {
   #game-screen {
@@ -934,7 +938,7 @@ html.oasis-game-active body {
   }
 }
 
-@media (max-width: 760px) and (orientation: portrait) {
+@media (max-width: 900px) and (orientation: portrait) {
   /* Stack the map above the independently scrollable action pane on phones
      and portrait e-readers instead of crushing both columns side by side.
      Empile la carte au-dessus du panneau défilant sur les petits écrans portrait. */
@@ -2142,7 +2146,7 @@ function sizeMapToFit(game) {
   var availableHeight = holder ? holder.clientHeight : 0;
   var widthFit = Math.floor((availableWidth - gap * (game.width - 1)) / game.width);
   var heightFit = Math.floor((availableHeight - gap * (game.height - 1)) / game.height);
-  var tileSize = Math.max(4, Math.min(64, widthFit, heightFit));
+  var tileSize = Math.max(1, Math.min(64, widthFit, heightFit));
   var boardWidth = tileSize * game.width + gap * (game.width - 1);
   map.style.gap = gap + 'px';
   map.style.gridTemplateColumns = 'repeat(' + game.width + ', ' + tileSize + 'px)';
@@ -2151,7 +2155,7 @@ function sizeMapToFit(game) {
   map.style.maxWidth = '100%';
   map.style.maxHeight = '100%';
   map.style.minWidth = '0';
-  map.className = 'map' + (tileSize < 42 ? ' small' : '') + (tileSize < 20 ? ' tiny' : '');
+  map.className = 'map' + (tileSize < 42 ? ' small' : '') + (tileSize < 20 ? ' tiny' : '') + (tileSize < 10 ? ' micro' : '');
 }
 
 function updateMapScrollControls() {
