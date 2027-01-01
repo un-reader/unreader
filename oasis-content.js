@@ -148,7 +148,7 @@ export const SKILLS = {
   com_hospitality: { name: 'Hospitality', branch: 'Commerce', cost: 5, requires: ['com_market'], excludes: ['com_merchant'], desc: 'Unlocks caravanserai. Friendly visitors bring more good news. Excludes Merchant guild.' },
   com_ledger: { name: 'Trade ledger', branch: 'Commerce', cost: 5, requires: ['com_market', 'eng_tools'], desc: 'Careful purchasing reduces each unit price by 1 XP (minimum 1).' },
 
-  eng_masonry: { name: 'Stone masonry', branch: 'Engineering', cost: 3, requires: ['hyd_cistern', 'com_caravan'], desc: 'Skilled builders reduce the cost of cisterns, aqueducts, and granaries by 2 xp.' },
+  eng_masonry: { name: 'Stone masonry', branch: 'Engineering', cost: 3, requires: ['hyd_cistern', 'com_caravan'], desc: 'Skilled builders reduce the cost of cisterns, aqueducts, and granaries by 2 XP.' },
   eng_workshop: { name: 'Workshop craft', branch: 'Engineering', cost: 4, requires: ['eng_masonry'], desc: 'Unlocks workshops, which turn materials into goods.' },
   eng_tools: { name: 'Workshop tools', branch: 'Engineering', cost: 4, requires: ['eng_masonry', 'eco_cover'], desc: 'Better tools make gardens and date palms produce 1 extra food, and quarries yield 1 more.' },
   eng_floodworks: { name: 'Floodworks', branch: 'Engineering', cost: 5, requires: ['eng_masonry', 'hyd_reservoir'], desc: 'Drainage cuts flash-flood building damage by 20 percentage points.' },
